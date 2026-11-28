@@ -71,7 +71,7 @@ struct ListeNotifs: View {
                             Divider().padding(.leading, 52)
                         }
                     }
-                }.frame(maxHeight: 420)
+                }.frame(maxHeight: 560)
             }
         }
         .frame(width: 360)
@@ -82,11 +82,11 @@ struct ListeNotifs: View {
                 .frame(width: 28, height: 28).background(Color.rrAccent.opacity(0.15), in: Circle())
             VStack(alignment: .leading, spacing: 2) {
                 HStack(alignment: .firstTextBaseline) {
-                    Text(n.titre).font(.callout.weight(n.lue ? .regular : .bold)).lineLimit(1)
+                    Text(n.titre).font(.callout.weight(n.lue ? .regular : .bold)).fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 6)
                     Text(n.date, style: .relative).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
                 }
-                if !n.texte.isEmpty { Text(n.texte).font(.caption).foregroundStyle(.secondary).lineLimit(3).fixedSize(horizontal: false, vertical: true) }
+                if !n.texte.isEmpty { Text(n.texte).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
             }
             if !n.lue { Circle().fill(Color.rrAccent).frame(width: 8, height: 8).padding(.top, 6) }
         }
