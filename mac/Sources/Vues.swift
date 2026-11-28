@@ -81,7 +81,7 @@ struct Racine: View {
     var body: some View {
         ZStack {
             switch appli.etat {
-            case .chargement: ProgressView().controlSize(.large)
+            case .chargement: EcranChargement(texte: "Ouverture de **RetroRevente**…")
             case .deconnecte: Connexion(appli: appli)
             case .connecte:
                 // Mes articles reste construit sous la messagerie : on y revient sans rien perdre (filtre, défilement).

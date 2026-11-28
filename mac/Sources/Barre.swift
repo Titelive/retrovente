@@ -45,6 +45,9 @@ final class Bouton: NSView {
     var disponible = true { didSet { alphaValue = disponible ? 1 : 0.35 } }
     /// Pastille dorée en haut à droite (notifications non lues) ; 0 : rien.
     var pastille = 0 { didSet { if pastille != oldValue { needsDisplay = true } } }
+    /// Icône qui tourne en bleu (↻ pendant une actualisation) : on voit que ça travaille.
+    var tourne = false { didSet { if tourne != oldValue { majRotation() } } }
+    private var rotation: CALayer?
 
     init(symbole: String, titre: String?, aide: String, action: @escaping () -> Void) {
         self.action = action
@@ -108,6 +111,39 @@ final class Bouton: NSView {
         trackingAreas.forEach(removeTrackingArea)
         addTrackingArea(NSTrackingArea(rect: bounds, options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect], owner: self))
     }
+    private func majRotation() {
+        rotation?.removeFromSuperlayer(); rotation = nil
+        icone.alphaValue = 1
+        guard tourne, let image = icone.image else { return }
+        wantsLayer = true
+        let echelle = window?.backingScaleFactor ?? 2
+        var r = CGRect(x: 0, y: 0, width: image.size.width * echelle, height: image.size.height * echelle)
+        guard let racine = layer, let cg = image.cgImage(forProposedRect: &r, context: nil, hints: nil) else { return }
+        // Calque à part (pas celui de l'NSImageView, qu'AppKit replace) : la forme du symbole, peinte en bleu.
+        let masque = CALayer(); masque.contents = cg; masque.contentsGravity = .resizeAspect
+        let l = CALayer(); l.mask = masque
+        var bleu = Charte.orIcone.cgColor
+        effectiveAppearance.performAsCurrentDrawingAppearance { bleu = Charte.orIcone.cgColor }
+        l.backgroundColor = bleu
+        racine.addSublayer(l); rotation = l
+        icone.alphaValue = 0
+        placerRotation()
+        let a = CABasicAnimation(keyPath: "transform.rotation.z")
+        a.fromValue = 0; a.toValue = -2 * Double.pi   // sens des aiguilles d'une montre
+        a.duration = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? 2 : 0.9
+        a.repeatCount = .infinity
+        l.add(a, forKey: "tour")
+    }
+    private func placerRotation() {
+        guard let l = rotation, let image = icone.image else { return }
+        let f = icone.convert(icone.bounds, to: self)
+        CATransaction.begin(); CATransaction.setDisableActions(true)
+        l.bounds = CGRect(origin: .zero, size: image.size)
+        l.position = CGPoint(x: f.midX, y: f.midY)
+        l.mask?.frame = l.bounds
+        CATransaction.commit()
+    }
+    override func layout() { super.layout(); placerRotation() }
     /// Change l'icône (bouton clair / sombre), avec un petit fondu enchaîné du symbole.
     func changerSymbole(_ nom: String, aide: String) {
         if icone.image != nil, window != nil, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
@@ -197,13 +233,56 @@ final class Logo: NSView {
     override var mouseDownCanMoveWindow: Bool { true }
 }
 
-/// Fine ligne dorée de chargement, sous la barre.
+/// Fine ligne bleue de chargement, sous la barre. Pourcentage connu (page Le Bon Coin) : elle se remplit ;
+/// sinon (RetroRevente qui actualise, `indetermine`) : un trait bleu glisse de gauche à droite, en boucle.
 final class Chargement: NSView {
-    var progression: Double = 1 { didSet { isHidden = progression >= 1; needsDisplay = true } }
+    var progression: Double = 1 { didSet { maj() } }
+    var indetermine = false { didSet { if indetermine != oldValue { maj() } } }
+    private var trait: CAGradientLayer?
+
+    private func maj() {
+        isHidden = !indetermine && progression >= 1
+        needsDisplay = true
+        if indetermine, trait == nil, !isHidden { demarrerTrait() }
+        if !indetermine, let t = trait { t.removeFromSuperlayer(); trait = nil }
+    }
     override func draw(_ dirtyRect: NSRect) {
+        if indetermine {
+            // Rail très léger, le trait passe dessus.
+            Charte.or.withAlphaComponent(0.15).setFill(); bounds.fill()
+            return
+        }
         Charte.or.setFill()
         NSRect(x: 0, y: 0, width: bounds.width * CGFloat(max(0.08, progression)), height: bounds.height).fill()
     }
+    private func demarrerTrait() {
+        wantsLayer = true
+        guard let racine = layer else { return }
+        let t = CAGradientLayer()
+        var bleu = Charte.or.cgColor
+        effectiveAppearance.performAsCurrentDrawingAppearance { bleu = Charte.or.cgColor }
+        t.colors = [Charte.or.withAlphaComponent(0).cgColor, bleu, bleu, Charte.or.withAlphaComponent(0).cgColor]
+        t.locations = [0, 0.3, 0.7, 1]
+        t.startPoint = CGPoint(x: 0, y: 0.5); t.endPoint = CGPoint(x: 1, y: 0.5)
+        racine.addSublayer(t); trait = t
+        placerTrait()
+    }
+    private func placerTrait() {
+        guard let t = trait else { return }
+        let l = max(120, bounds.width * 0.35)
+        CATransaction.begin(); CATransaction.setDisableActions(true)
+        t.bounds = CGRect(x: 0, y: 0, width: l, height: bounds.height)
+        t.position = CGPoint(x: -l / 2, y: bounds.midY)
+        CATransaction.commit()
+        t.removeAnimation(forKey: "glisse")
+        let a = CABasicAnimation(keyPath: "position.x")
+        a.fromValue = -l / 2; a.toValue = bounds.width + l / 2
+        a.duration = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? 2.4 : 1.2
+        a.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+        a.repeatCount = .infinity
+        t.add(a, forKey: "glisse")
+    }
+    override func layout() { super.layout(); placerTrait() }
 }
 
 #if compiler(>=6.2)
