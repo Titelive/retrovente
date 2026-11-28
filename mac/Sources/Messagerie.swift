@@ -964,9 +964,15 @@ struct AvisOffre {
         conseil == .contre ? "Forte demande : contre-propose \(Libelles.prix(contre)) aux meilleures offres" : "Conseil : accepter la meilleure offre (\(Libelles.prix(offre)))"
     }
 
-    /// Montant d'une offre lu dans l'aperçu (« Votre offre d'un montant de 180 € a été envoyée », « offre de 60 € »).
+    /// Offre envoyée par le vendeur lui-même (« Votre offre d'un montant de 20 € a été envoyée ») : pas une offre
+    /// d'acheteur, donc aucun conseil (ni accepter, ni contre-proposer, ni refuser).
+    static func estMonOffre(_ t: String) -> Bool {
+        t.range(of: #"\bvotre offre\b|\boffre envoyée\b|\ba été envoyée\b|\bvous avez (fait|envoyé|proposé) une offre\b"#,
+                options: [.regularExpression, .caseInsensitive]) != nil
+    }
+    /// Montant d'une offre d'acheteur lu dans l'aperçu (« Voici l'offre de Mick.8 : 360 € », « offre de 60 € »).
     static func montant(_ t: String) -> Double? {
-        guard t.range(of: "offre", options: .caseInsensitive) != nil,
+        guard t.range(of: "offre", options: .caseInsensitive) != nil, !estMonOffre(t),
               let r = t.range(of: #"(\d[\d\s\x{a0}\x{202f}]*(?:[,.]\d{1,2})?)\s*€"#, options: .regularExpression) else { return nil }
         let n = t[r].replacingOccurrences(of: "€", with: "").components(separatedBy: .whitespaces).joined()
             .replacingOccurrences(of: "\u{a0}", with: "").replacingOccurrences(of: "\u{202f}", with: "").replacingOccurrences(of: ",", with: ".")
