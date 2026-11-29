@@ -21,7 +21,8 @@ IDENTITE="${IDENTITE:-Developer ID Application: Julien Schouller (FGXU3MTVF3)}"
 EQUIPE="FGXU3MTVF3"
 NOTARY_PROFILE="${NOTARY_PROFILE:-titelive-notary}"
 # Copie du site réservée aux publications (le dossier titelive habituel peut contenir du travail en cours).
-SITE="${SITE:-$HOME/Documents/GitHub/titelive-publication}"
+# Hors de Documents : iCloud Drive y crée des doublons (« main 2 ») et vide les fichiers de .git, ce qui casse git.
+SITE="${SITE:-$HOME/.titelive-publication}"
 PUBLIER="${PUBLIER:-1}"
 # Compilation hors du dossier du dépôt : si celui-ci est dans Documents synchronisé par iCloud Drive, ses attributs
 # étendus sur l'app font refuser la signature (« resource fork, Finder information, or similar detritus not allowed »).
