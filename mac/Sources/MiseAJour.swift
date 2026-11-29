@@ -57,20 +57,23 @@ final class MiseAJour {
         return false
     }
 
-    /// Dernière version publiée : la première source qui répond (titelive.me, puis GitHub).
+    /// Dernière version publiée : la plus récente de toutes les sources qui répondent (titelive.me, publiée depuis le Mac
+    /// de Titelive, et GitHub, publiée toute seule à chaque fusion sur main). À égalité, titelive.me d'abord.
     private func derniereVersion() async throws -> (version: String, base: String) {
-        var derniere: Error = URLError(.badServerResponse)
+        var derniere: Error = URLError(.badServerResponse), meilleure: (version: String, base: String)?
         for base in Self.sources {
             do {
                 var req = URLRequest(url: URL(string: base + "version.txt")!)
                 req.cachePolicy = .reloadIgnoringLocalCacheData
                 let (d, rep) = try await URLSession.shared.data(for: req)
                 let v = String(decoding: d, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
-                if (rep as? HTTPURLResponse)?.statusCode == 200, v.range(of: #"^\d+(\.\d+)*$"#, options: .regularExpression) != nil {
-                    return (v, base)
+                if (rep as? HTTPURLResponse)?.statusCode == 200, v.range(of: #"^\d+(\.\d+)*$"#, options: .regularExpression) != nil,
+                   meilleure.map({ Self.plusRecente(v, que: $0.version) }) ?? true {
+                    meilleure = (v, base)
                 }
             } catch { derniere = error }
         }
+        if let m = meilleure { return m }
         throw derniere
     }
 
