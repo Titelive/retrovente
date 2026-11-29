@@ -402,7 +402,9 @@ struct GestionAnnonce: Identifiable, Equatable {
 @MainActor
 final class Appli: ObservableObject {
     enum Etat { case chargement, deconnecte, connecte }
-    @Published var etat: Etat = .chargement
+    @Published var etat: Etat = .chargement { didSet { if etat != oldValue { fenetre?.majActualisation() } } }
+    /// Actualisations visibles en cours (bouton ↻, ⌘R, premier chargement) : la barre et les boutons s'animent.
+    @Published var actualise = 0 { didSet { fenetre?.majActualisation() } }
     @Published var profil = Profil()
     @Published var articles: [Article] = [] { didSet { index = Dictionary(articles.enumerated().map { ($1.id, $0) }, uniquingKeysWith: { a, _ in a }) } }
     private(set) var index: [String: Int] = [:]   // id → position : parId en temps constant (appelé des centaines de fois par rendu)
@@ -491,12 +493,29 @@ final class Appli: ObservableObject {
             if ["trophees", "bilan", "compte", "tous"].contains(ProcessInfo.processInfo.environment["RR_DEMO_PAGE"] ?? "") { page = ProcessInfo.processInfo.environment["RR_DEMO_PAGE"] }
             return
         }
-        do { try await chargerProfil(); etat = .connecte; await brancherLeBonCoin(); await recharger(); prechaufferMessages() }
+        do { try await chargerProfil(); etat = .connecte
+            // Animation dès l'ouverture : la liste vide montre « Chargement de tes articles… », pas « Aucun article ».
+            actualise += 1; await brancherLeBonCoin(); await recharger(anime: true); actualise -= 1; prechaufferMessages() }
         catch let e as ErreurRR where e.status == 401 { etat = .deconnecte }
         catch { etat = .deconnecte; erreur = (error as? ErreurRR)?.message ?? "Pas de connexion à RetroRevente." }
     }
     func chargerProfil() async throws { let p = Profil(try await API.json("GET", "/api/moi")); if p != profil { profil = p } }
-    func recharger() async {
+    /// `anime` : la barre bleue glisse et les boutons ↻ tournent (au moins 0,8 s, pour que ça se voie) ;
+    /// `confirme` : un petit bandeau « Articles à jour » à la fin (actualisation demandée à la main).
+    func recharger(anime: Bool = false, confirme: Bool = false) async {
+        guard anime else { _ = await lireArticles(); return }
+        if confirme && actualise > 0 { return }   // double clic : une seule actualisation
+        let debut = Date(); actualise += 1
+        let ok = await lireArticles()
+        let reste = 0.8 - Date().timeIntervalSince(debut)
+        if reste > 0 { try? await Task.sleep(nanoseconds: UInt64(reste * 1_000_000_000)) }
+        actualise -= 1
+        if ok && confirme && actualise == 0 {
+            let n = articles.count
+            message = n == 0 ? "Articles à jour" : "Articles à jour : \(n) article\(n > 1 ? "s" : "")"
+        }
+    }
+    private func lireArticles() async -> Bool {
         do {
             let j = try await API.json("GET", "/api/objets")
             let n = (j["objets"] as? [[String: Any]] ?? []).map(Article.init).sorted { $0.modifie > $1.modifie }
@@ -504,12 +523,13 @@ final class Appli: ObservableObject {
             dernierChargement = Date()
             verif.appli = self; verif.planifier(articles)
             releve.appli = self; releve.planifier(articles)
-        } catch { signaler(error) }
+            return true
+        } catch { signaler(error); return false }
     }
     func connecter(email: String, motdepasse: String) async throws {
         _ = try await API.json("POST", "/api/connexion", ["email": email, "motdepasse": motdepasse])
         try await chargerProfil(); etat = .connecte
-        await brancherLeBonCoin(force: true); await recharger(); prechaufferMessages()
+        actualise += 1; await brancherLeBonCoin(force: true); await recharger(anime: true); actualise -= 1; prechaufferMessages()
     }
     /// La messagerie Le Bon Coin se charge en fond (cachée) dès la connexion : l'onglet Messages s'ouvre déjà prêt.
     func prechaufferMessages() {

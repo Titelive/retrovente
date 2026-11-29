@@ -108,7 +108,7 @@ final class Fenetre: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDeleg
                   v.topAnchor.constraint(equalTo: contenu.topAnchor), v.bottomAnchor.constraint(equalTo: contenu.bottomAnchor)]
         }
         c += [chargement.leadingAnchor.constraint(equalTo: contenu.leadingAnchor), chargement.trailingAnchor.constraint(equalTo: contenu.trailingAnchor),
-              chargement.heightAnchor.constraint(equalToConstant: 2)]
+              chargement.heightAnchor.constraint(equalToConstant: 3)]
         NSLayoutConstraint.activate(c)
         fenetre.contentView = contenu
         if Charte.verre, let guide = fenetre.contentLayoutGuide as? NSLayoutGuide {
@@ -123,6 +123,7 @@ final class Fenetre: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDeleg
             observations.append(v.observe(\.estimatedProgress, options: [.new]) { [weak self] _, _ in Task { @MainActor in self?.majBarre() } })
             observations.append(v.observe(\.url, options: [.new]) { [weak self] _, _ in Task { @MainActor in self?.majBarre() } })
             observations.append(v.observe(\.canGoBack, options: [.new]) { [weak self] _, _ in Task { @MainActor in self?.majBarre() } })
+            observations.append(v.observe(\.isLoading, options: [.new]) { [weak self] _, _ in Task { @MainActor in self?.majBarre() } })
         }
         installerBarre()
         ajusterSousLeVerre()
@@ -298,7 +299,12 @@ final class Fenetre: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDeleg
         suivant?.disponible = web && lbc.canGoForward
         recharger?.disponible = web || modele.etat == .connecte
         chargement.progression = web && lbc.isLoading ? lbc.estimatedProgress : 1
+        // RetroRevente qui travaille (ouverture, ↻, ⌘R) : trait bleu qui glisse et ↻ qui tourne.
+        let actualise = !web && (modele.actualise > 0 || modele.etat == .chargement)
+        chargement.indetermine = actualise
+        recharger?.tourne = web ? lbc.isLoading : actualise
     }
+    func majActualisation() { majBarre() }
 
     // MARK: Après une publication : retour sur l'appli, qui fait la fête (confettis)
 
@@ -328,7 +334,7 @@ final class Fenetre: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDeleg
     @objc func allerAnnonces(_ s: Any?) { aller(.annonces) }
     @objc func precedente(_ s: Any?) { if visible == .lbc { lbc.goBack() } }
     @objc func suivante(_ s: Any?) { if visible == .lbc { lbc.goForward() } }
-    @objc func rechargerPage(_ s: Any?) { if visible == .lbc { lbc.reload() } else { Task { await modele.recharger() } } }
+    @objc func rechargerPage(_ s: Any?) { if visible == .lbc { lbc.reload() } else { Task { await modele.recharger(anime: true, confirme: true) } } }
     @objc func nouvelArticle(_ s: Any?) { aller(.appli); if modele.etat == .connecte { modele.nouveauOuvert = true } }
     @objc func basculerBarre(_ s: Any?) { aller(.appli); modele.barreCachee.toggle() }
     @objc func chercherArticle(_ s: Any?) { aller(.appli); modele.selection = nil; modele.focusRecherche += 1 }

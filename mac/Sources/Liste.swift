@@ -252,14 +252,17 @@ struct Grille: View {
                 if !(filtre == nil || filtre == "en_vente") || appli.articles.filter({ appli.libre($0) && $0.statut != "retire" }).count < 2 {
                     Button { appli.commencerChoix() } label: { Label("Composer un lot", systemImage: "shippingbox") }.boutonVerre().disabled(appli.choix != nil)
                 }
-                Button { Task { await appli.recharger() } } label: { Image(systemName: "arrow.clockwise") }.boutonVerre().help("Actualiser (⌘R)")
+                Button { Task { await appli.recharger(anime: true, confirme: true) } } label: { BoutonActualiser(actif: appli.actualise > 0) }
+                    .boutonVerre().help(appli.actualise > 0 ? "Actualisation en cours…" : "Actualiser (⌘R)")
                 Button { appli.nouveauOuvert = true } label: { Label("Nouvel article", systemImage: "plus") }.boutonVerre(principal: true).keyboardShortcut("n").help("Nouvel article (⌘N)")
             }
             ScrollView {
                 // Pile simple : la grille (ou la liste) en dessous est paresseuse, seules les cartes visibles sont construites.
                 VStack(alignment: .leading, spacing: 26) {
                     if appli.choix == nil, filtre == nil || filtre == "en_vente" { AccueilTableau(appli: appli); IdeesLots(appli: appli) }
-                    if articles.isEmpty {
+                    if articles.isEmpty && appli.articles.isEmpty && appli.actualise > 0 {
+                        EcranChargement(texte: "Chargement de **tes articles**…").frame(maxWidth: .infinity).padding(.top, 60)
+                    } else if articles.isEmpty {
                         VStack(spacing: 12) {
                             Image(systemName: "shippingbox").font(.system(size: 44, weight: .light)).foregroundStyle(Color.rrAccent)
                             Text(appli.articles.isEmpty ? "Aucun article pour l'instant" : "Aucun article dans cette catégorie").font(.title3.weight(.semibold))
@@ -781,5 +784,47 @@ struct Bandeau: View {
                 .task(id: m) { if attente { return }; try? await Task.sleep(nanoseconds: echec || m.count > 70 ? 7_000_000_000 : 3_800_000_000); if appli.message == m { appli.message = nil } }
                 .onTapGesture { appli.message = nil }
         }
+    }
+}
+
+/// Icône ↻ des en-têtes : elle tourne en bleu, avec « Actualisation… », tant que RetroRevente recharge.
+struct BoutonActualiser: View {
+    let actif: Bool
+    var body: some View {
+        HStack(spacing: 6) {
+            TimelineView(.animation(minimumInterval: nil, paused: !actif)) { ctx in
+                Image(systemName: "arrow.clockwise")
+                    .rotationEffect(.degrees(actif ? ctx.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 0.9) / 0.9 * 360.0 : 0.0))
+                    .foregroundColor(actif ? Color.rrAccent : nil)
+            }
+            if actif { Text("Actualisation…").bold().foregroundColor(Color.rrAccent).transition(.opacity) }
+        }
+        .animation(.easeOut(duration: 0.2), value: actif)
+    }
+}
+
+/// Attente d'un chargement : l'icône de l'app qui respire et trois points bleus qui sautent, avec un texte clair.
+struct EcranChargement: View {
+    let texte: String
+    var body: some View {
+        TimelineView(.animation) { ctx in
+            let t: Double = ctx.date.timeIntervalSinceReferenceDate
+            let souffle: Double = sin(t * 2 * Double.pi / 1.6)
+            VStack(spacing: 18) {
+                Image(nsImage: NSApp.applicationIconImage)
+                    .resizable().frame(width: 72, height: 72)
+                    .scaleEffect(CGFloat(1 + 0.06 * souffle))
+                    .shadow(color: Color.rrAccent.opacity(0.35), radius: CGFloat(14 + 6 * souffle))
+                HStack(spacing: 7) {
+                    ForEach(0..<3, id: \.self) { i in
+                        let p: Double = max(0, sin((t - Double(i) * 0.15) * 2 * Double.pi / 1.05))
+                        Circle().fill(Color.rrAccent).frame(width: 9, height: 9)
+                            .offset(y: CGFloat(-7 * p)).opacity(0.45 + 0.55 * p)
+                    }
+                }
+                Text(LocalizedStringKey(texte)).font(.title3)
+            }
+        }
+        .accessibilityElement(children: .ignore).accessibilityLabel(texte.replacingOccurrences(of: "**", with: ""))
     }
 }
