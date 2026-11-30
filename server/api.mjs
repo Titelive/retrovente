@@ -224,6 +224,24 @@ function ordrePhotos(liste, avant) {
   return out;
 }
 const fichierPhoto = (uid, id, pid) => photoPath(uid, pid === "p0" ? id : id + "-" + pid);
+/* Vignette d'une photo (cartes de la liste) : rangée à côté de la photo, refaite dès que la photo est plus récente. */
+const fichierVignette = (f) => f.replace(/\.jpg$/, ".v.jpg");
+const oterPhoto = (uid, id, pid) => { const f = fichierPhoto(uid, id, pid); fs.rmSync(f, { force: true }); fs.rmSync(fichierVignette(f), { force: true }); };
+let vignettesEnPanne = 0;   // service de retouche absent (en local) ou arrêté : la photo entière est servie, nouvel essai une minute plus tard
+async function vignetteDe(f) {
+  const v = fichierVignette(f);
+  try { if (fs.statSync(v).mtimeMs >= fs.statSync(f).mtimeMs) return fs.readFileSync(v); } catch (e) {}
+  if (Date.now() < vignettesEnPanne || (process.env.IA_FAKE === "1" && !process.env.DETOURAGE_URL)) return null;
+  try {
+    const base = (process.env.DETOURAGE_URL || "http://127.0.0.1:7001/detourer").replace(/\/detourer$/, "");
+    const r = await fetch(base + "/vignette?cote=640", { method: "POST", body: fs.readFileSync(f), headers: { "Content-Type": "image/jpeg" }, signal: AbortSignal.timeout(8000) });
+    if (!r.ok) return null;
+    const buf = Buffer.from(await r.arrayBuffer());
+    if (buf.length < 4 || buf[0] !== 0xff || buf[1] !== 0xd8) return null;
+    const tmp = v + "." + process.pid + ".tmp"; fs.writeFileSync(tmp, buf); fs.renameSync(tmp, v);
+    return buf;
+  } catch (e) { vignettesEnPanne = Date.now() + 60000; return null; }
+}
 const itemOut = (r) => { const d = JSON.parse(r.data);
   // rareté d'un calcul plus ancien, en attendant sa nouvelle estimation : déjà ramenée à ce qui est vraisemblable
   if (d.rareteJeu && d.rareteV !== ia.RARETE_V) d.rareteJeu = ia.rareteVraisemblable(d.rareteJeu, d);
@@ -370,7 +388,7 @@ function reparerLot(uid, lot) {
   if (!changeIds && !annonce && !trop) return lot;
   const { _annonceAJour, _ratio, ...n } = recomposer(uid, { ...lot, articles: ids }, ids, lot.theme);
   const ph = photosDe(lot), part = ph.filter((x) => x.de && !ids.includes(x.de));
-  for (const x of part) fs.rmSync(fichierPhoto(uid, lot.id, x.id), { force: true });
+  for (const x of part) oterPhoto(uid, lot.id, x.id);
   const photos = ph.filter((x) => !part.includes(x));
   const l = { ...n, photos, photo: photos.length > 0, ...(changeIds ? { mosaiqueAFaire: true } : {}) };
   ecrire(uid, l);
@@ -403,7 +421,7 @@ function sortirDuLot(uid, lot, m) {
   const n = recomposer(uid, lot, reste, theme);
   // sa photo s'en va aussi (les lots d'avant ne notaient pas d'où venait chaque photo : on la reconnaît à sa légende)
   const ph = photosDe(lot), part = ph.filter((x) => x.de === m.id || (!x.de && x.id !== (ph[0] && ph[0].id) && x.legende === m.titre)).slice(0, 1);
-  for (const x of part) fs.rmSync(fichierPhoto(uid, lot.id, x.id), { force: true });
+  for (const x of part) oterPhoto(uid, lot.id, x.id);
   const photos = ph.filter((x) => !part.includes(x));
   const a = lot.alerte || {};
   const vendus = [...(a.vendus || []).filter((x) => x.id !== m.id), { id: m.id, titre: m.titre, photo: part.length > 0 }];
@@ -438,13 +456,13 @@ function revenirDansLot(uid, lot, m) {
 function defaireLot(uid, lot) {
   for (const id of lot.articles) { const m = getItem(uid, id); if (m && lotsIds(m).includes(lot.id)) { oterDuLot(m, lot.id); ecrire(uid, m); } }
   db.prepare("DELETE FROM items WHERE id = ? AND user_id = ?").run(lot.id, uid);
-  for (const x of photosDe(lot)) fs.rmSync(fichierPhoto(uid, lot.id, x.id), { force: true });
+  for (const x of photosDe(lot)) oterPhoto(uid, lot.id, x.id);
 }
 const themeDe = (t) => (t && typeof t === "object" && txt(t.nom, 60) ? { nom: txt(t.nom, 60), type: txt(t.type, 20), complet: t.complet === true } : null);
 
 function savePhoto(uid, id, data, pid = "p0") {
   const f = fichierPhoto(uid, id, pid);
-  if (data === "") { fs.rmSync(f, { force: true }); return false; }
+  if (data === "") { fs.rmSync(f, { force: true }); fs.rmSync(fichierVignette(f), { force: true }); return false; }
   const m = /^data:image\/jpeg;base64,([A-Za-z0-9+/=]+)$/.exec(String(data));
   if (!m || data.length > ia.MAX_PHOTO) fail(400, "Photo trop lourde ou illisible.");
   const buf = Buffer.from(m[1], "base64");
@@ -921,12 +939,12 @@ function adresseVendeur(t) {
         if (reste.length < MIN_LOT) return defaireLot(u.id, l);
         const { _annonceAJour, _ratio, ...n } = recomposer(u.id, l, reste, l.theme && !reste.some((id) => (getItem(u.id, id) || {}).titre === avant.titre) ? { ...l.theme, complet: false } : l.theme);
         const ph = photosDe(l), part = ph.filter((x) => x.de === avant.id || (!x.de && x.id !== (ph[0] && ph[0].id) && x.legende === avant.titre)).slice(0, 1);
-        for (const x of part) fs.rmSync(fichierPhoto(u.id, l.id, x.id), { force: true });
+        for (const x of part) oterPhoto(u.id, l.id, x.id);
         const photos = ph.filter((x) => !part.includes(x));
         ecrire(u.id, { ...n, photos, photo: photos.length > 0 });
       }));
       db.prepare("DELETE FROM items WHERE id = ? AND user_id = ?").run(avant.id, u.id);
-      for (const x of photosDe(avant)) fs.rmSync(fichierPhoto(u.id, avant.id, x.id), { force: true });
+      for (const x of photosDe(avant)) oterPhoto(u.id, avant.id, x.id);
       return ok({ ok: true });
     }
   }
@@ -964,7 +982,7 @@ function adresseVendeur(t) {
       if (typeof b.photo === "string" && b.photo) savePhoto(u.id, avant.id, b.photo, mg[2]);
       if (typeof b.legende === "string") photos = liste.map((x) => (x.id === mg[2] ? { ...x, legende: txt(b.legende, 200) } : x));
     } else if (method === "DELETE" && mg[2]) {
-      fs.rmSync(fichierPhoto(u.id, avant.id, mg[2]), { force: true });
+      oterPhoto(u.id, avant.id, mg[2]);
       photos = liste.filter((x) => x.id !== mg[2]);
     } else fail(405, "Méthode non prise en charge.");
     const { id: _i, cree: _c, modifie: _m, ...data } = avant;
@@ -1058,7 +1076,9 @@ function adresseVendeur(t) {
     if (!pid || !ph.some((x) => x.id === pid)) fail(404, "Pas de photo.");
     const f = fichierPhoto(u.id, it.id, pid);
     if (!fs.existsSync(f)) fail(404, "Pas de photo.");
-    return { status: 200, body: fs.readFileSync(f), headers: { "Content-Type": "image/jpeg", "Cache-Control": "private, max-age=600" } };
+    // ?t=v : vignette des cartes (640 px), la photo entière si elle ne peut pas être faite
+    const v = req.query && req.query.get("t") === "v" ? await vignetteDe(f) : null;
+    return { status: 200, body: v || fs.readFileSync(f), headers: { "Content-Type": "image/jpeg", "Cache-Control": "private, max-age=600" } };
   }
 
   /* --- Mode test des formules : uniquement les comptes listés dans ADMIN_EMAILS (vérifié ici, côté serveur) --- */
