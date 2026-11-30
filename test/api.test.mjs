@@ -18,9 +18,9 @@ const { IaError } = await import("../server/ia.mjs");
 
 const PHOTO = "data:image/jpeg;base64," + Buffer.from("fausse image").toString("base64");
 let ipN = 0;
-async function call(method, p, body, cookie, extra = {}) {
+async function call(method, p, body, cookie, extra = {}, query = new URLSearchParams()) {
   try {
-    const r = await handleApi({ method, path: p, headers: { host: "retrorevente.fr", cookie: cookie || "", ...extra }, ip: "10.0.0." + (++ipN % 250), body: Buffer.from(body ? (typeof body === "string" ? body : JSON.stringify(body)) : "") });
+    const r = await handleApi({ method, path: p, query, headers: { host: "retrorevente.fr", cookie: cookie || "", ...extra }, ip: "10.0.0." + (++ipN % 250), body: Buffer.from(body ? (typeof body === "string" ? body : JSON.stringify(body)) : "") });
     return r;
   } catch (e) { if (e instanceof IaError) return { status: 422, json: { error: e.message } };
     if (e instanceof HttpError) return { status: e.status, json: { error: e.message, ...(e.extra || {}) } }; throw e; }
@@ -998,4 +998,29 @@ test("rareté vraisemblable : boîte seule, jeu récent, petit prix ; les ancien
   const e = (await call("PUT", "/api/objets/" + a.id, { objet: { rareteJeu: "commun" } }, c)).json.objet;
   assert.equal(e.rareteJeu, ""); await rareteFinie();
   assert.equal((await call("GET", "/api/objets", null, c)).json.objets.find((x) => x.id === a.id).rareteJeu, "commun");
+});
+
+test("vignette des cartes (?t=v) : faite une fois par le service photo, gardée, sinon photo entière", async () => {
+  const http = await import("node:http");
+  const c = await compte("vignette@exemple.fr");
+  const o = (await call("POST", "/api/objets", { objet: { titre: "Kirby 64", plateforme: "Nintendo 64" }, photo: PHOTO }, c)).json.objet;
+  const v = (q) => call("GET", "/api/photo/" + o.id, null, c, {}, new URLSearchParams(q));
+  // sans service photo (en local) : la photo entière
+  assert.equal((await v("t=v")).body.toString(), "fausse image");
+  // avec le service : la vignette, demandée une seule fois puis relue sur le disque
+  let n = 0;
+  const srv = http.createServer((req, res) => { n++; req.resume(); req.on("end", () => { res.writeHead(200, { "Content-Type": "image/jpeg" }); res.end(Buffer.from([0xff, 0xd8, 1, 2, 0xff, 0xd9])); }); });
+  await new Promise((ok) => srv.listen(0, "127.0.0.1", ok));
+  process.env.DETOURAGE_URL = `http://127.0.0.1:${srv.address().port}/detourer`;
+  try {
+    assert.deepEqual([...(await v("t=v")).body], [0xff, 0xd8, 1, 2, 0xff, 0xd9]);
+    assert.deepEqual([...(await v("t=v")).body], [0xff, 0xd8, 1, 2, 0xff, 0xd9]);
+    assert.equal(n, 1);
+    assert.equal((await v("")).body.toString(), "fausse image");   // la fiche garde la photo entière
+  } finally { delete process.env.DETOURAGE_URL; srv.close(); }
+  // l'article supprimé emporte sa vignette
+  const f = path.join(process.env.DATA_DIR, "photos");
+  const avant = fs.readdirSync(f, { recursive: true }).filter((x) => String(x).endsWith(".v.jpg")).length;
+  assert.equal((await call("DELETE", "/api/objets/" + o.id, null, c)).status, 200);
+  assert.equal(fs.readdirSync(f, { recursive: true }).filter((x) => String(x).endsWith(".v.jpg")).length, avant - 1);
 });

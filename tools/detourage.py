@@ -6,6 +6,7 @@ POST /retoucher?rot=0|90|180|270 avec l'image en corps (JPEG, PNG ou WebP) → J
   - la lumière est corrigée doucement sur toute la photo ; le jeu lui-même (logos, textes, PEGI) n'est jamais retouché.
 Pas de détourage ni de fond remplacé : l'acheteur doit voir une vraie photo.
 POST /detourer (ancien) → PNG avec transparence.
+POST /vignette?cote=640 → JPEG réduit pour les cartes de la liste (sans IA, quelques millisecondes, pas de file d'attente).
 """
 import io, os, sys, threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -236,6 +237,17 @@ def retoucher(data: bytes, rot: int = 0, carre: bool = False, pastille: bool = F
     return finir(img[Y0:Y1, X0:X1], pastille), bool(fiable)
 
 
+def vignette(data: bytes, cote: int = 640) -> bytes:
+    """Petite version d'une photo déjà retouchée, pour les cartes : 10 fois plus légère à télécharger et à décoder."""
+    im = Image.open(io.BytesIO(data))
+    im.draft("RGB", (cote, cote))   # JPEG : décodé directement à une taille proche, bien plus rapide
+    im = ImageOps.exif_transpose(im).convert("RGB")
+    im.thumbnail((cote, cote), Image.LANCZOS)
+    out = io.BytesIO()
+    im.save(out, "JPEG", quality=82, optimize=True, progressive=True)
+    return out.getvalue()
+
+
 class H(BaseHTTPRequestHandler):
     def log_message(self, *a):
         pass
@@ -247,11 +259,24 @@ class H(BaseHTTPRequestHandler):
 
     def do_POST(self):
         chemin, _, q = self.path.partition("?")
-        if chemin not in ("/detourer", "/retoucher"):
+        if chemin not in ("/detourer", "/retoucher", "/vignette"):
             self.send_response(404); self.end_headers(); return
         n = int(self.headers.get("Content-Length") or 0)
         if not 0 < n <= MAX:
             self.send_response(413); self.end_headers(); return
+        if chemin == "/vignette":   # hors de la file des retouches : une carte ne doit jamais attendre une retouche
+            try:
+                p = dict(x.split("=", 1) for x in q.split("&") if "=" in x)
+                jpg = vignette(self.rfile.read(n), max(120, min(1200, int(p.get("cote", "640")))))
+            except Exception as e:
+                print("vignette :", e, file=sys.stderr)
+                self.send_response(422); self.end_headers(); return
+            self.send_response(200)
+            self.send_header("Content-Type", "image/jpeg")
+            self.send_header("Content-Length", str(len(jpg)))
+            self.end_headers()
+            self.wfile.write(jpg)
+            return
         try:
             corps = self.rfile.read(n)
             fiable = True

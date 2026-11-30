@@ -16,7 +16,7 @@
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="stylesheet" href="/css/polices.css">
 <link rel="stylesheet" href="/css/rr.css?v=19">
-<script>try{var f=localStorage.getItem("rr-formule");if(/^(vendeur|collectionneur|pass)$/.test(f||"")&&/(^|;\s*)rr_co=1/.test(document.cookie))document.documentElement.setAttribute("data-formule",f)}catch(e){}try{var c=localStorage.getItem("rr-teinte");if(f==="collectionneur"&&/^(anis|menthe|lilas)$/.test(c||"")&&document.documentElement.getAttribute("data-formule")===f)document.documentElement.setAttribute("data-teinte",c)}catch(e){}try{var t=localStorage.getItem("rr-theme");document.documentElement.setAttribute("data-theme",t||(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"))}catch(e){}try{if(localStorage.getItem("rr-anim")==="off")document.documentElement.classList.add("sans-anim")}catch(e){}if(/(^|;\s*)rr_co=1/.test(document.cookie))document.documentElement.classList.add("co");document.documentElement.classList.add("js")</script>
+<script>try{var f=localStorage.getItem("rr-formule");if(/^(vendeur|collectionneur|pass)$/.test(f||"")&&/(^|;\s*)rr_co=1/.test(document.cookie))document.documentElement.setAttribute("data-formule",f)}catch(e){}try{var c=localStorage.getItem("rr-teinte");if(f==="collectionneur"&&/^(anis|menthe|lilas)$/.test(c||"")&&document.documentElement.getAttribute("data-formule")===f)document.documentElement.setAttribute("data-teinte",c)}catch(e){}try{var t=localStorage.getItem("rr-theme");document.documentElement.setAttribute("data-theme",t||(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"))}catch(e){}try{if(localStorage.getItem("rr-anim")==="off")document.documentElement.classList.add("sans-anim")}catch(e){}if(/(^|;\s*)rr_co=1/.test(document.cookie))document.documentElement.classList.add("co");document.documentElement.classList.add("js");try{if(/(^|;\s*)rr_co=1/.test(document.cookie)){var ap=localStorage.getItem("rr-app")||"",hp=/^[a-z0-9]{16,40}$/.test(ap)?{"x-rr-app":ap}:{},pre=function(u){var p=fetch(u,{credentials:"same-origin",cache:"no-store",headers:hp});p.catch(function(){});return p};window.RR_PRE={"/api/moi":pre("/api/moi"),"/api/objets":pre("/api/objets")}}}catch(e){}</script>
 <script src="/js/rr.js?v=12" defer></script>
 <style>
 [hidden]{display:none!important}
@@ -176,6 +176,8 @@ main.app{padding:34px 0 110px;display:flex;flex-direction:column;gap:24px}
 .filtres button{flex:none;border:0;background:transparent;border-radius:999px;padding:9px 15px;font-size:14px;font-weight:600;cursor:pointer;color:var(--gris)}
 .filtres button[aria-pressed="true"]{background:var(--nuit);color:#fff}
 .liste{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:16px}
+/* le point « En vente » ne pulse que sur les cartes à l'écran (voir veilleCartes) : 100 cartes = 100 animations sinon */
+.liste>.jeu:not(.a-l-ecran) .st.en_vente::after{animation:none}
 .jeu{background:var(--carte);border:0;border-radius:24px;overflow:hidden;display:flex;flex-direction:column;text-align:left;padding:0;cursor:pointer;box-shadow:0 0 0 1px var(--trait);transition:transform .3s var(--ease),box-shadow .3s}
 .jeu:hover{transform:translateY(-4px);box-shadow:0 0 0 1px var(--trait),0 24px 40px -24px rgba(0,0,0,.35)}
 .jeu .im{aspect-ratio:1;background:var(--papier);display:grid;place-items:center;overflow:hidden;margin:8px;border-radius:18px}
@@ -576,10 +578,15 @@ button.tps:hover .tps-c,button.tps:focus-visible .tps-c{color:var(--anis)}
 @keyframes pop{40%{transform:scale(1.14)}100%{transform:none}}
 .chiffres b{display:inline-block;transform-origin:left bottom}
 .ajout .btn:first-child{position:relative;overflow:hidden;isolation:isolate}
-.ajout .btn:first-child::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(105deg,transparent 35%,rgba(255,255,255,.4) 50%,transparent 65%);background-size:300% 100%;animation:reflet 5s 1.2s ease-in-out infinite;pointer-events:none}
-@keyframes reflet{0%{background-position:130% 0}30%,100%{background-position:-30% 0}}
-.st.en_vente::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--st-v-pt);margin-right:6px;vertical-align:1px;animation:pouls 1.8s ease-out infinite}
-@keyframes pouls{0%{box-shadow:0 0 0 0 rgba(94,138,18,.55)}100%{box-shadow:0 0 0 7px rgba(94,138,18,0)}}
+.ajout .btn:first-child::after{content:"";position:absolute;top:0;bottom:0;left:0;width:300%;z-index:-1;background:linear-gradient(105deg,transparent 35%,rgba(255,255,255,.4) 50%,transparent 65%);animation:reflet 5s 1.2s ease-in-out infinite;pointer-events:none}
+/* reflet qui glisse en transform (carte graphique) plutôt qu'en background-position (bouton redessiné à chaque image) */
+@keyframes reflet{0%{transform:translateX(-86.67%)}30%,100%{transform:translateX(20%)}}
+/* point « En vente » qui pulse : l'onde est un rond qui grandit et s'efface (transform + opacity, calculés par la carte graphique).
+   L'ancienne onde en box-shadow faisait redessiner chaque carte 60 fois par seconde : le téléphone y passait l'essentiel de son temps. */
+.st.en_vente{position:relative}
+.st.en_vente::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--st-v-pt);margin-right:6px;vertical-align:1px}
+.st.en_vente::after{content:"";position:absolute;left:9px;top:50%;width:6px;height:6px;margin-top:-2.5px;border-radius:50%;background:var(--st-v-pt);opacity:0;pointer-events:none;animation:pouls 1.8s ease-out infinite}
+@keyframes pouls{0%{transform:scale(1);opacity:.55}100%{transform:scale(3.3);opacity:0}}
 .jauge .b i{transform-origin:left;animation:remplit 1.1s .25s var(--ease) both}
 @keyframes remplit{from{transform:scaleX(0)}}
 .br{animation:carte-in .5s var(--ease) both}
@@ -1958,7 +1965,9 @@ function busy(b,on,t){b.classList.toggle("busy",on);b.disabled=on;if(t!=null){va
 /* Identifiant de l'appareil (anti comptes en série pour l'essai gratuit de l'IA) */
 var APP=(function(){var a="";try{a=localStorage.getItem("rr-app")||"";if(!/^[a-z0-9]{16,40}$/.test(a)){a=(Date.now().toString(36)+Math.random().toString(36).slice(2)+Math.random().toString(36).slice(2)).replace(/[^a-z0-9]/g,"").slice(0,32);localStorage.setItem("rr-app",a)}}catch(e){}return a})();
 function api(method,path,body){var h=body?{"content-type":"application/json"}:{};if(APP)h["x-rr-app"]=APP;
-  return fetch(path,{method:method,credentials:"same-origin",cache:"no-store",headers:h,body:body?JSON.stringify(body):undefined})
+  // compte et articles : déjà demandés dès le haut de la page (en même temps que le téléchargement de l'appli), pris une seule fois
+  var pre=method==="GET"&&window.RR_PRE&&RR_PRE[path];if(pre)delete RR_PRE[path];
+  return (pre||fetch(path,{method:method,credentials:"same-origin",cache:"no-store",headers:h,body:body?JSON.stringify(body):undefined}))
     .then(function(r){return r.json().catch(function(){return{}}).then(function(j){if(!r.ok){var e=new Error(j.error||"Erreur "+r.status);e.status=r.status;e.trace=j.trace;e.quota=j.quota;e.ia=j.ia;e.verif=j.verif;throw e}return j})});
 }
 function erreur(e,def){if(e.status===401){montrer("auth");return}if(e.status===402&&e.quota){quotaPlein();return}if((e.status===402&&e.ia)||(e.status===403&&e.verif)){iaBloquee(e);return}toast(e.message||def,"bad")}
@@ -1977,7 +1986,8 @@ function montrer(v,titre){if(typeof fermerStatut==="function")fermerStatut();if(
   window.scrollTo({top:0,left:0,behavior:"instant"})}
 $("fil").addEventListener("click",function(e){var a=e.target.closest("[data-vue]");if(a){e.preventDefault();if(ED!==undefined&&!$("fiche").hidden)fermerFiche();else montrer("accueil")}});
 /* depuisAdresse : au démarrage (et après connexion), on rouvre l'écran décrit par l'adresse (article, onglet, photo…) */
-function charger(depuisAdresse){return api("GET","/api/moi").then(function(m){ME=m;entete();return api("GET","/api/objets")}).then(function(j){OBJ=j.objets||[];dessiner();promosFinies();relireSuivis();RAR_SUIVI=0;suivreRaretes();try{majTrophNav()}catch(e){}
+function charger(depuisAdresse){var objets=api("GET","/api/objets");objets.catch(function(){});   // demandés en même temps que le compte : un aller-retour de moins à l'ouverture
+  return api("GET","/api/moi").then(function(m){ME=m;entete();return objets}).then(function(j){OBJ=j.objets||[];dessiner();promosFinies();relireSuivis();RAR_SUIVI=0;suivreRaretes();try{majTrophNav()}catch(e){}
   var q=new URLSearchParams(location.search);
   if(depuisAdresse)return allerA(location.search,true).then(function(){if(q.has("paye")){toast("Merci ! Ta formule est active.","ok");setTimeout(function(){api("GET","/api/moi").then(function(m){ME=m;entete()})},2500)}});
   if(q.has("compte")){compte()}else if(q.has("trophees")){trophees()}else montrer("accueil")})
@@ -2214,7 +2224,7 @@ function dessinerVentes(){var sec=$("ventes");if(!sec)return;var ART=articles();
   if(D.sansDate)n.push(D.sansDate+(D.sansDate>1?" ventes sans date de vente ne sont pas dans le graphique.":" vente sans date de vente n'est pas dans le graphique."));
   $("vtNote").hidden=!n.length;$("vtNote").textContent=n.join(" ");VT.d=mois}
 /* les objets vendus du mois, en photo : en liste jusqu'à 3 (photo, titre, prix), en mosaïque au-delà (les plus chers d'abord) */
-function vtVignette(o){return '<span class="vt-ph">'+(o.photo?PH.img(photosUrls(o)):'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="7" width="18" height="11" rx="5"/><path d="M8 11v3M6.5 12.5h3"/><circle cx="15.5" cy="12" r=".6" fill="currentColor"/><circle cx="17.5" cy="13.5" r=".6" fill="currentColor"/></svg>')+'</span>'}
+function vtVignette(o){return '<span class="vt-ph">'+(o.photo?PH.img(vignettesUrls(o)):'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="7" width="18" height="11" rx="5"/><path d="M8 11v3M6.5 12.5h3"/><circle cx="15.5" cy="12" r=".6" fill="currentColor"/><circle cx="17.5" cy="13.5" r=".6" fill="currentColor"/></svg>')+'</span>'}
 function vtPhotos(objs){if(!objs.length)return "";var l=objs.slice().sort(function(a,b){return (+b.prixVente||0)-(+a.prixVente||0)});
   if(l.length<=3)return '<ul class="vt-objs">'+l.map(function(o){return '<li>'+vtVignette(o)+'<span class="t">'+esc(o.titre||"Sans titre")+'</span><span class="p">'+vtFmt("enc",+o.prixVente||0)+'</span></li>'}).join("")+'</ul>';
   var n=l.length>5?4:5;return '<div class="vt-mos">'+l.slice(0,n).map(vtVignette).join("")+(l.length>n?'<span class="vt-ph plus">+'+(l.length-n)+'</span>':"")+'</div>'}
@@ -2283,7 +2293,11 @@ function dessiner(){try{majTrophNav()}catch(e){}if(typeof dessinerBrouillons==="
     var tot=g.l.reduce(function(a,o){return a+(+prixArticle(o)||0)},0);
     return (g.nom?'<div class="groupe"><h3>'+esc(g.nom)+'</h3><small>'+g.l.length+' article'+(g.l.length>1?'s':'')+(tot?' · '+eur(tot):'')+'</small></div>':'')+g.l.map(function(o){return carte(o,n++)}).join("")}).join("");
   if(CHOIX&&typeof majChoix==="function")majChoix();   // « Tout sélectionner » suit le filtre affiché
+  if(typeof veilleCartes==="function")veilleCartes();
 }
+/* Cartes à l'écran (et un peu autour) : seules elles animent leur point « En vente ». */
+var veilleCartes=(function(){var io=window.IntersectionObserver&&new IntersectionObserver(function(l){l.forEach(function(x){x.target.classList.toggle("a-l-ecran",x.isIntersecting)})},{rootMargin:"200px 0px"});
+  return function(){var c=document.querySelectorAll("#liste>.jeu");if(!io){[].forEach.call(c,function(j){j.classList.add("a-l-ecran")});return}io.disconnect();[].forEach.call(c,function(j){io.observe(j)})}})();
 // tri et regroupement de la liste (choix gardé sur l'appareil)
 /* ===== Photos des cartes (Mes articles, Ventes) : téléchargées par l'appli, vérifiées, puis affichées =====
    Cause des vignettes blanches ou coupées : quand la liste se redessine (filtre, tri, retour de fiche, mosaïque refaite),
@@ -2364,7 +2378,10 @@ function estUrlPhoto(u){return /^\/api\/photo\//.test(String(u||""))}
 function imgSrc(src,attrs){return estUrlPhoto(src)?PH.img([src],attrs):'<img alt=""'+(attrs||"")+' src="'+esc(src)+'">'}
 function photosUrls(o){if(!o||!o.photo)return [];var l=Array.isArray(o.photos)&&o.photos.length?o.photos:[{id:""}];
   return l.slice(0,4).map(function(x){return urlPhoto(o.id,x.id,o.modifie||"")})}
-function imgCarte(o){var u=photosUrls(o),m=estLot(o)&&o.photos&&o.photos[0]&&/articles du lot/.test(o.photos[0].legende||"");
+/* Vignettes des cartes (640 px, faites par le serveur) : 10 fois plus légères à télécharger et à décoder que la photo entière,
+   la liste défile sans à-coups sur téléphone. La photo entière reste pour la fiche, la mosaïque des lots et l'annonce. */
+function vignettesUrls(o){return photosUrls(o).map(function(u){return u+(u.indexOf("?")<0?"?":"&")+"t=v"})}
+function imgCarte(o){var u=vignettesUrls(o),m=estLot(o)&&o.photos&&o.photos[0]&&/articles du lot/.test(o.photos[0].legende||"");
   return PH.img(u,m?' data-lot="'+o.id+'"':'')}
 var TRI="recent",GRP="";
 try{TRI=localStorage.getItem("rr-tri")||TRI;GRP=localStorage.getItem("rr-grp")||""}catch(e){}
@@ -3766,7 +3783,7 @@ function dessinerIdees(){var L=$("ideesListe"),b=$("ideesIa");b.disabled=IDEES.i
   var l=IDEES.l.filter(function(x){var ok=x.articles.filter(function(id){var o=parId(id);return o&&libre(o)});return ok.length>=2&&!existe[ok.slice().sort().join(",")]}).sort(function(a,b){return (b.complet?1:0)-(a.complet?1:0)});
   if(!l.length){L.innerHTML='<div class="id-vide"><b style="color:var(--encre)">Pas encore d\'idée de lot</b>Quand tu auras plusieurs jeux d\'une même série, d\'un même studio ou à petit prix, je te proposerai de les réunir. Tu peux aussi composer ton lot toi-même.</div>';return}
   L.innerHTML=l.map(function(x,i){var m=x.articles.map(parId).filter(Boolean),c=x.cote||{};
-    return '<article class="idee'+(x.complet?' complet':'')+'" style="--i:'+i+'"><div class="id-h"><div class="id-pile">'+m.slice(0,3).map(function(o){return '<span>'+(o.photo?PH.img(photosUrls(o)):'')+'</span>'}).join("")+'<b>'+m.length+'</b></div>'+
+    return '<article class="idee'+(x.complet?' complet':'')+'" style="--i:'+i+'"><div class="id-h"><div class="id-pile">'+m.slice(0,3).map(function(o){return '<span>'+(o.photo?PH.img(vignettesUrls(o)):'')+'</span>'}).join("")+'<b>'+m.length+'</b></div>'+
       '<div class="id-nom"><span class="id-type">'+esc(x.complet?"Série complète":TYPE_NOM[x.type]||"Thème")+'</span><b>'+esc(x.theme)+'</b></div></div>'+
       '<p class="id-titres">'+esc(m.map(function(o){return o.titre}).join(", "))+'</p>'+(x.raison?'<p>'+esc(x.raison)+'</p>':'')+
       '<div class="id-px">'+(c.conseille!=null?'<b>'+eur(c.conseille)+'</b>'+(c.somme&&c.conseille<Math.round(c.somme)?'<s>'+eur(Math.round(c.somme))+' à l\'unité</s>':'')+ajTxt(c):'<small style="color:var(--gris)">Ajoute un prix à ces articles pour estimer le lot.</small>')+'</div>'+
@@ -3921,7 +3938,7 @@ function ficheLot(o){var lot=estLot(o),f=$("fiche");f.classList.toggle("mode-lot
   var vus={},doubles={};m.forEach(function(x){var k=(x.titre||"").toLowerCase()+"|"+(x.plateforme||"");if(vus[k])doubles[k]=1;vus[k]=1});
   var nd=Object.keys(doubles).length;
   $("fLotBloc").innerHTML='<div class="lb-tete"><div><h4>'+pluriel(m.length,"article")+' dans ce lot</h4>'+(o.theme&&o.theme.nom?'<span class="lb-theme">'+esc((o.theme.complet?"Série complète · ":(TYPE_NOM[o.theme.type]||"Thème")+" · ")+o.theme.nom)+'</span>':'')+'</div></div>'+
-    '<ul class="lb-liste">'+m.map(function(x){var v=valeur(x),dbl=doubles[(x.titre||"").toLowerCase()+"|"+(x.plateforme||"")];return '<li'+(dbl?' class="double"':'')+'><span class="vg">'+(x.photo?PH.img(photosUrls(x)):'Photo')+'</span><button class="tx" type="button" data-ouvrir="'+x.id+'"><b>'+esc(x.titre)+'</b><small>'+esc([x.plateforme,CON[x.contenu],ETA[x.etat]].filter(Boolean).join(" · "))+'</small></button><span class="val">'+(vendu(o)&&x.prixVente!=null?eur(x.prixVente):v!=null?eur(v):"—")+'</span>'+(ok&&m.length>2?'<button class="moins" type="button" data-retirer="'+x.id+'" aria-label="Retirer '+esc(x.titre)+' du lot" title="Retirer du lot">✕</button>':'')+'</li>'}).join("")+'</ul>'+(nd?'<p class="lb-double">⚠️ Un même article apparaît deux fois dans ce lot. Si tu n\'en as qu\'un, ouvre le doublon et supprime-le : il quitte le lot, et le prix du lot se recalcule.</p>':'')+
+    '<ul class="lb-liste">'+m.map(function(x){var v=valeur(x),dbl=doubles[(x.titre||"").toLowerCase()+"|"+(x.plateforme||"")];return '<li'+(dbl?' class="double"':'')+'><span class="vg">'+(x.photo?PH.img(vignettesUrls(x)):'Photo')+'</span><button class="tx" type="button" data-ouvrir="'+x.id+'"><b>'+esc(x.titre)+'</b><small>'+esc([x.plateforme,CON[x.contenu],ETA[x.etat]].filter(Boolean).join(" · "))+'</small></button><span class="val">'+(vendu(o)&&x.prixVente!=null?eur(x.prixVente):v!=null?eur(v):"—")+'</span>'+(ok&&m.length>2?'<button class="moins" type="button" data-retirer="'+x.id+'" aria-label="Retirer '+esc(x.titre)+' du lot" title="Retirer du lot">✕</button>':'')+'</li>'}).join("")+'</ul>'+(nd?'<p class="lb-double">⚠️ Un même article apparaît deux fois dans ce lot. Si tu n\'en as qu\'un, ouvre le doublon et supprime-le : il quitte le lot, et le prix du lot se recalcule.</p>':'')+
     '<div class="lb-pied">'+(ok?'<button class="pl" type="button" id="lbAjout"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Ajouter ou retirer des articles</button>':'')+'<button class="pl" type="button" id="lbMosa"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>Refaire la mosaïque</button></div>';
   calculerCoteLot(o,false)}
 /* L'annonce du lot liste-t-elle encore les bons articles ? (une ligne « - Titre, … » par article) */
