@@ -26,10 +26,22 @@ cat > /usr/local/bin/retrorevente-backup <<'B'
 #!/bin/sh
 set -e
 sqlite_bak=/var/lib/retrorevente/retrorevente.bak.db
-node -e 'const {DatabaseSync}=require("node:sqlite");const d=new DatabaseSync("/var/lib/retrorevente/retrorevente.db");d.exec("VACUUM INTO \"'"$sqlite_bak"'\"")' 2>/dev/null || true
-tar czf /var/backups/retrorevente/rr-$(date +%F).tgz -C /var/lib/retrorevente --exclude=retrorevente.db --exclude='retrorevente.db-*' .
+rm -f "$sqlite_bak"
+# Copie cohérente de la base : en SQL, le chemin de VACUUM INTO est une chaîne entre guillemets SIMPLES
+# (entre guillemets doubles, c'est un nom de colonne : la copie échouait et seules les photos étaient sauvegardées).
+erreur=0
+node - /var/lib/retrorevente/retrorevente.db "$sqlite_bak" <<'JS' || erreur=1
+const { DatabaseSync } = require("node:sqlite");
+const [source, copie] = process.argv.slice(2);
+const d = new DatabaseSync(source);
+d.exec("VACUUM INTO '" + copie.replace(/'/g, "''") + "'");
+d.close();
+JS
+[ -s "$sqlite_bak" ] || { echo "retrorevente-backup : la copie de la base a échoué, seules les photos sont sauvegardées." >&2; erreur=1; }
+tar czf /var/backups/retrorevente/rr-$(date +%F).tgz -C /var/lib/retrorevente --exclude=retrorevente.db --exclude='retrorevente.db-*' --exclude='avant-*.db' .
 rm -f "$sqlite_bak"
 find /var/backups/retrorevente -name 'rr-*.tgz' -mtime +30 -delete
+exit $erreur
 B
 chmod +x /usr/local/bin/retrorevente-backup
 echo '45 3 * * * root /usr/local/bin/retrorevente-backup' > /etc/cron.d/retrorevente-backup
