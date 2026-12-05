@@ -1950,11 +1950,18 @@ function majStatsFiche(o){var b=$("fStats");if(!b)return;var sites=o&&!vendu(o)?
     var g=gain7(x.e),mot=s[0]==="ebay"?"observateur":"favori";
     return '<div class="lg">'+badge+'<span>'+OEIL_SVG+' <b>'+(x.e.vues!=null?nbStat(x.e.vues):"—")+'</b>'+(x.e.vues>1?"vues":"vue")+'</span><span class="fav">'+COEUR_SVG+' <b>'+(x.e.favoris!=null?nbStat(x.e.favoris):"—")+'</b>'+mot+(x.e.favoris>1?"s":"")+'</span>'+
       (g&&(g.v>0||g.f>0)?'<span class="gain">+'+[g.v>0?pluriel(g.v,"vue"):"",g.f>0?pluriel(g.f,mot):""].filter(Boolean).join(", ")+' en 7 jours</span>':'')+'<span class="quand">Relevé '+ilYa(x.e.at)+'</span></div>'}).join("")}
-/* Rafraîchissement : toutes les 10 minutes (onglet visible), seules les stats des fiches sont reprises. */
-var STATS_T=0;function rafraichirStats(){if(document.hidden||!ME||Date.now()-STATS_T<5*6e4)return;STATS_T=Date.now();
-  api("GET","/api/objets").then(function(j){var chg=false;(j.objets||[]).forEach(function(n){var o=parId(n.id);if(o&&JSON.stringify(o.stats||null)!==JSON.stringify(n.stats||null)){o.stats=n.stats;chg=true}});
+/* Rafraîchissement : toutes les 2 minutes (onglet visible) et au retour sur l'onglet, tout ce que l'app Mac ou l'extension
+   ont relu sur Le Bon Coin et eBay est repris : vues et favoris, prix, statut, liens des annonces (une annonce retrouvée
+   par son titre), et les articles ajoutés ou supprimés ailleurs. La fiche ouverte ne reprend que ses stats (rien
+   n'écrase une saisie en cours). */
+var STATS_T=0,CHAMPS_SUIVIS=["stats","prixDemande","prixVente","statut","annonce","annonceEbay","dateVente","transporteur","suivi","livreLe"];
+function rafraichirStats(){if(document.hidden||!ME||Date.now()-STATS_T<90e3)return;STATS_T=Date.now();
+  api("GET","/api/objets").then(function(j){var n=j.objets||[],chg=false;
+    var ouverte=ED&&!$("fiche").hidden?ED.id:"";
+    if(!ouverte&&(n.length!==OBJ.length||n.some(function(x){return !parId(x.id)}))){rechargerObjets().catch(function(){});return}
+    n.forEach(function(x){var o=parId(x.id);if(!o)return;CHAMPS_SUIVIS.forEach(function(k){if(x.id===ouverte&&k!=="stats")return;if(JSON.stringify(o[k]==null?null:o[k])!==JSON.stringify(x[k]==null?null:x[k])){o[k]=x[k];chg=true}})});
     if(chg){dessiner();if(ED&&!$("fiche").hidden){var e=parId(ED.id);if(e){ED.stats=e.stats;majStatsFiche(ED)}}}}).catch(function(){})}
-setInterval(rafraichirStats,10*6e4);document.addEventListener("visibilitychange",rafraichirStats);
+setInterval(rafraichirStats,2*6e4);document.addEventListener("visibilitychange",rafraichirStats);addEventListener("focus",rafraichirStats);
 function eur(n){n=n||0;return n.toLocaleString("fr-FR",{maximumFractionDigits:Math.round(n)===n?0:2})+" €"}
 function hm(m){m=Math.round(m);if(m<60)return m+" min";var h=Math.floor(m/60),r=m%60;return h+" h"+(r?" "+String(r).padStart(2,"0"):"")}
 function today(){var d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}

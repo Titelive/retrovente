@@ -108,7 +108,7 @@ var ACTIONS = {
   },
   // Vues et favoris lus sur « Mes annonces » (Le Bon Coin) ou Seller Hub (eBay) : rangés dans les fiches liées.
   stats: async function (m) {
-    var l = (Array.isArray(m.annonces) ? m.annonces : []).slice(0, 500).map(function (x) { return { id: String((x && x.id) || ""), vues: x && x.vues != null ? x.vues : null, favoris: x && x.favoris != null ? x.favoris : null }; });
+    var l = (Array.isArray(m.annonces) ? m.annonces : []).slice(0, 500).map(function (x) { return { id: String((x && x.id) || ""), vues: x && x.vues != null ? x.vues : null, favoris: x && x.favoris != null ? x.favoris : null, prix: x && typeof x.prix === "number" ? x.prix : null, titre: x && typeof x.titre === "string" ? x.titre.slice(0, 200) : "", url: x && typeof x.url === "string" ? x.url.slice(0, 300) : "" }; });
     var r = await appel("/api/extension/stats", { method: "POST", headers: await entetes(), body: JSON.stringify({ site: m.site === "ebay" ? "ebay" : "lbc", annonces: l }) });
     return r.json();
   },

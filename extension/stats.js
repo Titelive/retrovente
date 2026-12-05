@@ -1,7 +1,7 @@
 // Vues et favoris de tes annonces, lus sur « Mes annonces » (Le Bon Coin) et Seller Hub / Mes ventes (eBay).
 // Deux sources, réunies : les réponses JSON que la page reçoit (stats-page.js, monde principal) et le texte affiché
 // sur chaque annonce (« 128 vues », « 7 favoris », colonnes « Vues » et « Observateurs » d'eBay).
-// Les lignes { id, vues, favoris } partent vers RetroRevente, qui les range dans la fiche dont le lien correspond.
+// Les lignes { id, vues, favoris, prix, titre, url } partent vers RetroRevente, qui les range dans la fiche dont le lien correspond.
 // RR_STATS.lire() sert aussi à l'app Mac, qui ouvre ces pages en arrière-plan sans les montrer.
 var RR_STATS = (typeof RR_STATS !== "undefined" && RR_STATS) || (function () {
   var norm = function (s) { return String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[\s  ]+/g, " ").trim().toLowerCase(); };
@@ -63,6 +63,31 @@ var RR_STATS = (typeof RR_STATS !== "undefined" && RR_STATS) || (function () {
     var m = s === "ebay" ? /\/itm\/(?:[^/?#]+\/)?(\d{9,15})/.exec(href || "") : /\/ad\/[a-z_]+\/(\d{6,15})/.exec(href || "");
     return m ? m[1] : "";
   }
+  // Lien propre de l'annonce (la fiche RetroRevente encore sans lien le reprend).
+  function urlLien(a, s, id) {
+    try { var u = new URL(a.getAttribute("href"), location.href); return s === "ebay" ? "https://www.ebay.fr/itm/" + id : (/^\/ad\/[a-z_]+\/\d{6,15}/.exec(u.pathname) ? "https://www.leboncoin.fr" + /^\/ad\/[a-z_]+\/\d{6,15}/.exec(u.pathname)[0] : ""); } catch (e) { return ""; }
+  }
+  // Prix de la carte : les montants entiers affichés seuls (« 45 € »), hors prix barré ; un seul montant, sinon rien
+  // (« Booster pour 2,99 € » n'est pas un prix entier, il est ignoré).
+  function prixCarte(c) {
+    var vus = {}, w = document.createTreeWalker(c, NodeFilter.SHOW_TEXT);
+    while (w.nextNode()) {
+      var n = w.currentNode, e = n.parentElement, t = (n.nodeValue || "").replace(/[\s\u00a0\u202f]+/g, " ").trim();
+      var m = /^(?:EUR\s?)?(\d{1,3}(?: ?\d{3})*)(?:[,.]00)?\s?(?:€|EUR)$/.exec(t); if (!m || !e) continue;
+      if (e.closest("s,del,strike") || /line-through/.test(getComputedStyle(e).textDecorationLine || "")) continue;
+      vus[parseInt(m[1].replace(/ /g, ""), 10)] = 1;
+    }
+    var l = Object.keys(vus).map(Number).filter(function (x) { return x > 0; });
+    return l.length === 1 ? l[0] : null;
+  }
+  // Titre de l'annonce : le texte du lien (ou l'image, l'info-bulle), sans les compteurs ni le prix.
+  function titreCarte(a, c) {
+    var bons = function (t) { t = String(t || "").replace(/\s+/g, " ").trim(); return t.length >= 4 && t.length <= 200 && !/€|^\d|\b(vues?|favoris|observateurs?|modifier|supprimer|booster|remonter)\b/i.test(t) ? t : ""; };
+    var l = String(a.innerText || "").split("\n").map(bons).filter(Boolean);
+    var h = c.querySelector("[data-qa-id*='title'], [data-test-id*='title'], h2, h3, p[title]");
+    var r = (h && bons(h.getAttribute("title") || h.innerText)) || l.sort(function (x, y) { return y.length - x.length; })[0] || bons(a.getAttribute("title")) || bons(a.getAttribute("aria-label")) || bons((a.querySelector("img[alt]") || {}).alt);
+    return r || "";
+  }
   // Bloc de l'annonce autour de son lien : on remonte tant qu'il ne contient pas d'autre annonce.
   function carte(a, s, id) {
     var c = a;
@@ -78,14 +103,15 @@ var RR_STATS = (typeof RR_STATS !== "undefined" && RR_STATS) || (function () {
     [].forEach.call(document.querySelectorAll("table"), function (tb) {
       var tete = [].slice.call(tb.querySelectorAll("thead th, tr:first-child th"));
       var col = function (re, cls) { for (var i = 0; i < tete.length; i++) { var h = tete[i]; if (re.test(norm(h.innerText || h.textContent)) || cls.test(String(h.className || "") + " " + (h.getAttribute("data-test-id") || ""))) return i; } return -1; };
-      var iv = col(/\b(vues?|visites?|views?|consultations?)\b/, /visit|view/i), ifv = col(/observ|suivi|watch|favori|interess/, /watch/i);
+      var iv = col(/\b(vues?|visites?|views?|consultations?)\b/, /visit|view/i), ifv = col(/observ|suivi|watch|favori|interess/, /watch/i), ip = col(/^prix|\bprice\b/, /price/i);
       [].forEach.call(tb.querySelectorAll("tbody tr"), function (tr) {
         var a = tr.querySelector("a[href*='/itm/']"), id = a && idLien(a.getAttribute("href"), "ebay");
         if (!id) { var m = /\b(\d{12})\b/.exec(tr.innerText || ""); id = m ? m[1] : ""; }
         if (!id) return;
         var cel = tr.querySelectorAll("td, th"), lc = function (i, cls) { var x = i >= 0 && cel[i] ? cel[i] : tr.querySelector("[class*='" + cls + "']"); return x ? nb(x.innerText || x.textContent) : null; };
         var v = lc(iv, "visitCount"), f = lc(ifv, "watchCount");
-        if (v != null || f != null) l[id] = { id: id, vues: v, favoris: f };
+        var pc = ip >= 0 && cel[ip] ? /(\d[\d\s\u00a0\u202f.]*)(?:,\d{2})?/.exec(cel[ip].innerText || "") : null, px = pc ? parseInt(pc[1].replace(/\D/g, ""), 10) : null;
+        l[id] = { id: id, vues: v, favoris: f, prix: px > 0 ? px : null, titre: a ? titreCarte(a, tr) : "", url: "https://www.ebay.fr/itm/" + id };
       });
     });
   }
@@ -95,11 +121,15 @@ var RR_STATS = (typeof RR_STATS !== "undefined" && RR_STATS) || (function () {
     var l = {};
     if (s === "ebay") tableauEbay(l);
     [].forEach.call(document.querySelectorAll(s === "ebay" ? "a[href*='/itm/']" : "a[href*='/ad/']"), function (a) {
-      var id = idLien(a.getAttribute("href"), s); if (!id || (l[id] && l[id].vues != null && l[id].favoris != null)) return;
-      var r = compteursCarte(carte(a, s, id));
-      if (r.vues == null && r.favoris == null) return;
-      var p = l[id] || { id: id, vues: null, favoris: null };
+      var id = idLien(a.getAttribute("href"), s); if (!id || (l[id] && l[id].vues != null && l[id].favoris != null && l[id].prix != null && l[id].titre)) return;
+      var c = carte(a, s, id), r = compteursCarte(c);
+      var p = l[id] || { id: id, vues: null, favoris: null, prix: null, titre: "", url: "" };
       if (p.vues == null) p.vues = r.vues; if (p.favoris == null) p.favoris = r.favoris;
+      // titre, prix et lien : l'annonce encore sans lien dans RetroRevente y est rattachée, et son prix suivi
+      if (p.prix == null) p.prix = prixCarte(c);
+      if (!p.titre) p.titre = titreCarte(a, c);
+      if (!p.url) p.url = urlLien(a, s, id);
+      if (p.vues == null && p.favoris == null && p.prix == null && !p.titre) return;
       l[id] = p;
     });
     return { site: s, annonces: Object.keys(l).map(function (k) { return l[k]; }) };
@@ -108,7 +138,7 @@ var RR_STATS = (typeof RR_STATS !== "undefined" && RR_STATS) || (function () {
   var json = {};
   window.addEventListener("message", function (e) {
     if (e.source !== window || !e.data || e.data.source !== "rr-stats" || !Array.isArray(e.data.lignes)) return;
-    e.data.lignes.slice(0, 500).forEach(function (x) { if (x && /^\d{6,15}$/.test(String(x.id))) { var p = json[x.id] || {}; json[x.id] = { id: String(x.id), vues: x.vues != null ? x.vues : p.vues, favoris: x.favoris != null ? x.favoris : p.favoris }; } });
+    e.data.lignes.slice(0, 500).forEach(function (x) { if (x && /^\d{6,15}$/.test(String(x.id))) { var p = json[x.id] || {}; json[x.id] = { id: String(x.id), vues: x.vues != null ? x.vues : p.vues, favoris: x.favoris != null ? x.favoris : p.favoris, prix: typeof x.prix === "number" && x.prix > 0 ? Math.round(x.prix) : p.prix, titre: typeof x.titre === "string" && x.titre ? x.titre.slice(0, 200) : p.titre, url: typeof x.url === "string" && x.url ? x.url.slice(0, 300) : p.url }; } });
     if (RR_STATS.surNouveau) RR_STATS.surNouveau();
   });
   /** Tout ce qui est connu pour cette page : texte affiché complété par le JSON. */
@@ -116,8 +146,12 @@ var RR_STATS = (typeof RR_STATS !== "undefined" && RR_STATS) || (function () {
     var r = lire();
     if (!r.site) return r;
     var parId = {}; r.annonces.forEach(function (x) { parId[x.id] = x; });
-    Object.keys(json).forEach(function (id) { var j = json[id], p = parId[id] || (parId[id] = { id: id, vues: null, favoris: null }); if (j.vues != null) p.vues = j.vues; if (j.favoris != null) p.favoris = j.favoris; });
-    r.annonces = Object.keys(parId).map(function (k) { return parId[k]; }).filter(function (x) { return x.vues != null || x.favoris != null; });
+    Object.keys(json).forEach(function (id) {
+      var j = json[id], p = parId[id] || (parId[id] = { id: id, vues: null, favoris: null, prix: null, titre: "", url: "" });
+      if (j.vues != null) p.vues = j.vues; if (j.favoris != null) p.favoris = j.favoris;
+      if (p.prix == null && j.prix != null) p.prix = j.prix; if (!p.titre && j.titre) p.titre = j.titre; if (!p.url && j.url) p.url = j.url;
+    });
+    r.annonces = Object.keys(parId).map(function (k) { return parId[k]; }).filter(function (x) { return x.vues != null || x.favoris != null || x.prix != null || (x.titre && x.url); });
     return r;
   }
   return { site: site, lire: lire, tout: tout, nb: nb, surNouveau: null };
