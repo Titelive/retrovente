@@ -38,7 +38,7 @@ d.exec("VACUUM INTO '" + copie.replace(/'/g, "''") + "'");
 d.close();
 JS
 [ -s "$sqlite_bak" ] || { echo "retrorevente-backup : la copie de la base a échoué, seules les photos sont sauvegardées." >&2; erreur=1; }
-tar czf /var/backups/retrorevente/rr-$(date +%F).tgz -C /var/lib/retrorevente --exclude=retrorevente.db --exclude='retrorevente.db-*' .
+tar czf /var/backups/retrorevente/rr-$(date +%F).tgz -C /var/lib/retrorevente --exclude=retrorevente.db --exclude='retrorevente.db-*' --exclude='avant-*.db' .
 rm -f "$sqlite_bak"
 find /var/backups/retrorevente -name 'rr-*.tgz' -mtime +30 -delete
 exit $erreur
