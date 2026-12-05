@@ -17,17 +17,74 @@ export function idAnnonce(site, url) {
 
 const compte = (x) => { const n = Number(x); return Number.isFinite(n) && n >= 0 && n < 1e8 ? Math.round(n) : null; };
 
-/** Lignes reçues (« [{ id, vues, favoris }] ») : nettoyées, au plus 500, une par annonce. */
-export function lignesStats(l) {
+/** Lien propre d'une annonce lue sur « Mes annonces » ou Seller Hub (rien d'autre n'est accepté). */
+export function lienLu(site, url, id) {
+  try {
+    const u = new URL(String(url || ""));
+    if (site === "ebay") return /(^|\.)ebay\.fr$/i.test(u.hostname) && idAnnonce("ebay", u.href) === id ? `https://www.ebay.fr/itm/${id}` : "";
+    const m = /^\/ad\/([a-z_]+)\/(\d{6,15})\/?$/.exec(u.pathname);
+    return u.protocol === "https:" && u.hostname === "www.leboncoin.fr" && m && m[2] === id ? `https://www.leboncoin.fr/ad/${m[1]}/${id}` : "";
+  } catch { return ""; }
+}
+
+/** Lignes reçues (« [{ id, vues, favoris, url?, titre?, prix? }] ») : nettoyées, au plus 500, une par annonce.
+    Titre, prix et lien servent à rattacher une annonce encore sans lien et à suivre son prix. */
+export function lignesStats(l, site = "lbc") {
   const vus = new Map();
   for (const x of Array.isArray(l) ? l.slice(0, 500) : []) {
     const id = String((x && x.id) || "").replace(/\D/g, "");
     if (id.length < 6 || id.length > 15) continue;
     const vues = compte(x.vues), favoris = compte(x.favoris);
-    if (vues == null && favoris == null) continue;
-    vus.set(id, { id, vues, favoris });
+    const p = Number(x.prix), prix = Number.isFinite(p) && p >= 1 && p <= 100000 ? Math.round(p) : null;
+    const titre = typeof x.titre === "string" ? x.titre.replace(/\s+/g, " ").trim().slice(0, 200) : "";
+    const url = x.url ? lienLu(site, x.url, id) : "";
+    if (vues == null && favoris == null && prix == null && !(url && titre)) continue;
+    const r = { id, vues, favoris };
+    if (prix != null) r.prix = prix;
+    if (titre) r.titre = titre;
+    if (url) r.url = url;
+    vus.set(id, r);
   }
   return [...vus.values()];
+}
+
+/* ===== Annonces encore sans lien, retrouvées par leur titre =====
+   « Mes annonces » ne montre que tes annonces : une annonce dont le titre reprend celui d'une fiche à vendre sans lien
+   est la sienne (même règle que l'extension sur cette page). Un jeu ↔ une annonce, et rien si deux fiches se valent. */
+const VIDES = new Set(("the and les des une pour avec sans pal eur ntsc jeu jeux video version edition complet loose boite cartouche notice " +
+  "nintendo sony sega microsoft").split(" "));
+export function motsTitre(t) {
+  return String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/['’`]/g, "")
+    .replace(/[^a-z0-9]+/g, " ").split(" ").filter((m) => m.length >= 3 && !VIDES.has(m));
+}
+/** Part des mots d'un titre de fiche retrouvés dans le titre de l'annonce (0 à 1), le meilleur des titres de la fiche. */
+export function scoreTitre(fiche, titre) {
+  const vus = new Set(motsTitre(titre));
+  return Math.max(0, ...[fiche.titreAnnonce, fiche.titre].filter(Boolean).map((t) => {
+    const m = motsTitre(t); return m.length ? m.filter((x) => vus.has(x)).length / m.length : 0;
+  }));
+}
+/** Fiches (id → ligne) à rattacher : seulement des paires nettes, au moins 75 % des mots, le même prix départage. */
+export function associerAnnonces(lignes, fiches, seuil = 0.75) {
+  const paires = [];
+  for (const l of lignes) {
+    if (!l.url || !l.titre) continue;
+    for (const f of fiches) {
+      const s = scoreTitre(f, l.titre); if (s < seuil) continue;
+      const memePrix = l.prix != null && f.prixDemande != null && Math.round(f.prixDemande) === l.prix;
+      paires.push({ l, f, s: s + (memePrix ? 0.5 : 0) });
+    }
+  }
+  paires.sort((a, b) => b.s - a.s);
+  const annonces = new Set(), pris = new Map();
+  for (const p of paires) {
+    if (annonces.has(p.l.id) || pris.has(p.f.id)) continue;
+    // deux fiches aussi proches pour la même annonce (ou deux annonces pour la même fiche) : on ne devine pas
+    if (paires.some((q) => q !== p && ((q.l.id === p.l.id && !pris.has(q.f.id)) || (q.f.id === p.f.id && !annonces.has(q.l.id))) && q.s === p.s)) { annonces.add(p.l.id); pris.set(p.f.id, null); continue; }
+    annonces.add(p.l.id); pris.set(p.f.id, p.l);
+  }
+  for (const [k, v] of pris) if (!v) pris.delete(k);
+  return pris;
 }
 
 /** Nouvelle entrée de stats d'un site pour une fiche ; une valeur absente garde la précédente. */

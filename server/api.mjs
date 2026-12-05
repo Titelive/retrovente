@@ -16,7 +16,7 @@ import * as stripe from "./stripe.mjs";
 import { IDS_TRANSPORTEURS, numeroSuivi, devinerTransporteur, suiviAuto, etatLaPoste } from "./colis.mjs";
 import { coteLot, repartir, resumeLot, annonceLotSimple, majPhrasePrix, suggestionsLocales, rondLot, valeurArticle, MIN_LOT, MAX_LOT } from "./lots.mjs";
 import { normaliserProfil, lireProfil } from "./profil.mjs";
-import { SITES_STATS, idAnnonce, lignesStats, majStats, garderStats } from "./stats.mjs";
+import { SITES_STATS, idAnnonce, lignesStats, majStats, garderStats, associerAnnonces } from "./stats.mjs";
 
 const { txt, prix, jour, parmi, lien } = ia;
 const STATUTS = ["en_vente", "reserve", "vendu", "envoye", "recu", "retire"];
@@ -94,27 +94,43 @@ function statsGardees(avant, v) {
   const s = avant && garderStats(avant.stats, lien(v.annonce), ebayOuErreur(v.annonceEbay));
   return s ? { stats: s } : {};
 }
-/** Vues et favoris relevés sur un site (« Mes annonces », Seller Hub) : rangés dans les fiches dont le lien correspond. */
+/** Relevé de « Mes annonces » ou de Seller Hub : vues et favoris rangés dans les fiches dont le lien correspond, prix
+    demandé aligné sur celui de l'annonce en ligne, et annonces encore sans lien rattachées à leur fiche par le titre. */
 function enregistrerStats(uid, b) {
-  const site = SITES_STATS.includes(b && b.site) ? b.site : "", l = lignesStats(b && b.annonces);
+  const site = SITES_STATS.includes(b && b.site) ? b.site : "", l = lignesStats(b && b.annonces, site);
   if (!site) fail(400, "Site inconnu.");
   const champ = site === "ebay" ? "annonceEbay" : "annonce", parId = new Map(l.map((x) => [x.id, x]));
-  const quand = new Date(), faits = [];
+  const quand = new Date(), faits = [], liees = [], prixMaj = [];
   tx(() => {
-    for (const r of db.prepare("SELECT id, data FROM items WHERE user_id = ?").all(uid)) {
-      const d = JSON.parse(r.data), url = d[champ], x = url && parId.get(idAnnonce(site, url));
+    const lignes = db.prepare("SELECT id, data FROM items WHERE user_id = ?").all(uid).map((r) => ({ id: r.id, d: JSON.parse(r.data) }));
+    const enLigne = (d) => ["en_vente", "reserve"].includes(d.statut);
+    const dejaLiees = new Set(lignes.map((r) => idAnnonce(site, r.d[champ])).filter(Boolean));
+    const libres = lignes.filter((r) => enLigne(r.d) && !r.d[champ]).map((r) => ({ id: r.id, titre: r.d.titre, titreAnnonce: r.d.titreAnnonce, prixDemande: r.d.prixDemande }));
+    const asso = associerAnnonces(l.filter((x) => !dejaLiees.has(x.id)), libres);
+    for (const { id, d } of lignes) {
+      const nouveau = asso.get(id), url = d[champ] || (nouveau ? nouveau.url : ""), x = url && parId.get(idAnnonce(site, url));
       if (!x) continue;
+      let modifiee = false;
+      if (nouveau) { d[champ] = url; modifiee = true; liees.push({ id, titre: d.titre || "" }); }
+      // le prix affiché sur l'annonce en ligne est celui que voient les acheteurs : la fiche le suit
+      if (x.prix != null && enLigne(d) && (d.prixDemande == null || Math.round(d.prixDemande) !== x.prix)) {
+        prixMaj.push({ id, titre: d.titre || "", avant: d.prixDemande ?? null, apres: x.prix });
+        d.prixDemande = x.prix; modifiee = true;
+      }
       const st = d.stats && typeof d.stats === "object" ? d.stats : {}, avant = st[site];
-      const n = majStats(avant, url, x, quand);
-      // rien de changé et relevé récent (moins d'une heure) : on n'écrit pas
-      if (avant && avant.url === url && avant.vues === n.vues && avant.favoris === n.favoris && quand - new Date(avant.at) < 3600e3) { faits.push(r.id); continue; }
-      d.stats = { ...st, [site]: n };
-      // pas de « updated » : un relevé de stats ne compte pas comme une modification de la fiche
-      db.prepare("UPDATE items SET data = ? WHERE id = ? AND user_id = ?").run(JSON.stringify(d), r.id, uid);
-      faits.push(r.id);
+      const aStats = x.vues != null || x.favoris != null;
+      const n = aStats ? majStats(avant, url, x, quand) : null;
+      // stats identiques et relevé récent (moins d'une heure) : rien à écrire pour elles
+      const statsPareilles = !n || (avant && avant.url === url && avant.vues === n.vues && avant.favoris === n.favoris && quand - new Date(avant.at) < 3600e3);
+      if (!statsPareilles) d.stats = { ...st, [site]: n };
+      if (statsPareilles && !modifiee) { faits.push(id); continue; }
+      // un relevé de stats seul ne compte pas comme une modification de la fiche ; un lien ou un prix repris, si
+      if (modifiee) db.prepare("UPDATE items SET data = ?, updated = ? WHERE id = ? AND user_id = ?").run(JSON.stringify(d), now(), id, uid);
+      else db.prepare("UPDATE items SET data = ? WHERE id = ? AND user_id = ?").run(JSON.stringify(d), id, uid);
+      faits.push(id);
     }
   });
-  return { ok: true, site, recus: l.length, maj: faits.length, ids: faits };
+  return { ok: true, site, recus: l.length, maj: faits.length, ids: faits, liees, prix: prixMaj };
 }
 /* ===== Rareté des jeux, établie automatiquement =====
    Elle vient de l'IA : à la reconnaissance photo, puis de la recherche des prix (plus juste, d'après le marché) ; l'appli

@@ -37,6 +37,15 @@
     var m = typeof u === "string" && /\/(?:ad\/[a-z_]+|itm\/(?:[^/?#]+\/)?)(\d{6,15})/.exec(u);
     return m ? m[1] : "";
   }
+  // Prix et lien de l'annonce dans la réponse (Le Bon Coin : price: [45] ou price_cents ; eBay : price.value).
+  function prixDe(o) {
+    var p = o.price != null ? o.price : o.prix;
+    if (Array.isArray(p)) p = p[0];
+    if (p && typeof p === "object") p = p.value != null ? p.value : p.amount;
+    var n = nombre(p); if (n == null && nombre(o.price_cents) != null) n = Math.round(nombre(o.price_cents) / 100);
+    return n != null && n > 0 ? n : null;
+  }
+  function urlDe(o) { var u = o.url || o.link || o.itemUrl || o.viewItemURL; return typeof u === "string" && /^https:\/\/www\.(leboncoin\.fr\/ad\/|ebay\.fr\/itm\/)/.test(u) ? u : ""; }
   // Parcourt la réponse : chaque objet qui porte un identifiant d'annonce et au moins un compteur donne une ligne.
   function parcourir(o, l, prof) {
     if (!o || typeof o !== "object" || prof > 12 || l.length > 500) return;
@@ -44,7 +53,7 @@
     var id = idDe(o);
     if (id) {
       var c = compteurs(o, 0, {});
-      if (c.vues != null || c.favoris != null) { l.push({ id: id, vues: c.vues != null ? c.vues : null, favoris: c.favoris != null ? c.favoris : null }); return; }
+      if (c.vues != null || c.favoris != null) { l.push({ id: id, vues: c.vues != null ? c.vues : null, favoris: c.favoris != null ? c.favoris : null, prix: prixDe(o), titre: typeof (o.subject || o.title) === "string" ? (o.subject || o.title) : "", url: urlDe(o) }); return; }
     }
     for (var k in o) if (o[k] && typeof o[k] === "object") parcourir(o[k], l, prof + 1);
   }
