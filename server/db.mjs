@@ -83,7 +83,7 @@ const COLS = {
   test_plan: "TEXT NOT NULL DEFAULT ''",     // formule de test, prise en compte seulement pour les comptes de ADMIN_EMAILS
   email_ok: "INTEGER NOT NULL DEFAULT 0",    // adresse confirmée (lien reçu par e-mail) : requis pour l'essai gratuit de l'IA
   verif_token: "TEXT NOT NULL DEFAULT ''",   // empreinte du lien de confirmation d'adresse
-  teinte: "TEXT NOT NULL DEFAULT ''",        // couleur du site choisie par un Collectionneur (anis, menthe, lilas ; vide = or), voir plans.mjs
+  teinte: "TEXT NOT NULL DEFAULT ''",        // couleur du site choisie par un Collectionneur (anis = Brocante, menthe = Sauge, lilas = Faïence ; vide = Laiton), voir plans.mjs
   vendeur: "TEXT NOT NULL DEFAULT ''",
   adresse: "TEXT NOT NULL DEFAULT ''",       // code postal et ville (ou adresse) du vendeur : remplit « Remise du bien » au dépôt Le Bon Coin       // profil de vendeur (JSON : rythme, remise, échanges, prix, ton, note), voir profil.mjs
 };

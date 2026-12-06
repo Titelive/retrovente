@@ -320,7 +320,7 @@ html.sans-anim .lueurs i{animation:none}
 @media (prefers-reduced-motion:reduce){.lueurs i{animation:none}}
 
 /* ===== Habillage selon la formule (html[data-formule]) : plus la formule est haute, plus c'est brillant ===== */
-:root{--or-1:#F7D774;--or-2:#C9962B;--holo:linear-gradient(115deg,#FF7A45,#7AF5E4,#B98CFF,#FF9AD5,#F7D774,#FF7A45)}
+:root{--or-1:#EBC06A;--or-2:#B8831F;--holo:linear-gradient(115deg,#FF7A45,#E8B04B,#7FD1B2,#8FB6E3,#FF7A45)}
 @media(max-width:1340px){.badge-formule{display:none}}
 .badge-formule{font:400 9px/1 var(--pixel);letter-spacing:.1em;text-transform:uppercase;padding:5px 7px;border-radius:var(--r-s);background:var(--anis);color:var(--nuit);margin-left:2px}
 html[data-formule="vendeur"] .av-mini{box-shadow:0 0 0 2px var(--anis)}
@@ -331,40 +331,40 @@ html[data-formule="collectionneur"] .nav{box-shadow:inset 0 -2px 0 rgba(var(--or
 html[data-formule="collectionneur"] .logo-svg .etiquette rect{fill:var(--or-1)}html[data-formule="collectionneur"] .logo-svg .etiquette{filter:drop-shadow(0 0 5px rgba(var(--or-rgb),.9))}
 html[data-formule="collectionneur"] .lecture{background:linear-gradient(90deg,var(--anis),var(--or-1))}
 html[data-formule="pass"] .badge-formule{background:var(--holo);background-size:300% 100%;color:var(--nuit);animation:holo 4s linear infinite}
-html[data-formule="pass"] .av-mini{box-shadow:0 0 0 2px transparent;background-clip:padding-box;outline:2px solid #B98CFF;outline-offset:1px}
-html[data-formule="pass"] .nav{box-shadow:inset 0 -2px 0 rgba(185,140,255,.6)}
+html[data-formule="pass"] .av-mini{box-shadow:0 0 0 2px transparent;background-clip:padding-box;outline:2px solid #8FB6E3;outline-offset:1px}
+html[data-formule="pass"] .nav{box-shadow:inset 0 -2px 0 rgba(143,182,227,.6)}
 html[data-formule="pass"] .lecture{background:var(--holo);background-size:300% 100%;animation:holo 6s linear infinite}
-html[data-formule="pass"] .logo-svg .etiquette{filter:drop-shadow(0 0 5px rgba(185,140,255,.9))}
+html[data-formule="pass"] .logo-svg .etiquette{filter:drop-shadow(0 0 5px rgba(143,182,227,.9))}
 
 /* ===== Couleurs du site selon la formule : l'accent (--anis) change pour tout le site =====
    Découverte : vert anis · Vendeur : menthe vive · Collectionneur : or éclatant · Pass : lilas vif */
-html[data-formule="vendeur"]{--anis:#5EF0C6;--anis-f:#2FD9A9;--anis-p:#DDFBF1;--anis-rgb:94,240,198;--anis-t:#0E6B50}
-html[data-formule="collectionneur"]{--anis:#FFD23F;--anis-f:#F5A90A;--anis-p:#FFF4CC;--anis-rgb:255,210,63;--anis-t:#8A5A00;--or-0:#FFA885;--or-1:#FFE27A;--or-2:#F0A500;--or-m:#FFB800;--or-rgb:247,215,116;--or-f-rgb:240,165,0;--or-encre:#2A1E00;--rose-p:#F9DCE4;--lilas-p:#E6DEFB}
-html[data-formule="pass"]{--anis:#C4A8FF;--anis-f:#A07BFF;--anis-p:#EEE6FF;--anis-rgb:196,168,255;--anis-t:#5B2FD0}
+html[data-formule="vendeur"]{--anis:#7FD1B2;--anis-f:#4FB590;--anis-p:#DCF3EA;--anis-rgb:127,209,178;--anis-t:#1F6B52}
+html[data-formule="collectionneur"]{--anis:#E8B04B;--anis-f:#C98F24;--anis-p:#FBEBCB;--anis-rgb:232,176,75;--anis-t:#7A5200;--or-0:#F6DDA8;--or-1:#EBC06A;--or-2:#B8831F;--or-m:#D9A23A;--or-rgb:235,192,106;--or-f-rgb:184,131,31;--or-encre:#2A1E00;--rose-p:#F9DCE4;--lilas-p:#E1ECF8}
+html[data-formule="pass"]{--anis:#8FB6E3;--anis-f:#5A8BC8;--anis-p:#E1ECF8;--anis-rgb:143,182,227;--anis-t:#2B5C96}
 @media (prefers-color-scheme:dark){
   html[data-formule="vendeur"]:not([data-theme="light"]){--anis-p:#12271F;--anis-t:var(--anis)}
   html[data-formule="collectionneur"]:not([data-theme="light"]){--anis-p:#2A2312;--anis-t:var(--anis)}
-  html[data-formule="pass"]:not([data-theme="light"]){--anis-p:#211B35;--anis-t:var(--anis)}}
+  html[data-formule="pass"]:not([data-theme="light"]){--anis-p:#142233;--anis-t:var(--anis)}}
 html[data-formule="vendeur"][data-theme="dark"]{--anis-p:#12271F;--anis-t:var(--anis)}
 html[data-formule="collectionneur"][data-theme="dark"]{--anis-p:#2A2312;--anis-t:var(--anis)}
-html[data-formule="pass"][data-theme="dark"]{--anis-p:#211B35;--anis-t:var(--anis)}
+html[data-formule="pass"][data-theme="dark"]{--anis-p:#142233;--anis-t:var(--anis)}
 /* Collectionneur : boutons pastel bordés d'or, liseré doré */
 html[data-formule="collectionneur"] .btn:not(.clair):not(.contour):not(.verre):not(.noir):not(.sombre):not(.lien){background:linear-gradient(135deg,var(--or-0) 0%,var(--anis) 38%,var(--or-m) 70%,var(--or-1) 100%);background-size:200% 100%;box-shadow:inset 0 1px 0 rgba(250,217,203,.7),inset 0 0 0 1.5px rgba(var(--or-f-rgb),.6),0 12px 28px -12px rgba(var(--or-f-rgb),.75);transition:background-position .6s var(--ease),transform .2s}
 html[data-formule="collectionneur"] .btn:not(.clair):not(.contour):not(.verre):not(.noir):not(.sombre):not(.lien):hover{background-position:100% 0}
 html[data-formule="collectionneur"] .heros h1 .vert{background:linear-gradient(100deg,var(--or-1),var(--or-m) 40%,var(--or-0) 58%,var(--or-m) 85%);-webkit-background-clip:text;background-clip:text;color:transparent}
 
 /* Collectionneur : la couleur du site se choisit dans Mon compte (html[data-teinte], réglé par rr.js d'après /api/moi).
-   Les touches dorées ci-dessus passent par --or-* : elles prennent la couleur choisie. Sans data-teinte : l'or. */
+   Les touches dorées ci-dessus passent par --or-* : elles prennent la couleur choisie. Sans data-teinte : le laiton. Teintes : anis = Brocante (orange), menthe = Sauge, lilas = Faïence (ids gardés pour les comptes existants). */
 html[data-formule="collectionneur"][data-teinte="anis"]{--anis:#FF7A45;--anis-f:#EF5517;--anis-p:#FFD5C4;--anis-rgb:255,122,69;--anis-t:#0C684C;--or-0:#FFDACB;--or-1:#FF966C;--or-2:#B24418;--or-m:#E04E14;--or-rgb:255,122,69;--or-f-rgb:163,56,14;--or-encre:#032C20}
-html[data-formule="collectionneur"][data-teinte="menthe"]{--anis:#5EF0C6;--anis-f:#2FD9A9;--anis-p:#DDFBF1;--anis-rgb:94,240,198;--anis-t:#0E6B50;--or-0:#D6FDF0;--or-1:#9BF7DC;--or-2:#18BF8F;--or-m:#2FD9A9;--or-rgb:94,240,198;--or-f-rgb:24,191,143;--or-encre:#04261B}
-html[data-formule="collectionneur"][data-teinte="lilas"]{--anis:#C4A8FF;--anis-f:#A07BFF;--anis-p:#EEE6FF;--anis-rgb:196,168,255;--anis-t:#5B2FD0;--or-0:#F1EAFF;--or-1:#D9C8FF;--or-2:#A07BFF;--or-m:#B396FF;--or-rgb:196,168,255;--or-f-rgb:139,92,246;--or-encre:#1E0F45}
+html[data-formule="collectionneur"][data-teinte="menthe"]{--anis:#7FD1B2;--anis-f:#4FB590;--anis-p:#DCF3EA;--anis-rgb:127,209,178;--anis-t:#1F6B52;--or-0:#E8F7F1;--or-1:#A8E2CC;--or-2:#3E9E7B;--or-m:#4FB590;--or-rgb:127,209,178;--or-f-rgb:62,158,123;--or-encre:#04261B}
+html[data-formule="collectionneur"][data-teinte="lilas"]{--anis:#8FB6E3;--anis-f:#5A8BC8;--anis-p:#E1ECF8;--anis-rgb:143,182,227;--anis-t:#2B5C96;--or-0:#EEF4FB;--or-1:#B9D1EE;--or-2:#5A8BC8;--or-m:#7AA3D6;--or-rgb:143,182,227;--or-f-rgb:90,139,200;--or-encre:#0E2238}
 @media (prefers-color-scheme:dark){
   html[data-formule="collectionneur"][data-teinte="anis"]:not([data-theme="light"]){--anis-p:#3A1F14}
   html[data-formule="collectionneur"][data-teinte="menthe"]:not([data-theme="light"]){--anis-p:#12271F}
-  html[data-formule="collectionneur"][data-teinte="lilas"]:not([data-theme="light"]){--anis-p:#211B35}}
+  html[data-formule="collectionneur"][data-teinte="lilas"]:not([data-theme="light"]){--anis-p:#142233}}
 html[data-formule="collectionneur"][data-teinte="anis"][data-theme="dark"]{--anis-p:#3A1F14;--anis-t:var(--anis)}
 html[data-formule="collectionneur"][data-teinte="menthe"][data-theme="dark"]{--anis-p:#12271F;--anis-t:var(--anis)}
-html[data-formule="collectionneur"][data-teinte="lilas"][data-theme="dark"]{--anis-p:#211B35;--anis-t:var(--anis)}
+html[data-formule="collectionneur"][data-teinte="lilas"][data-theme="dark"]{--anis-p:#142233;--anis-t:var(--anis)}
 @media (prefers-color-scheme:dark){html[data-formule="collectionneur"][data-teinte]:not([data-theme="light"]){--anis-t:var(--anis)}}
 @keyframes holo{to{background-position:300% 0}}
 html.sans-anim .badge-formule,html.sans-anim .lecture{animation:none}

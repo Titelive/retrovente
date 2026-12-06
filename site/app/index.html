@@ -15,7 +15,7 @@
 <link rel="icon" href="/favicon-32.png" type="image/png" sizes="32x32">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="stylesheet" href="/css/polices.css?v=2">
-<link rel="stylesheet" href="/css/rr.css?v=25">
+<link rel="stylesheet" href="/css/rr.css?v=26">
 <script>try{var f=localStorage.getItem("rr-formule");if(/^(vendeur|collectionneur|pass)$/.test(f||"")&&/(^|;\s*)rr_co=1/.test(document.cookie))document.documentElement.setAttribute("data-formule",f)}catch(e){}try{var c=localStorage.getItem("rr-teinte");if(f==="collectionneur"&&/^(anis|menthe|lilas)$/.test(c||"")&&document.documentElement.getAttribute("data-formule")===f)document.documentElement.setAttribute("data-teinte",c)}catch(e){}try{var t=localStorage.getItem("rr-theme");document.documentElement.setAttribute("data-theme",t||(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"))}catch(e){}try{if(localStorage.getItem("rr-anim")==="off")document.documentElement.classList.add("sans-anim")}catch(e){}if(/(^|;\s*)rr_co=1/.test(document.cookie))document.documentElement.classList.add("co");document.documentElement.classList.add("js");try{if(/(^|;\s*)rr_co=1/.test(document.cookie)){var ap=localStorage.getItem("rr-app")||"",hp=/^[a-z0-9]{16,40}$/.test(ap)?{"x-rr-app":ap}:{},pre=function(u){var p=fetch(u,{credentials:"same-origin",cache:"no-store",headers:hp});p.catch(function(){});return p};window.RR_PRE={"/api/moi":pre("/api/moi"),"/api/objets":pre("/api/objets")}}}catch(e){}</script>
 <script src="/js/rr.js?v=14" defer></script>
 <style>
@@ -713,9 +713,9 @@ html[data-formule="collectionneur"] #quota b,html[data-formule="pass"] #quota b{
 html[data-formule="collectionneur"] .chiffres .tps,html[data-formule="collectionneur"] .lbc{box-shadow:inset 0 0 0 2px rgba(var(--or-rgb),.7),0 18px 40px -24px rgba(var(--or-f-rgb),.6)}
 html[data-formule="collectionneur"] .chiffres .tps b,html[data-formule="collectionneur"] .tps strong{color:var(--or-1)}
 html[data-formule="pass"] #quota{background:var(--holo);background-size:300% 100%;color:var(--nuit);animation:holo 5s linear infinite}
-html[data-formule="pass"] .chiffres .tps,html[data-formule="pass"] .lbc{box-shadow:inset 0 0 0 2px rgba(185,140,255,.7),0 18px 40px -24px rgba(185,140,255,.6)}
+html[data-formule="pass"] .chiffres .tps,html[data-formule="pass"] .lbc{box-shadow:inset 0 0 0 2px rgba(143,182,227,.7),0 18px 40px -24px rgba(143,182,227,.6)}
 html[data-formule="collectionneur"] .jeu:hover{box-shadow:0 0 0 2px var(--or-1)}
-html[data-formule="pass"] .jeu:hover{box-shadow:0 0 0 2px #B98CFF}
+html[data-formule="pass"] .jeu:hover{box-shadow:0 0 0 2px #8FB6E3}
 
 /* ===== Couleurs Le Bon Coin ===== */
 #fLbcBt,#fLbc,#bLbc{--bg:#EC5A13;--fg:#fff;background:#EC5A13;color:#fff;box-shadow:0 14px 30px -14px rgba(236,90,19,.8)}
@@ -749,7 +749,7 @@ a.site:hover{transform:translateY(-1px)}a.site:focus-visible{outline:2px solid v
 .rar svg:last-of-type{margin-right:2px}
 .r-peu_commun{--rar-bg:#F5D2C5;--rar-tx:#0D5741}
 .r-rare{--rar-bg:#DCE8FF;--rar-tx:#143F8F}
-.r-tres_rare{--rar-tx:#2A1E00;--rar-bg:linear-gradient(115deg,#F7D774,#FF9AD5 35%,#B98CFF 65%,#7AF5E4);background-size:220% 100%!important;animation:rar-holo 6s linear infinite alternate}
+.r-tres_rare{--rar-tx:#2A1E00;--rar-bg:linear-gradient(115deg,#EBC06A,#F2A68A 35%,#8FB6E3 65%,#A8E2CC);background-size:220% 100%!important;animation:rar-holo 6s linear infinite alternate}
 @keyframes rar-holo{to{background-position:100% 0}}
 :root[data-theme="dark"] .r-peu_commun{--rar-bg:#183B30;--rar-tx:#E79878}
 :root[data-theme="dark"] .r-rare{--rar-bg:#182B4D;--rar-tx:#A9C8FF}
@@ -1452,14 +1452,14 @@ html.sans-anim .vt-b.pousse{animation:none}
 }
 
 /* ===== Modernisation de l'espace (déc. 2026) ===== */
-#app-rr::before{content:"";position:fixed;inset:0 0 auto;height:420px;z-index:-1;pointer-events:none;background:radial-gradient(40% 70% at 12% 0,rgba(var(--anis-rgb),.35),transparent 70%),radial-gradient(35% 60% at 88% 10%,rgba(196,168,255,.25),transparent 70%),radial-gradient(30% 50% at 55% 0,rgba(255,210,63,.18),transparent 70%)}
+#app-rr::before{content:"";position:fixed;inset:0 0 auto;height:420px;z-index:-1;pointer-events:none;background:radial-gradient(40% 70% at 12% 0,rgba(var(--anis-rgb),.35),transparent 70%),radial-gradient(35% 60% at 88% 10%,rgba(143,182,227,.25),transparent 70%),radial-gradient(30% 50% at 55% 0,rgba(232,176,75,.18),transparent 70%)}
 .chiffres>div{position:relative;overflow:hidden;isolation:isolate;padding-right:64px}
 .chiffres .ch-i{position:absolute;right:16px;top:16px;width:40px;height:40px;border-radius:12px;display:grid;place-items:center;color:#0C1512}
 .chiffres .ch-i svg{width:21px;height:21px}
 .chiffres>div::after{content:"";position:absolute;right:-30px;bottom:-50px;width:150px;height:150px;border-radius:50%;z-index:-1;opacity:.55;background:radial-gradient(closest-side,var(--k),transparent)}
 .chiffres .k-vente{--k:rgba(var(--anis-rgb),.6)}.chiffres .k-vente .ch-i{background:var(--anis)}
-.chiffres .k-vendus{--k:rgba(196,168,255,.6)}.chiffres .k-vendus .ch-i{background:#C4A8FF}
-.chiffres .k-enc{--k:rgba(255,210,63,.6)}.chiffres .k-enc .ch-i{background:#FFD23F}
+.chiffres .k-vendus{--k:rgba(143,182,227,.6)}.chiffres .k-vendus .ch-i{background:#8FB6E3}
+.chiffres .k-enc{--k:rgba(232,176,75,.6)}.chiffres .k-enc .ch-i{background:#E8B04B}
 .chiffres>div:hover .ch-i{transform:rotate(-8deg) scale(1.06)}.chiffres .ch-i{transition:transform .4s var(--ease)}
 /* cartes d'articles : même hauteur, prix sur une ligne, pastilles rangées */
 #liste{align-items:stretch}
@@ -1476,7 +1476,7 @@ html.sans-anim .vt-b.pousse{animation:none}
 .jeu:not(.lot):hover{box-shadow:0 0 0 1.5px rgba(var(--anis-rgb),.9),0 24px 40px -24px rgba(var(--anis-rgb),.7)}
 .onglets-app,.filtres,.outils .btn{border-radius:999px}
 
-.pro-bientot{display:inline-flex;align-items:center;vertical-align:middle;padding:6px 10px;border-radius:999px;background:linear-gradient(135deg,#C4A8FF,#FF9AD5);color:#0C1512;font:400 10px/1 var(--pixel);letter-spacing:.1em;text-transform:uppercase}
+.pro-bientot{display:inline-flex;align-items:center;vertical-align:middle;padding:6px 10px;border-radius:999px;background:linear-gradient(135deg,#8FB6E3,#F2A68A);color:#0C1512;font:400 10px/1 var(--pixel);letter-spacing:.1em;text-transform:uppercase}
 h2 .pro-bientot{margin-left:8px}
 #compte .offre>.pro-bientot{align-self:flex-start;margin-bottom:-4px}
 #compte .offre .btn.bientot{background:transparent;color:var(--encre);box-shadow:inset 0 0 0 1.5px var(--trait);cursor:default}
@@ -1871,10 +1871,10 @@ h2 .pro-bientot{margin-left:8px}
     <div class="teintes" id="pTeinte">
       <p class="teintes-t"><b>Couleur du site</b><small id="pTeinteTx"></small></p>
       <div class="teintes-l" role="radiogroup" aria-label="Couleur du site">
-        <button type="button" role="radio" data-teinte="or" style="--t1:#FFE27A;--t2:#F0A500"><i aria-hidden="true"></i><span>Or<small>Collectionneur</small></span></button>
-        <button type="button" role="radio" data-teinte="anis" style="--t1:#FF966C;--t2:#B24418"><i aria-hidden="true"></i><span>Anis<small>Découverte</small></span></button>
-        <button type="button" role="radio" data-teinte="menthe" style="--t1:#9BF7DC;--t2:#18BF8F"><i aria-hidden="true"></i><span>Menthe<small>Vendeur</small></span></button>
-        <button type="button" role="radio" data-teinte="lilas" style="--t1:#D9C8FF;--t2:#A07BFF"><i aria-hidden="true"></i><span>Lilas<small>Pass</small></span></button>
+        <button type="button" role="radio" data-teinte="or" style="--t1:#EBC06A;--t2:#B8831F"><i aria-hidden="true"></i><span>Laiton<small>Collectionneur</small></span></button>
+        <button type="button" role="radio" data-teinte="anis" style="--t1:#FF966C;--t2:#B24418"><i aria-hidden="true"></i><span>Brocante<small>Découverte</small></span></button>
+        <button type="button" role="radio" data-teinte="menthe" style="--t1:#A8E2CC;--t2:#3E9E7B"><i aria-hidden="true"></i><span>Sauge<small>Vendeur</small></span></button>
+        <button type="button" role="radio" data-teinte="lilas" style="--t1:#B9D1EE;--t2:#5A8BC8"><i aria-hidden="true"></i><span>Faïence<small>Pass</small></span></button>
       </div>
     </div>
   </section>
@@ -3472,7 +3472,7 @@ function compte(){var f=ME.formule;montrer("compte");(function(){var v=OBJ.filte
 var EXT=false;
 /* Fête quand l'extension signale une annonce envoyée sur Le Bon Coin (ou ?publiee=<id> si l'onglet a été rouvert). */
 function confettis(){if(calme())return;var c=document.createElement("canvas"),g=c.getContext("2d"),d=Math.min(2,devicePixelRatio||1),W=innerWidth,H=innerHeight;c.id="confettis";c.width=W*d;c.height=H*d;c.style.width=W+"px";c.style.height=H+"px";g.scale(d,d);document.body.appendChild(c);
-  var cs=getComputedStyle(document.documentElement),acc=(cs.getPropertyValue("--anis")||"#FF7A45").trim(),coul=[acc,"#FFFFFF","#FF9AD5","#7AF5E4","#B98CFF","#F7D774"],P=[],i;
+  var cs=getComputedStyle(document.documentElement),acc=(cs.getPropertyValue("--anis")||"#FF7A45").trim(),coul=[acc,"#FFFFFF","#F2A68A","#A8E2CC","#8FB6E3","#EBC06A"],P=[],i;
   for(i=0;i<180;i++){var g2=i%2?-1:1;P.push({x:i%2?W*.15:W*.85,y:H*.35,vx:g2*-(2+Math.random()*7)+(Math.random()-.5)*4,vy:-(6+Math.random()*9),r:Math.random()*6.28,vr:(Math.random()-.5)*.35,w:6+Math.random()*6,h:8+Math.random()*8,c:coul[i%coul.length],rond:i%5===0})}
   var t0=performance.now();(function f(t){var e=t-t0;g.clearRect(0,0,W,H);P.forEach(function(p){p.vy+=.28;p.vx*=.99;p.x+=p.vx;p.y+=p.vy;p.r+=p.vr;g.save();g.globalAlpha=Math.max(0,1-e/3600);g.translate(p.x,p.y);g.rotate(p.r);g.fillStyle=p.c;if(p.rond){g.beginPath();g.arc(0,0,p.w/2,0,6.28);g.fill()}else g.fillRect(-p.w/2,-p.h/2,p.w,p.h*Math.abs(Math.cos(p.r*1.7))+2);g.restore()});
     if(e<3600)requestAnimationFrame(f);else c.remove()})(t0)}
