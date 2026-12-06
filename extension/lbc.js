@@ -4,7 +4,7 @@
 //   « Continuer tout seul »). Elle ne clique jamais sur « Publier » : la publication reste à la personne.
 // - Messagerie : réponses types aux acheteurs, complétées avec l'annonce, insérées dans la zone de message
 //   d'un clic. L'envoi reste à la personne.
-// L'extension ne lit pas les annonces des autres et n'envoie rien à Le Bon Coin elle-même.
+// L'extension ne lit pas les annonces des autres et n'envoie rien au Bon Coin elle-même.
 (function () {
   if (window.top !== window || window.__rrPanneau) return;
   window.__rrPanneau = true;
@@ -74,7 +74,7 @@
     el.dispatchEvent(new Event("change", { bubbles: true }));
     el.dispatchEvent(new Event("blur", { bubbles: true }));
   }
-  // Prix : le champ de Le Bon Coin est masqué/formaté et peut ignorer une valeur posée directement (il gardait
+  // Prix : le champ du Bon Coin est masqué/formaté et peut ignorer une valeur posée directement (il gardait
   // son prix suggéré). On tape donc vraiment le nombre (sélection + insertText), puis on relit.
   function taper(el, v) {
     try {
@@ -1465,7 +1465,7 @@
   function texteConversation() {
     var t = colonneConversation().innerText || "", enc = texteEncadre().trim();
     var z = zoneMessage(); if (z && !(z instanceof HTMLTextAreaElement) && !(z instanceof HTMLInputElement) && z.innerText) t = t.split(z.innerText).join(" ");
-    // « Envoyez une réponse rapide » : suggestions de l'IA de Le Bon Coin, jamais des messages de la conversation.
+    // « Envoyez une réponse rapide » : suggestions de l'IA du Bon Coin, jamais des messages de la conversation.
     blocsSuggestions(colonneConversation()).forEach(function (b) { var bt = (b.innerText || "").trim(); if (bt) t = t.split(bt).join(" "); });
     t = t.replace(/\n{3,}/g, "\n\n").trim().slice(-4200);
     return (enc ? "[Annonce concernée]\n" + enc.slice(0, 600) + "\n\n[Conversation]\n" : "") + t;
@@ -1477,7 +1477,7 @@
     if (cr.width < 200) return [];
     [].forEach.call(col.querySelectorAll("div, p, li, article, section"), function (x) {
       if ((hote && hote.contains(x)) || (z && (x.contains(z) || z.contains(x)))) return;
-      if (sugg.some(function (b) { return b.contains(x) || x.contains(b); })) return;   // réponses rapides de Le Bon Coin
+      if (sugg.some(function (b) { return b.contains(x) || x.contains(b); })) return;   // réponses rapides du Bon Coin
       var t = (x.innerText || "").trim(); if (t.length < 20 || t.length > 1500) return;
       var r = x.getBoundingClientRect();
       if (r.width < 120 || r.width > cr.width * 0.85) return;
@@ -1498,7 +1498,7 @@
       if (!n.nodeValue.trim()) continue;
       var x = n.parentElement; if (!x || (hote && hote.contains(x)) || (z && (z.contains(x) || x.contains(z)))) continue;
       if (x.closest("button, a, form, [role=button], footer, script, style")) continue;   // boutons d'offre, saisie
-      if (suggestionsLbc(x)) continue;   // « Envoyez une réponse rapide » : suggestions de Le Bon Coin, pas un message
+      if (suggestionsLbc(x)) continue;   // « Envoyez une réponse rapide » : suggestions du Bon Coin, pas un message
       rg.selectNodeContents(n); var r = rg.getBoundingClientRect();
       if (!r.width || !r.height) continue;
       if (!rb || r.bottom > rb.bottom + 1) rb = r;
@@ -1506,7 +1506,7 @@
     // Calé à droite pour de vrai : commence loin du bord gauche et finit contre le bord droit (un bloc centré n'est pas à toi).
     return !!rb && rb.left > cr.left + cr.width * 0.3 && cr.right - rb.right < cr.width * 0.15;
   }
-  // Bloc de suggestions de Le Bon Coin (titre « Envoyez une réponse rapide », boutons de réponses toutes faites) :
+  // Bloc de suggestions du Bon Coin (titre « Envoyez une réponse rapide », boutons de réponses toutes faites) :
   // jamais pris pour un message de la conversation. (Une offre reçue, elle, compte : c'est l'acheteur qui a agi.)
   // Encadrés « Envoyez une réponse rapide » : le plus grand bloc qui commence par ce titre (titre + boutons).
   function blocsSuggestions(racine) {
@@ -1976,7 +1976,7 @@
     if (meilleure && cles[meilleure] >= 2) l = l.filter(function (x) { return cle(x) === meilleure; });
     return l;
   }
-  // Conversations sans annonce (chatbot promotionnel de Le Bon Coin, « Discussion avec le Père Noël »…) : ignorées.
+  // Conversations sans annonce (chatbot promotionnel du Bon Coin, « Discussion avec le Père Noël »…) : ignorées.
   function horsAnnonce(e) { return /p[èe]re no[ëe]l|chatbot|assistant leboncoin|^discussion avec\b/i.test((e.lignes || []).slice(0, 2).join(" ")); }
   function cleEntree(x) {
     var a = x.matches("a[href]") ? x : x.querySelector("a[href]");

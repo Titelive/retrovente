@@ -245,10 +245,7 @@ struct Grille: View {
                     }.pickerStyle(.inline)
                 } label: { Label(appli.groupe.isEmpty ? "Grouper" : "Groupés", systemImage: "square.stack.3d.up") }
                 .menuStyle(.button).boutonVerre().fixedSize().help("Grouper les articles par support, catégorie, statut ou rareté")
-                Picker("Présentation", selection: $appli.affichage) {
-                    Image(systemName: "square.grid.2x2").help("En tuiles").tag("tuiles")
-                    Image(systemName: "list.bullet").help("En liste").tag("liste")
-                }.pickerStyle(.segmented).labelsHidden().fixedSize().help("Présentation en tuiles ou en liste")
+                Pastilles($appli.affichage, symboles: [("tuiles", "square.grid.2x2", "En tuiles"), ("liste", "list.bullet", "En liste")])
                 if !(filtre == nil || filtre == "en_vente") || appli.articles.filter({ appli.libre($0) && $0.statut != "retire" }).count < 2 {
                     Button { appli.commencerChoix() } label: { Label("Composer un lot", systemImage: "shippingbox") }.boutonVerre().disabled(appli.choix != nil)
                 }
@@ -608,16 +605,9 @@ struct BadgeRarete: View {
             .help("Rareté : " + nom)
         }
     }
-    private var fond: AnyShapeStyle {
-        switch article.rareteJeu {
-        case "peu_commun": return AnyShapeStyle(Color(nsColor: NSColor(hex: 0xDDF3CF)))
-        case "rare": return AnyShapeStyle(Color(nsColor: NSColor(hex: 0xDCE8FF)))
-        default: return AnyShapeStyle(LinearGradient(colors: [Color(nsColor: NSColor(hex: 0xF7D774)), Color(nsColor: NSColor(hex: 0xFF9AD5)), Color(nsColor: NSColor(hex: 0xB98CFF)), Color(nsColor: NSColor(hex: 0x7AF5E4))], startPoint: .leading, endPoint: .trailing))
-        }
-    }
-    private var texte: Color {
-        Color(nsColor: NSColor(hex: article.rareteJeu == "peu_commun" ? 0x1F5410 : article.rareteJeu == "rare" ? 0x143F8F : 0x2A1E00))
-    }
+    // Une seule famille de couleurs : les losanges disent le rang ; « Très rare » ressort en vert sapin plein.
+    private var fond: Color { article.rareteJeu == "tres_rare" ? Color.rrTexteFort : Color.rrCarte }
+    private var texte: Color { article.rareteJeu == "tres_rare" ? Color.rrFond : Color.rrTexteFort }
 }
 
 /// Pastille de statut d'une carte : un clic ouvre le parcours de vente, le choix est enregistré tout de suite.

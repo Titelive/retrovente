@@ -40,7 +40,7 @@ extension Article {
 
 // MARK: Relevé en arrière-plan
 
-/// Ouvre « Mes annonces » de Le Bon Coin (et Seller Hub d'eBay quand un article y est lié) dans une vue web cachée,
+/// Ouvre « Mes annonces » du Bon Coin (et Seller Hub d'eBay quand un article y est lié) dans une vue web cachée,
 /// sans rien montrer, et y lit les vues et favoris de chaque annonce (extension/stats.js, le même code que l'extension).
 /// Il y lit aussi le titre, le prix et le lien de chaque annonce : RetroRevente aligne le prix demandé sur celui de l'annonce
 /// en ligne et rattache à sa fiche une annonce encore sans lien (Paper Mario sans prix, lot sans vues…).

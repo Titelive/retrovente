@@ -6,7 +6,7 @@ import SwiftUI
 /// Les e-mails que Le Bon Coin et eBay envoient à chaque vente (« Vous avez vendu… », « Paiement reçu », « Offre
 /// acceptée », « Vente annulée ») disent aussi où en est chaque article, y compris les ventes eBay. Avec l'accord de la
 /// personne (demandé une fois, révocable dans Mon compte, et confirmé par macOS), l'app lit dans l'app Mail **seulement**
-/// l'expéditeur, l'objet et le début des e-mails de Le Bon Coin et d'eBay des 14 derniers jours. Rien ne quitte le Mac :
+/// l'expéditeur, l'objet et le début des e-mails du Bon Coin et d'eBay des 14 derniers jours. Rien ne quitte le Mac :
 /// seul le statut de l'article concerné change, comme avec la messagerie (Ventes.swift).
 @MainActor
 final class LectureMails {
@@ -35,7 +35,7 @@ final class LectureMails {
         guard LectureMails.accord == nil, appli?.etat == .connecte else { return }
         let a = NSAlert()
         a.messageText = "Suivre tes ventes grâce à tes e-mails ?"
-        a.informativeText = "RetroRevente peut lire dans l'app Mail les e-mails de Le Bon Coin et d'eBay (expéditeur, objet et début du message, 14 derniers jours) pour passer tout seul tes articles en Réservé ou Vendu, y compris tes ventes eBay.\n\nRien d'autre n'est lu, et rien ne quitte ton Mac. macOS te demandera de confirmer. Tu peux changer d'avis à tout moment dans Mon compte."
+        a.informativeText = "RetroRevente peut lire dans l'app Mail les e-mails du Bon Coin et d'eBay (expéditeur, objet et début du message, 14 derniers jours) pour passer tout seul tes articles en Réservé ou Vendu, y compris tes ventes eBay.\n\nRien d'autre n'est lu, et rien ne quitte ton Mac. macOS te demandera de confirmer. Tu peux changer d'avis à tout moment dans Mon compte."
         a.addButton(withTitle: "Autoriser")
         a.addButton(withTitle: "Plus tard")
         let ok = a.runModal() == .alertFirstButtonReturn
@@ -86,7 +86,7 @@ final class LectureMails {
         return .success(String(data: d, encoding: .utf8) ?? "")
     }
 
-    /// Boîtes de réception de tous les comptes de Mail, e-mails de Le Bon Coin et d'eBay des 14 derniers jours (au plus 60).
+    /// Boîtes de réception de tous les comptes de Mail, e-mails du Bon Coin et d'eBay des 14 derniers jours (au plus 60).
     nonisolated static let script = """
     tell application "Mail"
       set limite to (current date) - 14 * days
@@ -120,7 +120,7 @@ struct CarteMails: View {
         VStack(alignment: .leading, spacing: 8) {
             Toggle("Suivre mes ventes Le Bon Coin et eBay grâce à mes e-mails (app Mail)", isOn: $accord)
                 .onChange(of: accord) { v in if v { appli.mails.lire() } }
-            Text("L'app lit **seulement** les e-mails de Le Bon Coin et d'eBay des 14 derniers jours (expéditeur, objet, début du message), quand Mail est ouvert. **Rien ne quitte ton Mac** : seuls les statuts de tes articles changent (Réservé, Vendu).")
+            Text("L'app lit **seulement** les e-mails du Bon Coin et d'eBay des 14 derniers jours (expéditeur, objet, début du message), quand Mail est ouvert. **Rien ne quitte ton Mac** : seuls les statuts de tes articles changent (Réservé, Vendu).")
                 .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             if !appli.mails.erreur.isEmpty { Text(appli.mails.erreur).font(.caption).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true) }
         }

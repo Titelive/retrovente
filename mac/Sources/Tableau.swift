@@ -307,10 +307,8 @@ private struct GraphiqueVentes: View {
                 }
                 Spacer()
                 VStack(alignment: .trailing, spacing: 8) {
-                    Picker("", selection: $mesure) { Text("Encaissé").tag("enc"); Text("Bénéfice").tag("ben"); Text("Ventes").tag("nb") }
-                        .pickerStyle(.segmented).labelsHidden().fixedSize()
-                    Picker("", selection: $periode) { Text("6 mois").tag(6); Text("12 mois").tag(12) }
-                        .pickerStyle(.segmented).labelsHidden().fixedSize()
+                    Pastilles($mesure, [("enc", "Encaissé"), ("ben", "Bénéfice"), ("nb", "Ventes")])
+                    Pastilles($periode, [(6, "6 mois"), (12, "12 mois")])
                 }
             }
             // Barres : une par mois, le mois en cours en couleur ; au survol, le détail du mois.
@@ -320,7 +318,7 @@ private struct GraphiqueVentes: View {
                 let lc = W / CGFloat(max(1, mois.count))
                 ZStack(alignment: .topLeading) {
                     ForEach(graduations, id: \.self) { t in
-                        Rectangle().fill(t == 0 ? Color.rrDoux.opacity(0.45) : Color.rrDoux.opacity(0.14))
+                        Rectangle().fill(t == 0 ? Color.rrDoux.opacity(0.6) : Color.rrTrait)
                             .frame(width: W, height: t == 0 ? 1.2 : 1).offset(x: axe, y: y(t))
                         if !sans {
                             Text(court(t)).font(.system(size: 10).monospacedDigit()).foregroundStyle(Color.rrDoux)
@@ -384,10 +382,11 @@ private struct Colonne: View {
     let pousse: CGFloat; let sansMouvement: Bool
     private static let courts = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."]
     private var style: AnyShapeStyle {
-        if sans { return AnyShapeStyle(Color.rrDoux.opacity(0.13)) }
-        if valeur < 0 { return AnyShapeStyle(Color.red.opacity(0.75)) }
-        if cours { return AnyShapeStyle(LinearGradient(colors: [.rrAccent, Color.rrAccent.opacity(0.75)], startPoint: .top, endPoint: .bottom)) }
-        return AnyShapeStyle(Color.rrAccent.opacity(actif ? 0.7 : 0.42))
+        // Mois passés en vert sapin franc, le mois en cours seul en orange : lisible en clair comme en sombre.
+        if sans { return AnyShapeStyle(Color.rrTrait) }
+        if valeur < 0 { return AnyShapeStyle(Color.rrDanger) }
+        if cours { return AnyShapeStyle(Color.rrAccent) }
+        return AnyShapeStyle(Color.rrDoux.opacity(actif ? 1 : 0.75))
     }
     var body: some View {
         let h = abs(CGFloat(valeur) * echelle) * pousse

@@ -456,9 +456,8 @@ struct MonCompte: View {
         }
         .onAppear { pseudo = appli.profil.pseudo; lbc = appli.profil.lbc; adresse = appli.profil.adresse
             Task { try? await appli.chargerProfil(); pseudo = appli.profil.pseudo; lbc = appli.profil.lbc; adresse = appli.profil.adresse } }
-        .confirmationDialog("Supprimer définitivement ton compte RetroRevente ?", isPresented: $confirmerSuppression) {
-            Button("Supprimer", role: .destructive) { Task { _ = await appli.supprimerCompte(motdepasse: mdpSuppr) } }
-        }
+        .confirmationBrocante("Supprimer définitivement ton compte RetroRevente ?", isPresented: $confirmerSuppression, symbole: "trash.fill",
+                              choix: [ChoixConfirmation(titre: "Supprimer", destructif: true) { Task { _ = await appli.supprimerCompte(motdepasse: mdpSuppr) } }])
     }
 
     private var formule: some View {
@@ -475,7 +474,7 @@ struct MonCompte: View {
             if !appli.profil.finAbonnement.isEmpty { Text("Période en cours jusqu'au \(String(appli.profil.finAbonnement.prefix(10)))").font(.caption).foregroundStyle(Color.rrDoux) }
             Divider()
             if appli.profil.formuleId == "gratuit" || appli.profil.formuleId == "vendeur" {
-                Picker("", selection: $periode) { Text("Au mois").tag("mois"); Text("À l'année").tag("an") }.pickerStyle(.segmented).labelsHidden()
+                Pastilles($periode, [("mois", "Au mois"), ("an", "À l'année")])
                 HStack {
                     if appli.profil.formuleId == "gratuit" { Button("Vendeur") { Task { await appli.payer(offre: "vendeur", periode: periode) } }.boutonVerre() }
                     Button("Collectionneur") { Task { await appli.payer(offre: "collectionneur", periode: periode) } }.boutonVerre(principal: true)

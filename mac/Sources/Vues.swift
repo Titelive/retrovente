@@ -45,12 +45,12 @@ extension View {
     @ViewBuilder func boutonVerre(principal: Bool = false) -> some View {
         #if compiler(>=6.2)
         if #available(macOS 26.0, *) {
-            if principal { self.buttonStyle(.glassProminent).tint(.rrAccent) } else { self.buttonStyle(.glass) }
+            if principal { self.buttonStyle(.glassProminent).tint(.rrAccent) } else { self.buttonStyle(BoutonDiscret()) }
         } else {
-            if principal { self.buttonStyle(.borderedProminent).tint(.rrAccent) } else { self.buttonStyle(.bordered) }
+            if principal { self.buttonStyle(.borderedProminent).tint(.rrAccent) } else { self.buttonStyle(BoutonDiscret()) }
         }
         #else
-        if principal { self.buttonStyle(.borderedProminent).tint(.rrAccent) } else { self.buttonStyle(.bordered) }
+        if principal { self.buttonStyle(.borderedProminent).tint(.rrAccent) } else { self.buttonStyle(BoutonDiscret()) }
         #endif
     }
 }
@@ -583,7 +583,7 @@ struct Fiche: View {
                         Button { _ = url; appli.fenetre?.voirAnnonce(article) } label: { Label("Voir l'annonce", systemImage: "eye") }
                         Button { Task { await mettreAJour() } } label: { Label("Mettre à jour l'annonce", systemImage: "arrow.triangle.2.circlepath") }
                         Divider()
-                        Button(role: .destructive) { retirer = true } label: { Label("Supprimer de Le Bon Coin…", systemImage: "trash") }
+                        Button(role: .destructive) { retirer = true } label: { Label("Supprimer du Bon Coin…", systemImage: "trash") }
                     } label: { Label("Le Bon Coin", systemImage: "storefront") }
                     .menuStyle(.button).boutonVerre().fixedSize()
                     .help("Voir, mettre à jour ou supprimer l'annonce Le Bon Coin")
@@ -630,12 +630,12 @@ struct Fiche: View {
         .onDisappear { if let c = clavier { NSEvent.removeMonitor(c); clavier = nil } }
         // Annonce vide : l'IA la rédige tout de suite (il reste à enregistrer).
         .task(id: article.id) { await rediger(forcer: false) }
-        .confirmationDialog("Supprimer « \(article.titre) » ?", isPresented: $confirmer) {
-            Button("Supprimer", role: .destructive) { Task { await appli.supprimer(article) } }
-        } message: { Text("La fiche et ses photos seront **effacées**.") }
-        .confirmationDialog("Supprimer l'annonce de Le Bon Coin ?", isPresented: $retirer) {
-            Button("Supprimer de Le Bon Coin", role: .destructive) { appli.fenetre?.supprimerEnCoulisses(article) }
-        } message: { Text("L'annonce « \(article.titreAnnonce.isEmpty ? article.titre : article.titreAnnonce) » sera **retirée de Le Bon Coin**. Ta fiche RetroRevente **est gardée**.") }
+        .confirmationBrocante("Supprimer « \(article.titre) » ?", isPresented: $confirmer, symbole: "trash.fill",
+                              message: Text("La fiche et ses photos seront **effacées**."),
+                              choix: [ChoixConfirmation(titre: "Supprimer", destructif: true) { Task { await appli.supprimer(article) } }])
+        .confirmationBrocante("Supprimer l'annonce du Bon Coin ?", isPresented: $retirer, symbole: "trash.fill",
+                              message: Text("L'annonce « \(article.titreAnnonce.isEmpty ? article.titre : article.titreAnnonce) » sera **retirée du Bon Coin**. Ta fiche RetroRevente **est gardée**."),
+                              choix: [ChoixConfirmation(titre: "Supprimer du Bon Coin", destructif: true) { appli.fenetre?.supprimerEnCoulisses(article) }])
     }
 
     private func ouvrirVisionneuse(_ p: Photo?) {
@@ -768,7 +768,11 @@ struct Fiche: View {
             if article.publiee, let u = URL(string: article.annonce) {
                 Button { _ = u; appli.fenetre?.voirAnnonce(article) } label: { Label("Voir l'annonce sur Le Bon Coin", systemImage: "arrow.up.right.square").frame(maxWidth: .infinity) }.boutonVerre()
             }
-            Button(role: .destructive) { confirmer = true } label: { Label("Supprimer l'article", systemImage: "trash").frame(maxWidth: .infinity) }.boutonVerre().tint(.red).foregroundStyle(.red)
+            // Seul rouge de la fiche : un simple lien, sans fond, sous les autres actions.
+            Button(role: .destructive) { confirmer = true } label: {
+                Label("Supprimer l'article", systemImage: "trash").font(.system(size: 13, weight: .semibold, design: .rounded))
+                    .foregroundStyle(Color.rrDanger).frame(maxWidth: .infinity).padding(.vertical, 6).contentShape(Rectangle())
+            }.buttonStyle(.plain).padding(.top, 4)
         }
     }
 
@@ -778,22 +782,22 @@ struct Fiche: View {
         let k = p.map { Appli.cle(article, $0) } ?? ""
         let r = appli.retouches[k], occupe = appli.retoucheEnCours.contains(k)
         return LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 3), spacing: 8) {
-            outil("Ajouter", "photo.badge.plus", .blue) { photosOuvert = true }
-            outil(occupe ? "Retouche…" : "Retoucher", "sparkles", .rrAccent, principal: true, enCours: occupe) {
+            outil("Ajouter", "photo.badge.plus") { photosOuvert = true }
+            outil(occupe ? "Retouche…" : "Retoucher", "sparkles", ia: true, enCours: occupe) {
                 guard let p = p else { return }
                 Task { await appli.retoucher(article, p); rafraichirPhotos(garder: p) }
             }.help("Retoucher la photo : fond, lumière, cadrage. L'original est gardé.")
-            outil("Pivoter", "rotate.right", .pink) {
+            outil("Pivoter", "rotate.right") {
                 guard let p = p else { return }
                 Task { await appli.pivoter(article, p); rafraichirPhotos(garder: p) }
             }.help("Tourner d'un quart de tour")
-            outil(r?.voitOriginal == true ? "Retouchée" : "Original", "rectangle.split.2x1", .purple) {
+            outil(r?.voitOriginal == true ? "Retouchée" : "Original", "rectangle.split.2x1") {
                 guard let p = p else { return }
                 Task { await appli.basculerOriginal(article, p); rafraichirPhotos(garder: p) }
             }.disabled(r == nil).help(r == nil ? "Retouche d'abord la photo : l'original restera à un clic" : r!.voitOriginal ? "Revenir à la photo retouchée" : "Revoir l'original")
-            outil("Exporter", "square.and.arrow.down", .teal) { Task { await appli.exporterPhotos(article) } }
+            outil("Exporter", "square.and.arrow.down") { Task { await appli.exporterPhotos(article) } }
                 .help("Enregistrer les \(article.photos.count) photos dans un dossier")
-            outil("Retirer", "trash", .red) {
+            outil("Retirer", "trash") {
                 guard let p = p else { return }
                 Task { await appli.retirerPhoto(article, p); recharger() }
             }.help("Retirer cette photo de la fiche")
@@ -827,20 +831,19 @@ struct Fiche: View {
           }
         }
     }
-    private func outil(_ nom: String, _ symbole: String, _ teinte: Color, principal: Bool = false, enCours: Bool = false, action: @escaping () -> Void) -> some View {
+    /// Outil photo : tuile neutre (une seule teinte pour toutes), l'icône de l'IA seule en orange.
+    private func outil(_ nom: String, _ symbole: String, ia: Bool = false, enCours: Bool = false, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             VStack(spacing: 5) {
                 ZStack {
                     if enCours { ProgressView().controlSize(.small) } else { Image(systemName: symbole).font(.system(size: 15, weight: .semibold)) }
                 }
-                .frame(width: 30, height: 30).foregroundStyle(principal ? Color.white : teinte)
-                .background((principal ? Color.white.opacity(0.22) : teinte.opacity(0.14)), in: RoundedRectangle(cornerRadius: 9))
-                Text(nom).font(.caption.weight(.semibold)).lineLimit(1).foregroundStyle(principal ? Color.white : .primary)
+                .frame(width: 30, height: 30).foregroundStyle(ia ? Color.rrAccent : Color.rrTexteFort)
+                Text(nom).font(.system(size: 11.5, weight: .semibold, design: .rounded)).lineLimit(1).foregroundStyle(Color.rrTexteFort)
             }
-            .frame(maxWidth: .infinity).padding(.vertical, 9)
-            .background(principal ? AnyShapeStyle(LinearGradient(colors: [.rrAccent, Color.rrAccent.opacity(0.8)], startPoint: .top, endPoint: .bottom)) : AnyShapeStyle(teinte.opacity(0.07)),
-                        in: RoundedRectangle(cornerRadius: 14))
-            .overlay(RoundedRectangle(cornerRadius: 14).stroke(principal ? Color.clear : teinte.opacity(0.25)))
+            .frame(maxWidth: .infinity).padding(.vertical, 8)
+            .background(Color.rrCarte, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Color.rrTrait, lineWidth: 1))
             .contentShape(RoundedRectangle(cornerRadius: 14))
         }.buttonStyle(.plain).disabled(enCours)
     }

@@ -742,7 +742,7 @@ export async function handleApi(req) {
       if (!url) return { status: 400, json: { error: ebay ? "Lien d'annonce eBay invalide." : "Lien d'annonce Le Bon Coin invalide." }, headers: CORS };
       // Une annonce = un seul jeu : on ne rattache pas un lien déjà pris par un autre jeu.
       if (listItems(eu.id).some((v) => v.id !== it.id && v[champ] === url)) return { status: 409, json: { error: "Cette annonce est déjà liée à un autre jeu." }, headers: CORS };
-      // Prix lu sur « Mes annonces » de Le Bon Coin (ou eBay) : le prix demandé suit celui de l'annonce en ligne.
+      // Prix lu sur « Mes annonces » du Bon Coin (ou eBay) : le prix demandé suit celui de l'annonce en ligne.
       const px = Number(b.prix), nouveauPrix = Number.isFinite(px) && px >= 1 && px <= 100000 ? Math.round(px) : null;
       const prixChange = nouveauPrix != null && (it.prixDemande == null || Math.round(it.prixDemande) !== nouveauPrix);
       if (it[champ] !== url || prixChange) {
