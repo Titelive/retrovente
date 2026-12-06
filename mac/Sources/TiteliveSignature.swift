@@ -196,9 +196,9 @@ private struct SignatureAppIcon: View {
     }
 }
 
-/// Couleur propre de RetroRevente : le vert anis de son icône et de retrorevente.fr (#D4F57A).
+/// Couleur propre de RetroRevente : l'orange brocante de son icône et de retrorevente.fr (#FF7A45).
 enum SignatureAppColor {
-    static let color = Color(red: 0xD4 / 255, green: 0xF5 / 255, blue: 0x7A / 255)
+    static let color = Color(red: 0xFF / 255, green: 0x7A / 255, blue: 0x45 / 255)
 }
 
 // MARK: - Bouton café
