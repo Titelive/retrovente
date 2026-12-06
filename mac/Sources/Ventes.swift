@@ -58,7 +58,7 @@ extension Appli {
         traiterSignal(cle: f.cle, texteAnnonce: f.annonce.joined(separator: " "), message: m.texte)
     }
 
-    /// E-mail de Le Bon Coin ou d'eBay (Mails.swift) : son objet donne le signal, l'objet et le début du message l'article.
+    /// E-mail du Bon Coin ou d'eBay (Mails.swift) : son objet donne le signal, l'objet et le début du message l'article.
     /// Les e-mails d'achat (tu es l'acheteur) sont ignorés.
     func signalMail(cle: String, objet: String, texte: String) {
         let o = objet.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: nil)

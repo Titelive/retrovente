@@ -76,7 +76,7 @@ extension Fenetre {
             case "fait": self.gestionFaite(g, a)
             default:
                 if case .travail(let ancien) = g.etape {
-                    let t = g.action == .supprimer ? "Je retire l'annonce de Le Bon Coin…"
+                    let t = g.action == .supprimer ? "Je retire l'annonce du Bon Coin…"
                         : e == "formulaire" || e == "suite" ? "Je mets l'annonce à jour…" : "J'ouvre ton annonce…"
                     if t != ancien { g.etape = .travail(t); self.modele.gestion = g }
                 }
@@ -87,7 +87,7 @@ extension Fenetre {
     private func gestionFaite(_ g: GestionAnnonce, _ a: Article) {
         veilleCoulisses?.invalidate(); veilleCoulisses = nil
         var g = g
-        g.etape = .fait(g.action == .modifier ? "Ton annonce est à jour sur Le Bon Coin." : "L'annonce est retirée de Le Bon Coin.")
+        g.etape = .fait(g.action == .modifier ? "Ton annonce est à jour sur Le Bon Coin." : "L'annonce est retirée du Bon Coin.")
         modele.gestion = g
         if g.action == .supprimer {
             var n = a; n.annonce = ""; if n.statut == "en_vente" { n.statut = "retire" }
@@ -233,7 +233,7 @@ struct FeuilleGestion: View {
                         .boutonVerre(principal: true).keyboardShortcut(.defaultAction)
                 }))
             case .envoi:
-                HStack(spacing: 10) { ProgressView().controlSize(.small); Text(gestion.action == .modifier ? "Envoi à Le Bon Coin…" : "Suppression sur Le Bon Coin…").font(.headline) }
+                HStack(spacing: 10) { ProgressView().controlSize(.small); Text(gestion.action == .modifier ? "Envoi au Bon Coin…" : "Suppression sur Le Bon Coin…").font(.headline) }
             case .fait(let t):
                 Label(t, systemImage: "checkmark.circle.fill").font(.headline).foregroundStyle(Color.rrAccent)
             }

@@ -54,8 +54,8 @@ extension Fenetre {
         if n.contains("vérification") || n.contains("verification") { return "Le Bon Coin veut vérifier que tu n'es pas un robot. Ouvre-le pour valider la vérification, puis réessaie." }
         if n.contains("trop long") || n.contains("ne répond") { return "Le Bon Coin met trop de temps à répondre." }
         if n.hasPrefix("page ") { return "Le Bon Coin a ouvert une page inattendue." }
-        if n.contains("publication non confirmée") { return "Je n'ai pas vu la confirmation de Le Bon Coin. Regarde dans Mes annonces avant de republier." }
-        if n.contains("bouton final") { return "Je ne trouve pas le bouton de publication de Le Bon Coin." }
+        if n.contains("publication non confirmée") { return "Je n'ai pas vu la confirmation du Bon Coin. Regarde dans Mes annonces avant de republier." }
+        if n.contains("bouton final") { return "Je ne trouve pas le bouton de publication du Bon Coin." }
         if n.contains("aide:raison") { return "Le Bon Coin demande la raison de la suppression." }
         return r
     }
@@ -121,7 +121,7 @@ extension Fenetre {
         }
     }
 
-    /// « Publier » dans l'app : clique le bouton final de Le Bon Coin, qui reste caché.
+    /// « Publier » dans l'app : clique le bouton final du Bon Coin, qui reste caché.
     func publierEnCoulisses() {
         guard enCoulisses, var d = modele.depot, case .pret = d.etape else { return }
         // Le panneau reconnaît la publication grâce à cette marque (un clic de l'app n'est pas un « vrai » clic).

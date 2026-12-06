@@ -477,7 +477,7 @@ final class Messagerie: NSObject, ObservableObject, WKNavigationDelegate {
         } else if (r?["ok"] as? Bool) == true {
             fenetre?.modele.message = "⚠️ J'ai cliqué « Bloquer », mais Le Bon Coin ne l'a pas confirmé. Vérifie sur le site."
         } else {
-            fenetre?.modele.message = "⚠️ Pas bloqué : je n'ai pas trouvé le bouton « Bloquer » de Le Bon Coin. Tu peux le faire sur le site."
+            fenetre?.modele.message = "⚠️ Pas bloqué : je n'ai pas trouvé le bouton « Bloquer » du Bon Coin. Tu peux le faire sur le site."
         }
         await lire()
     }
@@ -508,7 +508,7 @@ final class Messagerie: NSObject, ObservableObject, WKNavigationDelegate {
         if let e = r["erreur"] as? String { avis = e; return }
         brouillon = ""; reponses = []; resume = ""
         if let f = r["fil"] as? [String: Any] { fil = purger(FilLbc(f)) }
-        avis = (r["incertain"] as? Bool) == true ? "Message parti ? Je ne vois pas encore la confirmation de Le Bon Coin : vérifie dans un instant." : ""
+        avis = (r["incertain"] as? Bool) == true ? "Message parti ? Je ne vois pas encore la confirmation du Bon Coin : vérifie dans un instant." : ""
         await lire()
     }
 }
@@ -533,15 +533,15 @@ struct MessagesVue: View {
         .background(Color.rrFond.ignoresSafeArea())
         .onAppear { if let f = appli.fenetre { m.demarrer(f) } }
         .onDisappear { m.arreter() }
-        .confirmationDialog("Supprimer la conversation avec \(aSupprimer.map { $0.acheteur.isEmpty ? $0.nom : $0.acheteur } ?? "") ?",
-                            isPresented: Binding(get: { aSupprimer != nil }, set: { if !$0 { aSupprimer = nil } }), presenting: aSupprimer) { c in
-            Button("Supprimer sur Le Bon Coin", role: .destructive) { Task { await m.supprimer(c) } }
-            Button("Seulement la masquer ici") { m.masquer(c) }
-        } message: { _ in Text("**Supprimée** sur Le Bon Coin, elle **ne pourra pas être récupérée**. **Masquée**, elle reste sur Le Bon Coin et tu peux la faire réapparaître.") }
-        .confirmationDialog("Bloquer \(aBloquer.map { $0.acheteur.isEmpty ? $0.nom : $0.acheteur } ?? "") ?",
-                            isPresented: Binding(get: { aBloquer != nil }, set: { if !$0 { aBloquer = nil } }), presenting: aBloquer) { c in
-            Button("Bloquer sur Le Bon Coin", role: .destructive) { Task { await m.bloquer(c) } }
-        } message: { _ in Text("Cette personne **ne pourra plus t'écrire** ni t'envoyer d'offre. Tu pourras la **débloquer** plus tard sur Le Bon Coin.") }
+        .confirmationBrocante("Supprimer la conversation avec \(aSupprimer.map { $0.acheteur.isEmpty ? $0.nom : $0.acheteur } ?? "") ?",
+                              isPresented: Binding(get: { aSupprimer != nil }, set: { if !$0 { aSupprimer = nil } }), symbole: "trash.fill",
+                              message: Text("**Supprimée** sur Le Bon Coin, elle **ne pourra pas être récupérée**. **Masquée**, elle reste sur Le Bon Coin et tu peux la faire réapparaître."),
+                              choix: aSupprimer.map { c in [ChoixConfirmation(titre: "Supprimer sur Le Bon Coin", destructif: true) { Task { await m.supprimer(c) } },
+                                                         ChoixConfirmation(titre: "Seulement la masquer ici") { m.masquer(c) }] } ?? [])
+        .confirmationBrocante("Bloquer \(aBloquer.map { $0.acheteur.isEmpty ? $0.nom : $0.acheteur } ?? "") ?",
+                              isPresented: Binding(get: { aBloquer != nil }, set: { if !$0 { aBloquer = nil } }), symbole: "hand.raised.fill",
+                              message: Text("Cette personne **ne pourra plus t'écrire** ni t'envoyer d'offre. Tu pourras la **débloquer** plus tard sur Le Bon Coin."),
+                              choix: aBloquer.map { c in [ChoixConfirmation(titre: "Bloquer sur Le Bon Coin", destructif: true) { Task { await m.bloquer(c) } }] } ?? [])
     }
 
     // MARK: Liste des conversations
