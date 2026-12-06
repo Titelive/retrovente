@@ -61,7 +61,7 @@ struct ListeNotifs: View {
                     Image(systemName: "bell.slash").font(.system(size: 28, weight: .light)).foregroundStyle(Color.rrAccent)
                     Text("Rien de nouveau").font(.callout.weight(.semibold))
                     Text("**Annonces prêtes à publier**, **messages** et **demandes** de Le Bon Coin s'afficheront ici.")
-                        .font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                        .font(.caption).foregroundStyle(Color.rrDoux).multilineTextAlignment(.center)
                 }.frame(maxWidth: .infinity).padding(28)
             } else {
                 ScrollView {
@@ -84,9 +84,9 @@ struct ListeNotifs: View {
                 HStack(alignment: .firstTextBaseline) {
                     Text(n.titre).font(.callout.weight(n.lue ? .regular : .bold)).fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 6)
-                    Text(n.date, style: .relative).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+                    Text(n.date, style: .relative).font(.caption2).foregroundStyle(Color.rrDoux).lineLimit(1)
                 }
-                if !n.texte.isEmpty { Text(n.texte).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
+                if !n.texte.isEmpty { Text(n.texte).font(.caption).foregroundStyle(Color.rrDoux).fixedSize(horizontal: false, vertical: true) }
             }
             if !n.lue { Circle().fill(Color.rrAccent).frame(width: 8, height: 8).padding(.top, 6) }
         }

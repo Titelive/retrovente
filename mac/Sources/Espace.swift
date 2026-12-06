@@ -147,9 +147,9 @@ struct Trophees: View {
                                 Image(systemName: f.symbole).foregroundStyle(Color.rrAccent).font(.title3)
                                 Text(f.nom).font(.title3.weight(.semibold))
                                 Spacer()
-                                Text("\(k) / \(tf.count)").font(.callout.monospacedDigit()).foregroundStyle(k == tf.count ? AnyShapeStyle(Color.rrAccent) : AnyShapeStyle(.secondary))
+                                Text("\(k) / \(tf.count)").font(.callout.monospacedDigit()).foregroundStyle(k == tf.count ? AnyShapeStyle(Color.rrAccent) : AnyShapeStyle(Color.rrDoux))
                                     .padding(.horizontal, 10).padding(.vertical, 4)
-                                    .background(Capsule().strokeBorder(k == tf.count ? Color.rrAccent : Color.primary.opacity(0.15)))
+                                    .background(Capsule().strokeBorder(k == tf.count ? Color.rrAccent : Color.rrTrait))
                             }.padding(.top, f.nom == Trophees.familles[0].nom ? 0 : 14).padding(.bottom, 2)
                         }
                     }
@@ -182,15 +182,15 @@ struct CarteTrophee: View {
                 }
             }
             Text(t.nom).font(.headline)
-            Text(t.desc).font(.callout).foregroundStyle(.secondary).lineLimit(2, reservesSpace: true)
+            Text(t.desc).font(.callout).foregroundStyle(Color.rrDoux).lineLimit(2, reservesSpace: true)
             GeometryReader { g in
                 ZStack(alignment: .leading) {
-                    Capsule().fill(Color.primary.opacity(0.12))
-                    Capsule().fill(t.ok ? Color.rrAccent : Color.secondary)
+                    Capsule().fill(Color.rrTrait)
+                    Capsule().fill(t.ok ? Color.rrAccent : Color.rrDoux)
                         .frame(width: max(t.val > 0 ? 6 : 0, g.size.width * rempli))
                 }
             }.frame(height: 6)
-            Text("\(t.val) / \(t.max)").font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+            Text("\(t.val) / \(t.max)").font(.caption.monospacedDigit()).foregroundStyle(Color.rrDoux)
         }
         .padding(16)
         .overlay {
@@ -263,19 +263,19 @@ struct Bilan: View {
                             jauge("Ventes", Double(va.count), 30, { String(Int($0)) })
                             jauge("Montant", mt, 2000, { Libelles.prix($0) })
                             jauge("Objet le plus cher", gros, 5000, { Libelles.prix($0) })
-                            Text(message(Swift.max(Double(va.count) / 30, mt / 2000), gros)).font(.callout).foregroundStyle(.secondary)
+                            Text(message(Swift.max(Double(va.count) / 30, mt / 2000), gros)).font(.callout).foregroundStyle(Color.rrDoux)
                         } else {
                             Text("Avec la formule **Collectionneur**, RetroRevente suit tes ventes de l'année et **te prévient avant d'atteindre les seuils** (30 ventes ou 2 000 €).")
-                                .font(.callout).foregroundStyle(.secondary)
+                                .font(.callout).foregroundStyle(Color.rrDoux)
                         }
                     }
                     carte("Dernières ventes", "list.bullet") {
-                        if v.isEmpty { Text("Aucune vente pour l'instant.").foregroundStyle(.secondary) }
+                        if v.isEmpty { Text("Aucune vente pour l'instant.").foregroundStyle(Color.rrDoux) }
                         ForEach(v.sorted { $0.dateVente > $1.dateVente }.prefix(12)) { a in
                             HStack {
                                 Text(a.titre).lineLimit(1)
                                 Spacer()
-                                Text(a.dateVente).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                                Text(a.dateVente).font(.caption.monospacedDigit()).foregroundStyle(Color.rrDoux)
                                 Text(Libelles.prix(a.prixVente)).font(.callout.weight(.bold).monospacedDigit()).foregroundStyle(Color.rrAccent).frame(width: 80, alignment: .trailing)
                             }
                             Divider()
@@ -289,7 +289,7 @@ struct Bilan: View {
         VStack(alignment: .leading, spacing: 6) {
             Image(systemName: symbole).foregroundStyle(Color.rrAccent).font(.title3)
             Text(valeur).font(.system(size: 22, weight: .heavy, design: .rounded)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
-            Text(nom).font(.caption).foregroundStyle(.secondary)
+            Text(nom).font(.caption).foregroundStyle(Color.rrDoux)
         }.padding(16).frame(maxWidth: .infinity, alignment: .leading).verre(RoundedRectangle(cornerRadius: 20))
     }
     private func jauge(_ nom: String, _ v: Double, _ max: Double, _ f: (Double) -> String) -> some View {
@@ -323,7 +323,7 @@ struct BlocCote: View {
                     valeur("Vente rapide", c.rapide)
                     valeur("Fourchette", nil, texte: [c.bas, c.haut].compactMap { $0 }.map { Libelles.prix($0) }.joined(separator: " – "))
                 }
-                if !c.resume.isEmpty { Text(c.resume).font(.callout).foregroundStyle(.secondary) }
+                if !c.resume.isEmpty { Text(c.resume).font(.callout).foregroundStyle(Color.rrDoux) }
                 ForEach(c.releves, id: \.self) { r in
                     Button { if let u = URL(string: r.url) { NSWorkspace.shared.open(u) } } label: {
                         HStack {
@@ -339,11 +339,11 @@ struct BlocCote: View {
                         Button("Prendre \(Libelles.prix(p)) comme prix") { article.prixDemande = p }.boutonVerre(principal: true)
                     }
                     Spacer()
-                    Text(c.date.isEmpty ? "" : "Estimée le \(c.date)").font(.caption).foregroundStyle(.secondary)
+                    Text(c.date.isEmpty ? "" : "Estimée le \(c.date)").font(.caption).foregroundStyle(Color.rrDoux)
                     bouton("Réestimer")
                 }
             } else {
-                Text("L'IA cherche les **ventes conclues** et les **annonces en cours** pour estimer **le bon prix**.").font(.callout).foregroundStyle(.secondary)
+                Text("L'IA cherche les **ventes conclues** et les **annonces en cours** pour estimer **le bon prix**.").font(.callout).foregroundStyle(Color.rrDoux)
                 bouton("Estimer la cote")
             }
         }
@@ -357,7 +357,7 @@ struct BlocCote: View {
     private func valeur(_ nom: String, _ x: Double?, principal: Bool = false, texte: String? = nil) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(texte ?? Libelles.prix(x)).font(.system(size: principal ? 24 : 18, weight: .heavy, design: .rounded)).foregroundStyle(principal ? Color.rrAccent : .primary)
-            Text(nom).font(.caption).foregroundStyle(.secondary)
+            Text(nom).font(.caption).foregroundStyle(Color.rrDoux)
         }.frame(maxWidth: .infinity, alignment: .leading)
     }
 }
@@ -418,7 +418,7 @@ struct MonCompte: View {
                                 Text("Adresse **pas encore confirmée**.").font(.callout).foregroundStyle(.orange)
                                 Button("Renvoyer le lien") { Task { await appli.renvoyerVerification(); info = "Lien de confirmation renvoyé." } }.buttonStyle(.link)
                             }
-                            if !appli.profil.emailEnAttente.isEmpty { Text("**En attente de confirmation** : \(appli.profil.emailEnAttente)").font(.callout).foregroundStyle(.secondary) }
+                            if !appli.profil.emailEnAttente.isEmpty { Text("**En attente de confirmation** : \(appli.profil.emailEnAttente)").font(.callout).foregroundStyle(Color.rrDoux) }
                             TextField("Nouvelle adresse", text: $email).textFieldStyle(.roundedBorder)
                             SecureField("Mot de passe actuel", text: $mdpEmail).textFieldStyle(.roundedBorder)
                             Button("Changer d'adresse") { Task { if let m = await appli.changerEmail(email, motdepasse: mdpEmail) { info = m; email = ""; mdpEmail = "" } } }
@@ -440,10 +440,10 @@ struct MonCompte: View {
                     carte("App Photos", "photo.on.rectangle.angled") {
                         Toggle("Retirer de Photos les photos d'un article, une fois son annonce publiée", isOn: $retirerDePhotos)
                         Text("Seulement **à la fin, une fois l'annonce publiée** sur Le Bon Coin. macOS te demande de confirmer, et la photo reste **30 jours** dans « Supprimés récemment ».")
-                            .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                            .font(.caption).foregroundStyle(Color.rrDoux).fixedSize(horizontal: false, vertical: true)
                     }
                     carte("Supprimer mon compte", "trash") {
-                        Text("Tes articles et tes photos seront **effacés définitivement**.").font(.callout).foregroundStyle(.secondary)
+                        Text("Tes articles et tes photos seront **effacés définitivement**.").font(.callout).foregroundStyle(Color.rrDoux)
                         HStack {
                             SecureField("Mot de passe", text: $mdpSuppr).textFieldStyle(.roundedBorder).frame(maxWidth: 260)
                             Button("Supprimer mon compte", role: .destructive) { confirmerSuppression = true }.boutonVerre().disabled(mdpSuppr.isEmpty)
@@ -469,8 +469,8 @@ struct MonCompte: View {
             if let m = appli.profil.quotaMax {
                 Text("Articles ce mois-ci : \(appli.profil.quotaUtilise) sur \(m)").font(.callout)
                 ProgressView(value: Double(min(appli.profil.quotaUtilise, m)), total: Double(max(m, 1))).tint(.rrAccent)
-            } else { Text("Articles illimités · \(appli.profil.quotaUtilise) ce mois-ci").font(.callout).foregroundStyle(.secondary) }
-            if !appli.profil.finAbonnement.isEmpty { Text("Période en cours jusqu'au \(String(appli.profil.finAbonnement.prefix(10)))").font(.caption).foregroundStyle(.secondary) }
+            } else { Text("Articles illimités · \(appli.profil.quotaUtilise) ce mois-ci").font(.callout).foregroundStyle(Color.rrDoux) }
+            if !appli.profil.finAbonnement.isEmpty { Text("Période en cours jusqu'au \(String(appli.profil.finAbonnement.prefix(10)))").font(.caption).foregroundStyle(Color.rrDoux) }
             Divider()
             if appli.profil.formuleId == "gratuit" || appli.profil.formuleId == "vendeur" {
                 Picker("", selection: $periode) { Text("Au mois").tag("mois"); Text("À l'année").tag("an") }.pickerStyle(.segmented).labelsHidden()
@@ -479,7 +479,7 @@ struct MonCompte: View {
                     Button("Collectionneur") { Task { await appli.payer(offre: "collectionneur", periode: periode) } }.boutonVerre(principal: true)
                     Button("Pass Grand ménage") { Task { await appli.payer(offre: "pass", periode: periode) } }.boutonVerre()
                 }
-                Text("Le paiement se fait sur la **page sécurisée de Stripe**.").font(.caption).foregroundStyle(.secondary)
+                Text("Le paiement se fait sur la **page sécurisée de Stripe**.").font(.caption).foregroundStyle(Color.rrDoux)
             }
             if appli.profil.client { Button("Gérer mon abonnement et mes factures") { Task { await appli.portail() } }.boutonVerre() }
         }
@@ -521,7 +521,7 @@ struct ProfilVendeur: View {
                 .background(Color.rrAccent.opacity(0.1), in: RoundedRectangle(cornerRadius: 10))
             ForEach(Self.questions, id: \.cle) { q in
                 VStack(alignment: .leading, spacing: 8) {
-                    Label { Text(q.titre).font(.subheadline.weight(.semibold)) } icon: { Image(systemName: q.symbole).foregroundStyle(.secondary) }
+                    Label { Text(q.titre).font(.subheadline.weight(.semibold)) } icon: { Image(systemName: q.symbole).foregroundStyle(Color.rrDoux) }
                     HStack(spacing: 8) {
                         ForEach(q.options, id: \.0) { o in
                             let pris = choix[q.cle] == o.0
@@ -530,7 +530,7 @@ struct ProfilVendeur: View {
                                     .font(.callout.weight(pris ? .semibold : .regular))
                                     .padding(.horizontal, 12).padding(.vertical, 7)
                                     .foregroundStyle(pris ? Color.white : Color.primary)
-                                    .background(Capsule().fill(pris ? Color.rrAccent : Color.primary.opacity(0.06)))
+                                    .background(Capsule().fill(pris ? Color.rrAccent : Color.rrTrait))
                             }.buttonStyle(.plain)
                         }
                     }
