@@ -125,6 +125,34 @@ export function rattraperPrixFerme() {
   if (faits.length) console.log("Prix non négociable ajouté au texte de " + faits.length + " annonce(s) : " + faits.map((x) => x.titre + (x.annonce ? " (" + x.annonce + ")" : "")).join(" ; "));
   return faits;
 }
+/* Phrases toutes faites écrites par l'IA avant la correction de décembre 2026 (« Étiquette propre et bien lisible » sur un
+   accessoire sans étiquette, « plastique sans jaunissement », « d'origine, testé et fonctionnel » écrit deux fois) : retirées
+   une seule fois au démarrage, dans le texte de l'annonce et les notes. Les annonces déjà publiées sur Le Bon Coin (lien
+   renseigné) et les ventes conclues ne sont pas touchées : elles sont seulement listées dans le journal. */
+const CORRECTION_PHRASES = "phrases-toutes-faites-2026-12";
+export function corrigerPhrasesToutesFaites() {
+  db.exec("CREATE TABLE IF NOT EXISTS corrections (nom TEXT PRIMARY KEY, at TEXT NOT NULL)");
+  if (db.prepare("SELECT 1 FROM corrections WHERE nom = ?").get(CORRECTION_PHRASES)) return null;
+  const faits = [], publiees = [];
+  tx(() => {
+    for (const r of db.prepare("SELECT id, user_id, data FROM items").all()) {
+      const d = JSON.parse(r.data);
+      if (VENDU(d.statut)) continue;
+      const photoEtiquette = (Array.isArray(d.photos) ? d.photos : []).some((p) => p && /[ée]tiquette/i.test(p.legende || ""));
+      const o = { sansEtiquette: ia.etiquetteImpossible(d) || (ia.etiquetteIncertaine(d) && !photoEtiquette), etat: d.etat || "" };
+      const texte = d.texteAnnonce ? ia.sansPhrasesInventees(d.texteAnnonce, o) : d.texteAnnonce;
+      const notes = d.notes ? ia.sansPhrasesInventees(d.notes, { ...o, etat: "" }) : d.notes;
+      if (texte === d.texteAnnonce && notes === d.notes) continue;
+      if (d.annonce) { publiees.push({ id: r.id, titre: d.titre, annonce: d.annonce }); continue; }
+      db.prepare("UPDATE items SET data = ? WHERE id = ? AND user_id = ?").run(JSON.stringify({ ...d, texteAnnonce: texte, notes }), r.id, r.user_id);   // sans changer la date de modification (elle sert aussi d'adresse aux photos)
+      faits.push({ id: r.id, titre: d.titre });
+    }
+    db.prepare("INSERT INTO corrections(nom, at) VALUES (?, ?)").run(CORRECTION_PHRASES, now());
+  });
+  console.log(`Phrases toutes faites retirées de ${faits.length} fiche(s)${faits.length ? " : " + faits.map((x) => x.titre).join(" ; ") : ""}.` +
+    (publiees.length ? ` Laissées telles quelles car déjà publiées sur Le Bon Coin : ${publiees.map((x) => x.titre + " (" + x.annonce + ")").join(" ; ")}.` : ""));
+  return { faits, publiees };
+}
 function recusAuto(uid) {
   const l = listItems(uid).filter((v) => recuEstime(v));
   if (l.length) tx(() => { for (const v of l) ecrire(uid, { ...v, statut: "recu", recuAuto: true }); });
