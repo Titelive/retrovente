@@ -50,12 +50,32 @@ struct MessageLbc: Identifiable, Equatable {
     static let premieresLignesAuto = #"^(offre (reçue|acceptée|refusée|expirée|envoyée)|vendu ?!?|paiement.*|colis.*|votre colis.*|achat.*confirm.*|transaction.*|réservé.*|annonce (désactivée|supprimée|expirée))$"#
 }
 
+/// Profil Le Bon Coin de l'acheteur, lu par lbc.js (profilDe) : note, évaluations, inscription, et la règle du vendeur.
+struct ProfilAcheteur: Equatable {
+    enum Niveau: String { case douteux, faible }
+    var note: Double?, avis: Int?, inscription = "", transactions: Int?
+    var niveau: Niveau?, raison = ""
+    init?(_ d: [String: Any]?) {
+        guard let d = d else { return nil }
+        note = (d["note"] as? NSNumber)?.doubleValue; avis = (d["avis"] as? NSNumber)?.intValue
+        inscription = d["inscription"] as? String ?? ""; transactions = (d["transactions"] as? NSNumber)?.intValue
+        if let v = d["verdict"] as? [String: Any] { niveau = Niveau(rawValue: v["niveau"] as? String ?? ""); raison = v["texte"] as? String ?? "" }
+        if note == nil && avis == nil && inscription.isEmpty { return nil }
+    }
+    var noteTexte: String {
+        guard let n = note else { return "Aucune note" }
+        return (n == n.rounded() ? String(Int(n)) : String(format: "%.1f", n).replacingOccurrences(of: ".", with: ",")) + "/5"
+    }
+}
+
 struct FilLbc: Equatable {
     var cle = "", acheteur = "", annonce: [String] = [], dernierMoi = false, bloque = false, messages: [MessageLbc] = []
+    var profil: ProfilAcheteur? = nil
     init() {}
     init(_ d: [String: Any]) {
         cle = d["cle"] as? String ?? ""; acheteur = d["acheteur"] as? String ?? ""; annonce = d["annonce"] as? [String] ?? []
         dernierMoi = d["dernierMoi"] as? Bool ?? false; bloque = d["bloque"] as? Bool ?? false
+        profil = ProfilAcheteur(d["profil"] as? [String: Any])
         let bruts = (d["messages"] as? [[String: Any]] ?? []).enumerated().map { i, m in
             MessageLbc(id: i, cote: m["cote"] as? String ?? "lui", texte: (m["texte"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines), meta: m["meta"] as? String ?? "")
         }
@@ -780,8 +800,15 @@ struct MessagesVue: View {
         return HStack(spacing: 14) {
             vignette(c?.image ?? "", taille: 48, rayon: 12).shadow(color: .black.opacity(0.2), radius: 5, y: 2)
             VStack(alignment: .leading, spacing: 3) {
-                Text(nom).font(.system(size: 18, weight: .heavy, design: .rounded)).lineLimit(1)
+                HStack(spacing: 8) {
+                    Text(nom).font(.system(size: 18, weight: .heavy, design: .rounded)).lineLimit(1)
+                    if let p = m.fil.profil { pastillesProfil(p) }
+                }
                 Text(c?.nom ?? m.fil.annonce.first ?? "").font(.callout).foregroundStyle(.secondary).lineLimit(1)
+                if let p = m.fil.profil, p.niveau != nil {
+                    Label { Text("**\(p.raison)** : l'IA te propose de **décliner poliment**.") } icon: { Image(systemName: "exclamationmark.shield.fill") }
+                        .font(.callout).foregroundStyle(p.niveau == .douteux ? Color.rrDanger : Color.rrAccent).lineLimit(1)
+                }
             }
             Spacer()
             if let p = prix {
@@ -800,6 +827,24 @@ struct MessagesVue: View {
         .padding(.horizontal, 22).padding(.vertical, 14)
         .background(Color.rrFond)
         .overlay(alignment: .bottom) { Rectangle().fill(Color.primary.opacity(0.06)).frame(height: 1) }
+    }
+
+    /// « ★ 4,8/5 · 46 évaluations · Depuis janvier 2019 » : en orange si le profil est trop faible, en rouge s'il est douteux.
+    private func pastillesProfil(_ p: ProfilAcheteur) -> some View {
+        let teinte: Color = p.niveau == .douteux ? .rrDanger : p.niveau == .faible ? .rrAccent : .rrDoux
+        func pastille(_ symbole: String, _ texte: String) -> some View {
+            Label { Text(texte).font(.caption.weight(.heavy).monospacedDigit()) } icon: { Image(systemName: symbole).font(.caption2.weight(.bold)) }
+                .foregroundStyle(teinte).padding(.horizontal, 8).padding(.vertical, 3)
+                .background(teinte.opacity(0.12), in: Capsule()).overlay(Capsule().strokeBorder(teinte.opacity(0.35), lineWidth: 1))
+        }
+        return HStack(spacing: 5) {
+            pastille(p.note == nil ? "star.slash.fill" : "star.fill", p.noteTexte)
+            if let a = p.avis { pastille("text.bubble.fill", a > 1 ? "\(a) évaluations" : "\(a) évaluation") }
+            if !p.inscription.isEmpty { pastille("calendar", "Depuis \(p.inscription)") }
+        }
+        .fixedSize()
+        .help(p.niveau == nil ? "Profil Le Bon Coin de l'acheteur" : "\(p.raison) : l'IA te propose de décliner poliment.")
+        .accessibilityElement(children: .combine)
     }
 
     @ViewBuilder private func element(_ msg: MessageLbc, precedent: MessageLbc?) -> some View {
