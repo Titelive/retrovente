@@ -492,7 +492,7 @@ function needQuota(u) {
   if (q.reste === 0) fail(402, `Tu as utilisé tes ${q.max} articles de ce mois avec la formule ${rights(u).nom}.`, { quota: true });
 }
 /* IA : réservée aux formules payantes. En Découverte, un seul essai, pour un seul jeu (voir essai.mjs). */
-const MSG_ESSAI_FINI = "Tu as profité de ton article offert avec l'IA. Elle t'attend dans toutes les formules payantes, sur tous tes jeux.";
+const MSG_ESSAI_FINI = "Tu as profité de ton article offert avec l'IA. Elle arrive sur tous tes articles avec la version Pro, bientôt disponible.";
 function iaAllowed(u, kind, req) {
   if (!allow("ia:" + u.id, 40, 600) || !allow("iaip:" + req.ip, 90, 600)) fail(429, "Trop de demandes à l'IA d'un coup, attends quelques minutes.");
   const r = rights(u), us = usageOf(u.id);
@@ -549,7 +549,7 @@ function me(u) {
     email: u.email, cree: u.created, pseudo: u.pseudo || "", nom: u.pseudo || u.email.split("@")[0], avatar: u.avatar || "", lbc: u.lbc || "", adresse: u.adresse || "", vendeur: lireProfil(u.vendeur), teinte: teinteDe(u), emailEnAttente: u.email_until > now() ? u.email_new : "",
     formule: { id: r.id, nom: r.nom, fiscal: r.fiscal, export: r.export, abonnement: u.plan !== "gratuit" ? u.plan : "", statut: u.plan_status, periode: u.plan_period, fin: u.plan_end, pass: u.pass_until, resiliation: u.plan_cancel, retractable: retractableJusqua(u), contrat: u.plan !== "gratuit" || u.achat_at ? contratDe(u) : "" },
     quota: quota(u), usage: usageTotal(u.id), mois: month(), ia: iaEtat(u), emailOk: !!u.email_ok,
-    bilan: bilan(u.id), paiement: stripe.stripeReady(), client: !!u.stripe_customer, extension: countExtKeys(u.id),
+    bilan: bilan(u.id), paiement: process.env.PRO_OUVERT === "1" && stripe.stripeReady(), client: !!u.stripe_customer, extension: countExtKeys(u.id),
   };
 }
 
@@ -1145,6 +1145,8 @@ function adresseVendeur(t) {
 
   /* --- paiement --- */
   if (p === "/api/paiement" && method === "POST") {
+    // Version Pro pas encore lancée : aucun paiement tant que PRO_OUVERT n'est pas à 1 sur le serveur.
+    if (process.env.PRO_OUVERT !== "1") fail(503, "La version Pro arrive bientôt : aucun paiement pour l'instant.");
     if (!stripe.stripeReady()) fail(503, "Le paiement arrive très bientôt.");
     const b = body(), offre = parmi(b.offre, ["vendeur", "collectionneur", "pass"], ""), periode = b.periode === "an" ? "an" : "mois";
     if (!offre) fail(400, "Offre inconnue.");

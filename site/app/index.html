@@ -15,9 +15,9 @@
 <link rel="icon" href="/favicon-32.png" type="image/png" sizes="32x32">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="stylesheet" href="/css/polices.css">
-<link rel="stylesheet" href="/css/rr.css?v=22">
+<link rel="stylesheet" href="/css/rr.css?v=23">
 <script>try{var f=localStorage.getItem("rr-formule");if(/^(vendeur|collectionneur|pass)$/.test(f||"")&&/(^|;\s*)rr_co=1/.test(document.cookie))document.documentElement.setAttribute("data-formule",f)}catch(e){}try{var c=localStorage.getItem("rr-teinte");if(f==="collectionneur"&&/^(anis|menthe|lilas)$/.test(c||"")&&document.documentElement.getAttribute("data-formule")===f)document.documentElement.setAttribute("data-teinte",c)}catch(e){}try{var t=localStorage.getItem("rr-theme");document.documentElement.setAttribute("data-theme",t||(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"))}catch(e){}try{if(localStorage.getItem("rr-anim")==="off")document.documentElement.classList.add("sans-anim")}catch(e){}if(/(^|;\s*)rr_co=1/.test(document.cookie))document.documentElement.classList.add("co");document.documentElement.classList.add("js");try{if(/(^|;\s*)rr_co=1/.test(document.cookie)){var ap=localStorage.getItem("rr-app")||"",hp=/^[a-z0-9]{16,40}$/.test(ap)?{"x-rr-app":ap}:{},pre=function(u){var p=fetch(u,{credentials:"same-origin",cache:"no-store",headers:hp});p.catch(function(){});return p};window.RR_PRE={"/api/moi":pre("/api/moi"),"/api/objets":pre("/api/objets")}}}catch(e){}</script>
-<script src="/js/rr.js?v=13" defer></script>
+<script src="/js/rr.js?v=14" defer></script>
 <style>
 [hidden]{display:none!important}
 body{min-height:100vh;font-size:16px;line-height:1.5}
@@ -1449,6 +1449,37 @@ html.sans-anim .vt-b.pousse{animation:none}
   #trGroupes>.tr-groupe:not(.actif){display:none}
   #trGroupes .tr-gt{display:none}
 }
+
+/* ===== Modernisation de l'espace (déc. 2026) ===== */
+#accueil{position:relative;isolation:isolate}
+#accueil::before{content:"";position:absolute;inset:-40px -10vw auto;height:340px;z-index:-1;pointer-events:none;background:radial-gradient(40% 70% at 12% 0,rgba(var(--anis-rgb),.35),transparent 70%),radial-gradient(35% 60% at 88% 10%,rgba(196,168,255,.25),transparent 70%),radial-gradient(30% 50% at 55% 0,rgba(255,210,63,.18),transparent 70%)}
+.chiffres>div{position:relative;overflow:hidden;isolation:isolate;padding-right:64px}
+.chiffres .ch-i{position:absolute;right:16px;top:16px;width:40px;height:40px;border-radius:12px;display:grid;place-items:center;color:#12150C}
+.chiffres .ch-i svg{width:21px;height:21px}
+.chiffres>div::after{content:"";position:absolute;right:-30px;bottom:-50px;width:150px;height:150px;border-radius:50%;z-index:-1;opacity:.55;background:radial-gradient(closest-side,var(--k),transparent)}
+.chiffres .k-vente{--k:rgba(var(--anis-rgb),.6)}.chiffres .k-vente .ch-i{background:var(--anis)}
+.chiffres .k-vendus{--k:rgba(196,168,255,.6)}.chiffres .k-vendus .ch-i{background:#C4A8FF}
+.chiffres .k-enc{--k:rgba(255,210,63,.6)}.chiffres .k-enc .ch-i{background:#FFD23F}
+.chiffres>div:hover .ch-i{transform:rotate(-8deg) scale(1.06)}.chiffres .ch-i{transition:transform .4s var(--ease)}
+/* cartes d'articles : même hauteur, prix sur une ligne, pastilles rangées */
+#liste{align-items:stretch}
+.jeu{border-radius:26px}
+.jeu .im{border-radius:20px;background:linear-gradient(135deg,color-mix(in srgb,var(--anis) 18%,var(--papier)),var(--papier))}
+.jeu .im>span:only-child,.jeu .im>span.pixel{display:flex;flex-direction:column;align-items:center;gap:10px}
+.jeu .tx{flex:1;padding:8px 16px 16px;gap:6px}
+.jeu .tx>b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:2.6em;letter-spacing:-.01em}
+.jeu .tx>.ln:last-child{margin-top:auto;padding-top:6px;flex-wrap:wrap;row-gap:8px}
+.jeu .px{white-space:nowrap;display:inline-flex;align-items:baseline;gap:6px}
+.jeu .px s{margin-left:0;white-space:nowrap}
+.jeu .im .tag-lot.alerte{left:10px;right:auto;top:46px}
+.jeu .im .ruban,.jeu .im .tag-lot,.jeu .im .tampon{backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.jeu:not(.lot):hover{box-shadow:0 0 0 1.5px rgba(var(--anis-rgb),.9),0 24px 40px -24px rgba(var(--anis-rgb),.7)}
+.onglets-app,.filtres,.outils .btn{border-radius:999px}
+
+.pro-bientot{display:inline-flex;align-items:center;vertical-align:middle;padding:6px 10px;border-radius:999px;background:linear-gradient(135deg,#C4A8FF,#FF9AD5);color:#12150C;font:400 10px/1 var(--pixel);letter-spacing:.1em;text-transform:uppercase}
+h2 .pro-bientot{margin-left:8px}
+#compte .offre>.pro-bientot{align-self:flex-start;margin-bottom:-4px}
+#compte .offre .btn.bientot{background:transparent;color:var(--encre);box-shadow:inset 0 0 0 1.5px var(--trait);cursor:default}
 </style>
 
 </head>
@@ -1459,7 +1490,7 @@ html.sans-anim .vt-b.pousse{animation:none}
     <nav class="nav-liens" id="navLiens" aria-label="Principal">
       <a class="nav-pub" href="/#comment"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 3 5 13.5h6L10 21l8-10.5h-6z"/></svg><span>Comment ça marche</span></a>
       <a class="nav-pub" href="/#photos"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg><span>Photos</span></a>
-      <a class="nav-pub" href="/#tarifs"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="8" cy="8" r="1.6"/></svg><span>Gratuit et Pro</span></a>
+      <a class="nav-pub" href="/#tarifs"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="8" cy="8" r="1.6"/></svg><span>Offres</span></a>
       <a class="nav-pub" href="/guides/"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z"/><path d="M4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5"/></svg><span>Guides</span></a>
       <!-- connecté : le menu de l'appli remplace celui du site -->
       <a class="nav-co" href="/app/" data-nv="accueil"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="6"/><path d="M6 12h4M8 10v4"/><circle cx="15.5" cy="11" r=".6" fill="currentColor"/><circle cx="17.5" cy="13" r=".6" fill="currentColor"/></svg><span>Mes articles</span></a>
@@ -1535,9 +1566,9 @@ html.sans-anim .vt-b.pousse{animation:none}
   <section class="a-effacer" id="aEffacer" hidden aria-labelledby="tEffacer"></section>
   <div class="chiffres">
     <button type="button" class="tps" id="cTempsBt" aria-haspopup="dialog"><small>Temps gagné <span class="tps-i" aria-hidden="true">?</span></small><b id="cTemps">0 min</b><span class="tps-c">Voir le calcul</span></button>
-    <div><small>En vente</small><b id="cVente">0</b></div>
-    <div><small>Vendus</small><b id="cVendus">0</b></div>
-    <div><small>Encaissé</small><b id="cEnc">0 €</b></div>
+    <div class="k-vente"><i class="ch-i" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg></i><small>En vente</small><b id="cVente">0</b></div>
+    <div class="k-vendus"><i class="ch-i" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></i><small>Vendus</small><b id="cVendus">0</b></div>
+    <div class="k-enc"><i class="ch-i" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 7a7 7 0 1 0 0 10"/><path d="M4 10h9M4 14h9"/></svg></i><small>Encaissé</small><b id="cEnc">0 €</b></div>
   </div>
   <div class="onglets-app" role="tablist" aria-label="Rubriques">
     <button type="button" role="tab" data-onglet="articles" aria-selected="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg>Articles</button>
@@ -1782,14 +1813,14 @@ html.sans-anim .vt-b.pousse{animation:none}
     <p id="cRenoncerTx" style="font-size:13px;color:var(--gris)" hidden></p>
   </section>
   <section class="zone" data-cg="formule">
-    <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><h2>Changer de formule</h2>
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><h2>Version Pro <span class="pro-bientot">Bientôt</span></h2>
       <div class="bascule" role="group" aria-label="Période"><button type="button" data-p="mois" aria-pressed="true">Au mois</button><button type="button" data-p="an" aria-pressed="false">À l'année (−35 %)</button></div></div>
     <div class="offres">
-      <article class="offre" data-o="vendeur"><h3>Vendeur</h3><p class="p" data-mois="4,99 €<small> /mois</small>" data-an="39 €<small> /an</small>">4,99 €<small> /mois</small></p><ul><li>30 articles par mois</li><li>Annonce, prix et photo automatiques</li><li>Suivi des ventes et temps gagné</li></ul><button class="btn" type="button">Choisir Vendeur</button></article>
-      <article class="offre" data-o="collectionneur"><h3>Collectionneur</h3><p class="p" data-mois="9,99 €<small> /mois</small>" data-an="79 €<small> /an</small>">9,99 €<small> /mois</small></p><ul><li>Articles illimités</li><li>Alerte de seuil fiscal</li><li>Export de tes ventes (tableur)</li></ul><button class="btn" type="button">Choisir Collectionneur</button></article>
-      <article class="offre" data-o="pass"><h3>Pass Grand ménage</h3><p class="p">9,90 €<small> une fois</small></p><ul><li>Illimité pendant 30 jours</li><li>Tout Collectionneur inclus</li><li>Sans abonnement</li></ul><button class="btn" type="button">Prendre le pass</button></article>
+      <article class="offre" data-o="vendeur"><span class="pro-bientot">Bientôt</span><h3>Vendeur</h3><p class="p" data-mois="4,99 €<small> /mois</small>" data-an="39 €<small> /an</small>">4,99 €<small> /mois</small></p><ul><li>30 articles par mois</li><li>Annonce, prix et photo automatiques</li><li>Suivi des ventes et temps gagné</li></ul><button class="btn bientot" type="button" aria-disabled="true">Bientôt disponible</button></article>
+      <article class="offre" data-o="collectionneur"><span class="pro-bientot">Bientôt</span><h3>Collectionneur</h3><p class="p" data-mois="9,99 €<small> /mois</small>" data-an="79 €<small> /an</small>">9,99 €<small> /mois</small></p><ul><li>Articles illimités</li><li>Alerte de seuil fiscal</li><li>Export de tes ventes (tableur)</li></ul><button class="btn bientot" type="button" aria-disabled="true">Bientôt disponible</button></article>
+      <article class="offre" data-o="pass"><span class="pro-bientot">Bientôt</span><h3>Pass Grand ménage</h3><p class="p">9,90 €<small> une fois</small></p><ul><li>Illimité pendant 30 jours</li><li>Tout Collectionneur inclus</li><li>Sans abonnement</li></ul><button class="btn bientot" type="button" aria-disabled="true">Bientôt disponible</button></article>
     </div>
-    <p style="font-size:13px;color:var(--gris)">Paiement sécurisé par Stripe. Prix TTC. Sans engagement : tu résilies quand tu veux avec le bouton « Résilier votre contrat » de cette page. Voir les <a href="/cgv/" target="_blank">conditions générales</a>.</p>
+    <p style="font-size:13px;color:var(--gris)">La version <strong>Pro arrive bientôt</strong> : ces formules sont <strong>prévues</strong>, <strong>aucun paiement</strong> n'est possible pour l'instant. Tout le reste de l'appli est <strong>déjà gratuit</strong>. Voir les <a href="/cgv/" target="_blank">conditions générales</a>.</p>
   </section>
   <section class="carte zone test-adm" data-cg="formule" id="cTest" hidden aria-labelledby="tTest">
     <h2 id="tTest">Mode test <small class="pixel">réservé à ton compte</small></h2>
@@ -1883,9 +1914,8 @@ html.sans-anim .vt-b.pousse{animation:none}
 <dialog id="dQuota"><form method="dialog">
   <h2>Tu as bien vendu ce mois-ci !</h2>
   <p id="dQuotaTx" style="color:var(--gris)"></p>
-  <button class="btn" value="pass" type="button" data-o="pass">Pass Grand ménage, 9,90 € pour 30 jours</button>
-  <button class="btn clair" value="vendeur" type="button" data-o="vendeur">Vendeur, 4,99 € par mois (30 articles)</button>
-  <button class="lien" value="x">Plus tard</button>
+  <p style="margin:0"><span class="pro-bientot">Bientôt</span> La version <strong>Pro</strong> arrive bientôt, avec <strong>plus d'articles</strong> et <strong>l'IA sur tous tes articles</strong>. Tes 5 articles gratuits reviennent le mois prochain.</p>
+  <button class="btn" value="x">D'accord</button>
 </form></dialog>
 <dialog id="dTemps" aria-labelledby="tTemps"><form method="dialog">
   <h2 id="tTemps" style="margin:0">Ton temps gagné</h2>
@@ -3006,8 +3036,8 @@ document.addEventListener("keydown",function(e){if(e.key==="Escape"&&!$("lbcFeui
 
 /* ===== Publicités (formule Découverte uniquement) ===== */
 var PUBS=[
-  {i:"✨",t:"L'IA sur tous tes articles",d:"Photo, texte, bon prix et retouche pour chaque article, avec Vendeur à 4,99 € par mois.",b:"Voir les formules",a:"compte"},
-  {i:"📦",t:"Un gros carton à vider ?",d:"Pass Grand ménage : 30 jours illimités, avec l'IA, pour 9,90 € une seule fois.",b:"Prendre le pass",a:"pass"},
+  {i:"✨",t:"Bientôt : l'IA sur tous tes articles",d:"Photo, texte, bon prix et retouche pour chaque article : c'est la version Pro, qui arrive bientôt.",b:"Voir la version Pro",a:"compte"},
+  {i:"📦",t:"Un gros carton à vider ?",d:"Bientôt, le Pass Grand ménage : 30 jours illimités, avec l'IA, sans abonnement.",b:"En savoir plus",a:"compte"},
   {i:"📖",t:"Bien vendre sur Le Bon Coin",d:"Photos, prix, envoi : notre guide pour vendre tes jeux vite et au bon prix.",b:"Lire le guide",a:"/guides/vendre-jeux-video-leboncoin/"},
   {i:"🧩",t:"Le Bon Coin se remplit tout seul",d:"Avec l'extension RetroRevente, chaque écran du dépôt d'annonce se remplit pour toi.",b:"Installer",a:"compte"}
 ],PUB_I=Math.floor(Math.random()*PUBS.length);
@@ -3404,7 +3434,7 @@ $("dInvOk").onclick=function(){if(!INV)return;var b=this,seules=INV.cartes.filte
     .catch(function(e){erreur(e,"Création impossible.");charger()}).then(function(){busy(b,false,"Créer les fiches")})};
 function quotaPlein(){$("dQuotaTx").textContent="Tu as utilisé tes "+ME.quota.max+" articles de ce mois avec la formule "+ME.formule.nom+". Continue tout de suite avec une autre formule, ou attends le mois prochain.";$("dQuota").showModal()}
 $("dQuota").addEventListener("click",function(e){var b=e.target.closest("[data-o]");if(b){$("dQuota").close();payer(b.dataset.o,"mois",b)}});
-function payer(offre,periode,b){if(!ME.paiement){toast("Le paiement en ligne arrive très bientôt.","bad");return}var t=b&&b.textContent;if(b)busy(b,true,"Redirection…");
+function payer(offre,periode,b){if(!ME.paiement){toast("La version Pro arrive bientôt : aucun paiement pour l'instant.");return}var t=b&&b.textContent;if(b)busy(b,true,"Redirection…");
   api("POST","/api/paiement",{offre:offre,periode:periode}).then(function(j){location.href=j.url}).catch(function(e){erreur(e,"Paiement indisponible.");if(b)busy(b,false,t)})}
 function modeTest(){var z=$("cTest");z.hidden=!ME.admin;if(!ME.admin)return;var F2=[["","Ma vraie formule"],["gratuit","Découverte"],["vendeur","Vendeur"],["collectionneur","Collectionneur"],["pass","Pass Grand ménage"]];
   $("cTestBt").innerHTML=F2.map(function(x){return '<button class="btn clair petit" type="button" data-test="'+x[0]+'" aria-pressed="'+((ME.formuleTest||"")===x[0])+'">'+x[1]+'</button>'}).join("")}
@@ -3458,7 +3488,7 @@ $("cRetour").onclick=function(e){e.preventDefault();montrer("accueil");scrollTo(
 document.querySelector("#compte .bascule").addEventListener("click",function(e){var b=e.target.closest("button");if(!b)return;PER=b.dataset.p;
   [].forEach.call(b.parentNode.children,function(x){x.setAttribute("aria-pressed",x===b?"true":"false")});
   [].forEach.call(document.querySelectorAll("#compte [data-mois]"),function(el){el.innerHTML=el.dataset[PER]})});
-document.querySelector("#compte .offres").addEventListener("click",function(e){var b=e.target.closest("button");if(!b)return;var o=b.closest(".offre").dataset.o;payer(o,o==="pass"?"mois":PER,b)});
+document.querySelector("#compte .offres").addEventListener("click",function(e){var b=e.target.closest("button");if(!b)return;if(b.classList.contains("bientot")){toast("La version Pro arrive bientôt : aucun paiement pour l'instant.");return}var o=b.closest(".offre").dataset.o;payer(o,o==="pass"?"mois":PER,b)});
 $("cPortail").onclick=function(){var b=this,t=b.textContent;busy(b,true,"Ouverture…");api("POST","/api/portail").then(function(j){location.href=j.url}).catch(function(e){erreur(e,"Indisponible.");busy(b,false,t)})};
 /* Résiliation (art. D215-1 à D215-3) et rétractation (art. D221-5) : formulaire, récapitulatif, puis confirmation. */
 var DEM=null;
