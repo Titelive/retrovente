@@ -183,15 +183,12 @@ private struct SignatureAppIcon: View {
                 .frame(width: 44, height: 44)
                 .blur(radius: 6)
                 .opacity(hovering ? 0.6 : 0.35)
-            Image(nsImage: NSApp.applicationIconImage)
-                .resizable()
-                .interpolation(.high)
+            // RetroRevente : le carré reste en place, seule l'étiquette se balance au survol.
+            IconeEtiquette(balancement: hovering && !reduceMotion ? 16 : 0)
                 .frame(width: 26, height: 26)
-                .rotationEffect(.degrees(hovering && !reduceMotion ? -6 : 0))
-                .scaleEffect(hovering && !reduceMotion ? 1.08 : 1)
         }
         .frame(width: 28, height: 28)
-        .animation(reduceMotion ? .easeOut(duration: 0.15) : .spring(response: 0.35, dampingFraction: 0.6), value: hovering)
+        .animation(reduceMotion ? .easeOut(duration: 0.15) : .spring(response: 0.55, dampingFraction: 0.3), value: hovering)
         .accessibilityHidden(true)
     }
 }
