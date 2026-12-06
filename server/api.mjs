@@ -59,6 +59,8 @@ function nettoyer(v, avant) {
     plateforme: film ? formatFilm(txt(v.plateforme, 60)) : connecte ? typeConnecte(txt(v.plateforme, 60), titre) : txt(v.plateforme, 60), region: txt(v.region, 30),
     etat: parmi(v.etat, ia.ETATS, "") || (carte ? ETAT_LBC_DE_CARTE[etatCarte] || "" : ""), contenu: carte || film || objet ? "" : parmi(v.contenu, ia.CONTENUS, ""),
     prixAchat: prix(v.prixAchat), prixDemande: prix(v.prixDemande), prixVente: prix(v.prixVente), frais: prix(v.frais),
+    // Prix non négociable : dit dans l'annonce, et toute offre reçoit une réponse automatique (app Mac).
+    prixFerme: v.prixFerme === true || v.prixFerme === "oui",
     statut,
     dateMiseEnVente: jour(v.dateMiseEnVente) || (avant && avant.dateMiseEnVente) || auj,
     dateVente: ["vendu", "envoye", "recu"].includes(statut) ? (jour(v.dateVente) || (avant && avant.dateVente) || auj) : "",
@@ -595,6 +597,14 @@ function csv(items) {
 // dans l'onglet de la personne, qui vérifie chaque étape et publie elle-même.
 const ETAT_DESC = { neuf: "Neuf.", tres_bon: "Très bon état.", bon: "Bon état.", correct: "État correct.", pieces: "Pour pièces." };
 const CONTENU_DESC = { seul: "Cartouche ou disque seul.", boite: "En boîte, sans notice.", complet: "Complet : boîte et notice.", boite_vide: "Boîte seule, sans le jeu." };
+// Prix non négociable : une phrase claire à la fin de l'annonce (une seule fois, même si le texte le dit déjà).
+export const PHRASE_PRIX_FERME = "Prix ferme, non négociable.";
+export function avecPrixFerme(description, ferme) {
+  if (!ferme) return description;
+  const d = String(description || "").trimEnd();
+  if (/prix (ferme|fixe)|non[ -]n[ée]gociable/i.test(d)) return d;
+  return d ? d + "\n" + PHRASE_PRIX_FERME : PHRASE_PRIX_FERME;
+}
 export function annonceLbc(v) {
   const film = v.categorie === "films", connecte = v.categorie === "connectes", objet = connecte || v.categorie === "autres";
   const marque = v.marque && !String(v.titre || "").toLowerCase().includes(String(v.marque).toLowerCase()) ? v.marque : "";
@@ -602,7 +612,7 @@ export function annonceLbc(v) {
     : connecte ? [marque, v.titre, v.region, /bo[iî]te/i.test(v.edition || "") ? "avec boîte" : ""].filter(Boolean).join(" ")
     : objet ? [marque, v.titre].filter(Boolean).join(" ")
     : [v.titre, v.plateforme].filter(Boolean).join(" ");
-  const description = v.texteAnnonce || (connecte
+  const base = v.texteAnnonce || (connecte
     ? [...phraseConnecte(v), ETAT_DESC[v.etat] ? ETAT_DESC[v.etat].replace(/\.$/, ", testé et fonctionnel.") : "Testé et fonctionnel.", "Remise en main propre ou envoi."]
     : objet
     ? [[marque, v.titre].filter(Boolean).join(" ") + (v.plateforme ? ` (${v.plateforme.toLowerCase()})` : "") + ".", ETAT_DESC[v.etat], "Remise en main propre ou envoi."]
@@ -611,9 +621,10 @@ export function annonceLbc(v) {
     : v.categorie === "cartes"
     ? [`Carte Pokémon ${[v.titre, v.numero].filter(Boolean).join(" ")}${v.plateforme ? ", extension " + v.plateforme : ""}${v.region ? ", en " + v.region.toLowerCase() : ""}.`, v.gradation ? `Carte gradée ${v.gradation}.` : ETAT_DESC[v.etat], "Envoi soigné sous sleeve et toploader, dans une enveloppe rigide.", "Remise en main propre ou envoi."]
     : [[v.titre, v.plateforme].filter(Boolean).join(", ") + ".", ETAT_DESC[v.etat], /switch|ps5|playstation 5|xbox series/i.test(v.plateforme || "") && (v.contenu === "boite" || v.contenu === "complet") ? "Complet en boîte (pas de notice papier sur cette console)." : CONTENU_DESC[v.contenu], "Remise en main propre ou envoi."]).filter(Boolean).join("\n");
+  const description = avecPrixFerme(base, v.prixFerme);
   return {
     id: v.id, nom: v.titre, titre: (v.titreAnnonce || nom).slice(0, 100), description,
-    prix: v.prixDemande != null ? Math.round(v.prixDemande) : null,
+    prix: v.prixDemande != null ? Math.round(v.prixDemande) : null, ...(v.prixFerme ? { prixFerme: true } : {}),
     categorie: v.categorie, plateforme: v.plateforme, etat: v.etat, contenu: v.contenu,
     ...(v.categorie === "cartes" ? { numero: v.numero || "", region: v.region || "", rarete: v.rarete || "", gradation: v.gradation || "", etatCarte: v.etatCarte || "" } : {}),
     ...(film ? { edition: v.edition || "", annee: v.annee || "", realisateur: v.realisateur || "", region: v.region || "" } : {}),
@@ -645,7 +656,7 @@ export function annonceEbay(v, base) {
   return {
     titre: titreEbay(base.titre), etat: ETAT_EBAY[v.etat] || "", caracteristiques: car.map(([nom, valeur]) => ({ nom, valeur: String(valeur).slice(0, 65) })),
     description: String(base.description || "").replace(/Remise en main propre ou envoi( soigné)?(, en un seul colis)?\.?/, (m, s, colis) => `Envoi soigné et rapide, avec suivi${colis ? ", en un seul colis" : ""}.`),
-    prix: base.prix, plancher: base.prix != null ? Math.min(base.prix, ia.rond(base.prix * 0.85, true)) : null,
+    prix: base.prix, plancher: base.prix != null ? (base.prixFerme ? base.prix : Math.min(base.prix, ia.rond(base.prix * 0.85, true))) : null,
   };
 }
 // Lots : les noms des jeux qu'ils contiennent (une annonce « Lot Star Wars : 2 jeux » compte pour 2 jeux).

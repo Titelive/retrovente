@@ -87,7 +87,7 @@ private struct LotsAEffacer: View {
                 Text("🗑️ " + (l.count > 1 ? "\(l.count) annonces de lots à effacer" : "Une annonce de lot à effacer")).font(.title3.weight(.heavy))
                 (Text("Ces lots proposent encore un article vendu. ") + Text(l.count > 1 ? "Supprime leurs annonces" : "Supprime son annonce").bold()
                     + Text(" sur Le Bon Coin et eBay pour ne pas le vendre deux fois."))
-                    .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    .font(.callout).foregroundStyle(Color.rrDoux).fixedSize(horizontal: false, vertical: true)
                 VStack(spacing: 0) {
                     ForEach(Array(l.enumerated()), id: \.offset) { i, x in
                         if i > 0 { Divider() }
@@ -116,7 +116,7 @@ private struct LotsAEffacer: View {
             VStack(alignment: .leading, spacing: 3) {
                 Text(e.titre.isEmpty ? "Lot" : e.titre).font(.callout.weight(.bold)).lineLimit(1)
                 (Text("Contient ") + Text(art.titre).bold() + Text(", vendu. ") + reste)
-                    .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    .font(.caption).foregroundStyle(Color.rrDoux).fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 8)
             Button(lbc.isEmpty ? "Mes annonces" : "Le Bon Coin") {
@@ -164,7 +164,7 @@ private struct Tuiles: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 6) {
                 Image(systemName: symbole).foregroundStyle(Color.rrAccent)
-                Text(nom.uppercased()).font(.system(size: 10, weight: .heavy, design: .monospaced)).tracking(1.1).foregroundStyle(.secondary)
+                Text(nom.uppercased()).font(.system(size: 10, weight: .heavy, design: .monospaced)).tracking(1.1).foregroundStyle(Color.rrDoux)
             }
             Chiffre(texte: valeur)
             pied()
@@ -192,7 +192,7 @@ private struct CalculTemps: View {
         VStack(alignment: .leading, spacing: 14) {
             VStack(alignment: .leading, spacing: 2) {
                 Text("Temps gagné").font(.title3.weight(.heavy))
-                Text("Ce que tu aurais passé **à la main**, étape par étape. **Ajuste les minutes** à ta façon de faire.").font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                Text("Ce que tu aurais passé **à la main**, étape par étape. **Ajuste les minutes** à ta façon de faire.").font(.callout).foregroundStyle(Color.rrDoux).fixedSize(horizontal: false, vertical: true)
             }
             VStack(spacing: 10) {
                 ForEach(TempsGagne.cles, id: \.self) { k in
@@ -200,7 +200,7 @@ private struct CalculTemps: View {
                     HStack(spacing: 12) {
                         VStack(alignment: .leading, spacing: 1) {
                             Text(lib.0).font(.callout.weight(.bold))
-                            Text("\(e[k] ?? 0) × \(lib.1)").font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                            Text("\(e[k] ?? 0) × \(lib.1)").font(.caption).foregroundStyle(Color.rrDoux).fixedSize(horizontal: false, vertical: true)
                         }
                         Spacer(minLength: 8)
                         Stepper(value: Binding(get: { m[k] ?? 0 }, set: { m[k] = $0; TempsGagne.minutes = m }), in: 0...120) {
@@ -214,7 +214,7 @@ private struct CalculTemps: View {
             HStack {
                 Button("Valeurs d'origine") { m = TempsGagne.defaut; TempsGagne.minutes = m }.buttonStyle(.link)
                 Spacer()
-                Text("Total").foregroundStyle(.secondary)
+                Text("Total").foregroundStyle(Color.rrDoux)
                 Text(TempsGagne.hm(tot)).font(.title3.weight(.heavy).monospacedDigit()).foregroundStyle(Color.rrAccent)
             }
         }
@@ -288,7 +288,7 @@ private struct GraphiqueVentes: View {
         VStack(alignment: .leading, spacing: 16) {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 4) {
-                    Label("MES VENTES", systemImage: "chart.bar.xaxis").font(.system(size: 10, weight: .heavy, design: .monospaced)).tracking(1.2).foregroundStyle(.secondary)
+                    Label("MES VENTES", systemImage: "chart.bar.xaxis").font(.system(size: 10, weight: .heavy, design: .monospaced)).tracking(1.2).foregroundStyle(Color.rrDoux)
                     HStack(alignment: .firstTextBaseline, spacing: 10) {
                         Chiffre(texte: mesure == "nb" ? "\(nbTot) vente\(nbTot > 1 ? "s" : "")" : fmt(tot))
                         if totAv > 0 && nbTot > 0 {
@@ -297,13 +297,13 @@ private struct GraphiqueVentes: View {
                                 if pc != 0 { Image(systemName: pc > 0 ? "arrowtriangle.up.fill" : "arrowtriangle.down.fill").font(.system(size: 8)) }
                                 Text((pc > 0 ? "+" : pc < 0 ? "−" : "") + "\(abs(pc)) %").font(.caption.weight(.bold).monospacedDigit())
                             }
-                            .foregroundStyle(pc > 0 ? Color.green : pc < 0 ? Color.red : Color.secondary)
+                            .foregroundStyle(pc > 0 ? Color.green : pc < 0 ? Color.red : Color.rrDoux)
                             .padding(.horizontal, 8).padding(.vertical, 3)
-                            .background((pc > 0 ? Color.green : pc < 0 ? Color.red : Color.secondary).opacity(0.14), in: Capsule())
+                            .background((pc > 0 ? Color.green : pc < 0 ? Color.red : Color.rrDoux).opacity(0.14), in: Capsule())
                             .help("Par rapport aux \(periode) mois d'avant (\(fmt(totAv)))")
                         }
                     }
-                    Text((mesure == "enc" ? "encaissés " : mesure == "ben" ? "de bénéfice " : "") + "sur les \(periode) derniers mois").font(.caption).foregroundStyle(.secondary)
+                    Text((mesure == "enc" ? "encaissés " : mesure == "ben" ? "de bénéfice " : "") + "sur les \(periode) derniers mois").font(.caption).foregroundStyle(Color.rrDoux)
                 }
                 Spacer()
                 VStack(alignment: .trailing, spacing: 8) {
@@ -320,10 +320,10 @@ private struct GraphiqueVentes: View {
                 let lc = W / CGFloat(max(1, mois.count))
                 ZStack(alignment: .topLeading) {
                     ForEach(graduations, id: \.self) { t in
-                        Rectangle().fill(t == 0 ? Color.secondary.opacity(0.45) : Color.secondary.opacity(0.14))
+                        Rectangle().fill(t == 0 ? Color.rrDoux.opacity(0.45) : Color.rrDoux.opacity(0.14))
                             .frame(width: W, height: t == 0 ? 1.2 : 1).offset(x: axe, y: y(t))
                         if !sans {
-                            Text(court(t)).font(.system(size: 10).monospacedDigit()).foregroundStyle(.secondary)
+                            Text(court(t)).font(.system(size: 10).monospacedDigit()).foregroundStyle(Color.rrDoux)
                                 .frame(width: axe - 8, alignment: .trailing).offset(y: y(t) - 7)
                         }
                     }
@@ -352,14 +352,14 @@ private struct GraphiqueVentes: View {
                 if sans {
                     VStack(spacing: 4) {
                         Text("Ton premier graphique arrive").font(.callout.weight(.bold))
-                        Text("Passe un article en **« Vendu »** avec sa date : tes ventes s'afficheront ici, **mois par mois**.").font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                        Text("Passe un article en **« Vendu »** avec sa date : tes ventes s'afficheront ici, **mois par mois**.").font(.caption).foregroundStyle(Color.rrDoux).multilineTextAlignment(.center)
                     }
                     .padding(16).frame(maxWidth: 340).verre(RoundedRectangle(cornerRadius: 16))
                 }
             }
             let notes = [mesure == "ben" && D.sansAchat > 0 ? "\(D.sansAchat) " + (D.sansAchat > 1 ? "ventes sans prix d'achat sont comptées" : "vente sans prix d'achat est comptée") + " comme si l'article ne t'avait rien coûté." : nil,
                          D.sansDate > 0 ? "\(D.sansDate) " + (D.sansDate > 1 ? "ventes sans date de vente ne sont pas dans le graphique." : "vente sans date de vente n'est pas dans le graphique.") : nil].compactMap { $0 }
-            if !notes.isEmpty { Text(notes.joined(separator: " ")).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
+            if !notes.isEmpty { Text(notes.joined(separator: " ")).font(.caption).foregroundStyle(Color.rrDoux).fixedSize(horizontal: false, vertical: true) }
         }
         .padding(20).frame(maxWidth: .infinity, alignment: .leading)
         .verre(RoundedRectangle(cornerRadius: 24))
@@ -384,7 +384,7 @@ private struct Colonne: View {
     let pousse: CGFloat; let sansMouvement: Bool
     private static let courts = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."]
     private var style: AnyShapeStyle {
-        if sans { return AnyShapeStyle(Color.secondary.opacity(0.13)) }
+        if sans { return AnyShapeStyle(Color.rrDoux.opacity(0.13)) }
         if valeur < 0 { return AnyShapeStyle(Color.red.opacity(0.75)) }
         if cours { return AnyShapeStyle(LinearGradient(colors: [.rrAccent, Color.rrAccent.opacity(0.75)], startPoint: .top, endPoint: .bottom)) }
         return AnyShapeStyle(Color.rrAccent.opacity(actif ? 0.7 : 0.42))
@@ -408,7 +408,7 @@ private struct Colonne: View {
                 }
             }
             .frame(height: H)
-            Text(lib).font(.system(size: 10, weight: cours ? .bold : .regular)).foregroundStyle(cours ? Color.primary : Color.secondary)
+            Text(lib).font(.system(size: 10, weight: cours ? .bold : .regular)).foregroundStyle(cours ? Color.primary : Color.rrDoux)
                 .lineLimit(1).minimumScaleFactor(0.7).frame(height: 22)
         }
         .frame(width: largeur)
@@ -430,14 +430,14 @@ private struct Bulle: View {
                     Text(fmt(o.prixVente ?? 0)).font(.caption.weight(.semibold).monospacedDigit())
                 }
             }
-            if l.count > 3 { Text("et \(l.count - 3) autre\(l.count - 3 > 1 ? "s" : "")").font(.caption2).foregroundStyle(.secondary) }
+            if l.count > 3 { Text("et \(l.count - 3) autre\(l.count - 3 > 1 ? "s" : "")").font(.caption2).foregroundStyle(Color.rrDoux) }
             if !l.isEmpty { Divider() }
             rang("enc", "Encaissé", fmt(m.enc)); rang("ben", "Bénéfice", fmt(m.ben)); rang("nb", "Articles vendus", "\(m.nb)")
-            if cours { Text("Mois en cours").font(.caption2).foregroundStyle(.secondary) }
+            if cours { Text("Mois en cours").font(.caption2).foregroundStyle(Color.rrDoux) }
         }
         .padding(12).frame(minWidth: 200)
         .background(Color.rrCarte, in: RoundedRectangle(cornerRadius: 14))
-        .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(Color.secondary.opacity(0.2)))
+        .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(Color.rrDoux.opacity(0.2)))
         .shadow(color: .black.opacity(0.18), radius: 12, y: 4)
     }
     private func rang(_ k: String, _ nom: String, _ v: String) -> some View {
@@ -472,13 +472,13 @@ struct CartesPhoto: View {
             }
             if etape < 2 {
                 ZStack {
-                    RoundedRectangle(cornerRadius: 26).strokeBorder(style: StrokeStyle(lineWidth: 2, dash: [8, 6])).foregroundStyle(cible ? Color.rrAccent : Color.secondary.opacity(0.4))
+                    RoundedRectangle(cornerRadius: 26).strokeBorder(style: StrokeStyle(lineWidth: 2, dash: [8, 6])).foregroundStyle(cible ? Color.rrAccent : Color.rrDoux.opacity(0.4))
                     if let i = image { Image(nsImage: i).resizable().scaledToFit().clipShape(RoundedRectangle(cornerRadius: 18)).padding(14).opacity(0.6) }
                     else {
                         VStack(spacing: 12) {
                             Image(systemName: "rectangle.stack").font(.system(size: 52, weight: .light)).foregroundStyle(Color.rrAccent)
                             Text("Glisse une photo de tes cartes ici").font(.title3.weight(.semibold))
-                            Text("Une **page de classeur** ou des **cartes étalées** : je repère chaque carte et je cherche **sa cote**.").foregroundStyle(.secondary).multilineTextAlignment(.center)
+                            Text("Une **page de classeur** ou des **cartes étalées** : je repère chaque carte et je cherche **sa cote**.").foregroundStyle(Color.rrDoux).multilineTextAlignment(.center)
                             HStack(spacing: 10) {
                                 Button { photosOuvert = true } label: { Label("Depuis Photos…", systemImage: "photo.on.rectangle.angled") }.boutonVerre(principal: true).controlSize(.large)
                                 Button { choisir() } label: { Label("Un fichier…", systemImage: "folder") }.boutonVerre().controlSize(.large)
@@ -489,7 +489,7 @@ struct CartesPhoto: View {
                         VStack(spacing: 10) {
                             ProgressView().controlSize(.large)
                             Text("Je repère chaque carte et je cherche sa cote…").font(.headline)
-                            Text("Jusqu'à une minute").font(.caption).foregroundStyle(.secondary)
+                            Text("Jusqu'à une minute").font(.caption).foregroundStyle(Color.rrDoux)
                         }.padding(24).verre(RoundedRectangle(cornerRadius: 22))
                     }
                 }
@@ -507,7 +507,7 @@ struct CartesPhoto: View {
                 }
             } else {
                 Text("\(cartes.count) carte\(cartes.count > 1 ? "s" : "") repérée\(cartes.count > 1 ? "s" : ""). Celles qui valent 5 € ou plus se vendent mieux seules ; touche « Seule » ou « Lot » pour changer.")
-                    .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    .font(.callout).foregroundStyle(Color.rrDoux).fixedSize(horizontal: false, vertical: true)
                 ScrollView {
                     VStack(spacing: 0) {
                         ForEach(cartes.indices, id: \.self) { i in
@@ -522,7 +522,7 @@ struct CartesPhoto: View {
                         Text("📦").font(.title2)
                         VStack(alignment: .leading, spacing: 2) {
                             Text(l["titre"] as? String ?? "Lot de cartes").font(.callout.weight(.bold))
-                            Text("Prix conseillé du lot : \(Libelles.prix((l["prix"] as? NSNumber)?.doubleValue)) (cotes cumulées : \(Libelles.prix((l["somme"] as? NSNumber)?.doubleValue)))").font(.caption).foregroundStyle(.secondary)
+                            Text("Prix conseillé du lot : \(Libelles.prix((l["prix"] as? NSNumber)?.doubleValue)) (cotes cumulées : \(Libelles.prix((l["somme"] as? NSNumber)?.doubleValue)))").font(.caption).foregroundStyle(Color.rrDoux)
                         }
                     }
                     .padding(12).frame(maxWidth: .infinity, alignment: .leading)
@@ -551,7 +551,7 @@ struct CartesPhoto: View {
         return HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(t.isEmpty ? "Carte" : t).font(.callout.weight(.bold)).lineLimit(1)
-                if !s.isEmpty { Text(s).font(.caption).foregroundStyle(.secondary).lineLimit(1) }
+                if !s.isEmpty { Text(s).font(.caption).foregroundStyle(Color.rrDoux).lineLimit(1) }
             }
             Spacer(minLength: 8)
             Text(Libelles.prix((c["cote"] as? NSNumber)?.doubleValue)).font(.callout.weight(.semibold).monospacedDigit())

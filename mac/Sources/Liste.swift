@@ -267,7 +267,7 @@ struct Grille: View {
                             Image(systemName: "shippingbox").font(.system(size: 44, weight: .light)).foregroundStyle(Color.rrAccent)
                             Text(appli.articles.isEmpty ? "Aucun article pour l'instant" : "Aucun article dans cette catégorie").font(.title3.weight(.semibold))
                             if appli.articles.isEmpty {
-                                Text("Prends ton premier article **en photo** : l'annonce **se remplit toute seule**.").foregroundStyle(.secondary)
+                                Text("Prends ton premier article **en photo** : l'annonce **se remplit toute seule**.").foregroundStyle(Color.rrDoux)
                                 Button { appli.nouveauOuvert = true } label: { Label("Nouvel article", systemImage: "plus") }.boutonVerre(principal: true).controlSize(.large)
                             }
                         }.frame(maxWidth: .infinity).padding(.top, 80)
@@ -316,10 +316,12 @@ struct Grille: View {
                 if appli.groupe == "statut", let st = Appli.groupesStatut.first(where: { $0.value == g.nom })?.key {
                     let c = Libelles.couleursStatut(st)
                     Image(systemName: Libelles.symboleStatut(st)).font(.system(size: 13, weight: .bold)).foregroundStyle(c.texte)
-                        .frame(width: 26, height: 26).background(RoundedRectangle(cornerRadius: 7).fill(c.fond))
+                        .frame(width: 28, height: 28).background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(c.fond))
                 }
-                Text(g.nom).font(.title3.weight(.heavy))
-                Text("\(g.articles.count) article\(g.articles.count > 1 ? "s" : "")\(tot > 0 ? " · " + Libelles.prix(tot) : "")").font(.callout).foregroundStyle(.secondary)
+                Text(g.nom).font(.system(size: 19, weight: .heavy, design: .rounded))
+                (Text("\(g.articles.count) article\(g.articles.count > 1 ? "s" : "")") + Text(tot > 0 ? " · " : "") + Text(tot > 0 ? Libelles.prix(tot) : "").bold())
+                    .font(.callout).foregroundStyle(Color.rrDoux)
+                    .padding(.horizontal, 9).padding(.vertical, 3).background(Capsule().fill(Color.rrAccent.opacity(0.08)))
                 Spacer(minLength: 0)
             }
             .padding(.top, 14).padding(.bottom, 2)
@@ -352,19 +354,19 @@ struct CarteArticle: View {
             image
             texte
         }
-        .background(teinte?.fond ?? Color(nsColor: .controlBackgroundColor))
-        .background(Color(nsColor: .controlBackgroundColor))
-        .clipShape(RoundedRectangle(cornerRadius: 20))
-        .overlay(RoundedRectangle(cornerRadius: 20).stroke(contour, lineWidth: choisi || survol ? 2 : 1))
+        .background(teinte?.fond ?? Color.rrCarte)
+        .background(Color.rrCarte)
+        .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(contour, lineWidth: choisi || survol ? 2 : 1))
         .background(pile)
         // Ombre portée par une simple forme derrière la carte : bien moins coûteuse à dessiner pendant le défilement
-        // qu'une ombre calculée sur tout le contenu (photo, étiquettes, textes).
-        .background(RoundedRectangle(cornerRadius: 20).fill(Color(nsColor: .controlBackgroundColor))
-            .shadow(color: .black.opacity(0.08), radius: 5, y: 3))   // ombre fixe : la recalculer au survol saccadait le défilement
-        .scaleEffect(survol && !grise ? 1.015 : 1)
+        // qu'une ombre calculée sur tout le contenu (photo, étiquettes, textes). Douce et teintée de bleu nuit.
+        .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(Color.rrCarte)
+            .shadow(color: Color.rrOmbre.opacity(0.10), radius: 12, y: 5))   // ombre fixe : la recalculer au survol saccadait le défilement
+        .offset(y: survol && !grise ? -3 : 0)   // la carte se soulève au survol
         .opacity(grise ? 0.45 : 1)
         .animation(.spring(response: 0.25, dampingFraction: 0.8), value: survol)
-        .contentShape(RoundedRectangle(cornerRadius: 20))
+        .contentShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
         .onHover { survol = $0 }
         .onTapGesture {
             if choix != nil { if !article.estLot { appli.basculerChoix(article) } }
@@ -384,14 +386,14 @@ struct CarteArticle: View {
         if choisi { return Color.rrAccent }
         if survol { return Color.rrAccent.opacity(0.7) }
         if article.estLot && !article.vendu { return Color.rrAccent.opacity(0.55) }
-        return teinte?.trait.opacity(0.6) ?? Color.primary.opacity(0.08)
+        return teinte?.trait.opacity(0.6) ?? Color.rrTrait.opacity(0.8)
     }
     /// Un lot : des cartes empilées derrière.
     @ViewBuilder private var pile: some View {
         if article.estLot {
             ZStack {
-                RoundedRectangle(cornerRadius: 20).fill(Color(nsColor: .controlBackgroundColor)).overlay(RoundedRectangle(cornerRadius: 20).stroke(Color.primary.opacity(0.1))).offset(x: 9, y: 9)
-                RoundedRectangle(cornerRadius: 20).fill(Color(nsColor: .controlBackgroundColor)).overlay(RoundedRectangle(cornerRadius: 20).stroke(Color.primary.opacity(0.12))).offset(x: 4.5, y: 4.5)
+                RoundedRectangle(cornerRadius: 22, style: .continuous).fill(Color.rrCarte).overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(Color.rrAccent.opacity(0.25))).offset(x: 9, y: 9)
+                RoundedRectangle(cornerRadius: 22, style: .continuous).fill(Color.rrCarte).overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(Color.rrAccent.opacity(0.35))).offset(x: 4.5, y: 4.5)
             }
         }
     }
@@ -441,30 +443,30 @@ struct CarteArticle: View {
 
     private var texte: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(article.titre).font(.headline).lineLimit(2, reservesSpace: true)
+            Text(article.titre).font(.system(size: 14, weight: .bold, design: .rounded)).lineLimit(2, reservesSpace: true)
             // Une seule ligne (sous-titre, puis vues et favoris à droite) : toutes les cartes gardent la même mise en page.
             HStack(spacing: 8) {
-                Text(sousTitre.isEmpty ? " " : sousTitre).font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.tail)
+                Text(sousTitre.isEmpty ? " " : sousTitre).font(.caption).foregroundStyle(Color.rrDoux).lineLimit(1).truncationMode(.tail)
                 Spacer(minLength: 0)
                 StatsCarte(article: article).lineLimit(1).fixedSize()
             }
             if let c = colis {
                 Label(c, systemImage: article.livreLe.isEmpty ? "shippingbox" : "checkmark.circle").font(.caption.weight(.medium))
-                    .foregroundStyle(article.livreLe.isEmpty ? Color.secondary : Libelles.couleursStatut("recu").texte).lineLimit(1)
+                    .foregroundStyle(article.livreLe.isEmpty ? Color.rrDoux : Libelles.couleursStatut("recu").texte).lineLimit(1)
             }
             HStack(alignment: .center, spacing: 6) {
                 HStack(alignment: .firstTextBaseline, spacing: 5) {
-                    Text(Libelles.prix(article.prixAffiche)).font(.title3.weight(.heavy).monospacedDigit()).lineLimit(1).fixedSize()
+                    Text(Libelles.prix(article.prixAffiche)).font(.system(size: 20, weight: .heavy, design: .rounded).monospacedDigit()).lineLimit(1).fixedSize()
                     if article.estLot, !article.vendu, let px = article.prixAffiche {
                         let som = sommeMembres
                         // Prix barré : seulement s'il tient sans repousser la pastille de statut.
-                        if som > px { Text(Libelles.prix(som.rounded())).font(.caption).strikethrough().foregroundStyle(.secondary).lineLimit(1).layoutPriority(-1) }
+                        if som > px { Text(Libelles.prix(som.rounded())).font(.caption).strikethrough().foregroundStyle(Color.rrDoux).lineLimit(1).layoutPriority(-1) }
                     }
                 }
                 Spacer(minLength: 4)
                 if choix == nil { BoutonStatut(appli: appli, article: article) }
             }
-        }.padding(12)
+        }.padding(14)
     }
 
     private var colis: String? {
@@ -487,30 +489,37 @@ struct LigneArticle: View {
     var body: some View {
         HStack(spacing: 14) {
             if choix != nil, !article.estLot {
-                Image(systemName: choisi ? "checkmark.circle.fill" : "circle").font(.system(size: 20, weight: .semibold)).foregroundStyle(choisi ? Color.rrAccent : Color.secondary)
+                Image(systemName: choisi ? "checkmark.circle.fill" : "circle").font(.system(size: 20, weight: .semibold)).foregroundStyle(choisi ? Color.rrAccent : Color.rrDoux)
             }
-            Color.clear.frame(width: 56, height: 56).overlay { Vignette(article: article) }.clipShape(RoundedRectangle(cornerRadius: 10))
-            VStack(alignment: .leading, spacing: 4) {
+            Color.clear.frame(width: 60, height: 60).overlay { Vignette(article: article) }
+                .clipShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 13, style: .continuous).strokeBorder(Color.rrTrait, lineWidth: 1))
+            VStack(alignment: .leading, spacing: 5) {
                 HStack(spacing: 8) {
-                    Text(article.titre).font(.headline).lineLimit(1)
-                    if article.estLot { Text("LOT ×\((article.membres?.count ?? 0))").font(.system(size: 10, weight: .heavy, design: .monospaced)).foregroundStyle(.white).padding(.horizontal, 6).padding(.vertical, 3).background(Capsule().fill(Color.rrAccent)) }
+                    Text(article.titre).font(.system(size: 14.5, weight: .bold, design: .rounded)).lineLimit(1)
+                    if article.estLot { PastilleLot(n: article.membres?.count ?? 0) }
                 }
                 HStack(spacing: 8) {
                     Text(article.estLot ? "\((article.membres?.count ?? 0)) articles" + (article.plateforme.isEmpty ? "" : " · " + article.plateforme) : article.ligne)
-                        .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                        .font(.caption).foregroundStyle(Color.rrDoux).lineLimit(1)
                     StatsCarte(article: article).lineLimit(1).fixedSize()
                 }
             }
             Spacer(minLength: 8)
             BadgeRarete(article: article)
-            Text(Libelles.prix(article.prixAffiche)).font(.title3.weight(.heavy).monospacedDigit()).lineLimit(1).fixedSize().frame(minWidth: 70, alignment: .trailing)
+            Text(Libelles.prix(article.prixAffiche)).font(.system(size: 20, weight: .heavy, design: .rounded).monospacedDigit()).lineLimit(1).fixedSize().frame(minWidth: 70, alignment: .trailing)
             if choix == nil { BoutonStatut(appli: appli, article: article).frame(minWidth: 120, alignment: .trailing) }
         }
-        .padding(.horizontal, 12).padding(.vertical, 8)
-        .background(RoundedRectangle(cornerRadius: 14).fill(Color(nsColor: .controlBackgroundColor)))
-        .overlay(RoundedRectangle(cornerRadius: 14).stroke(choisi || survol ? Color.rrAccent.opacity(0.7) : Color.primary.opacity(0.08), lineWidth: choisi || survol ? 2 : 1))
+        .padding(.horizontal, 14).padding(.vertical, 10)
+        // Ligne blanche posée sur la page, ombre douce fixe (rien à recalculer pendant le défilement), contour bleu au survol.
+        .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color.rrCarte)
+            .shadow(color: Color.rrOmbre.opacity(0.07), radius: 8, y: 3))
+        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous)
+            .strokeBorder(choisi ? Color.rrAccent : survol ? Color.rrAccent.opacity(0.55) : Color.rrTrait.opacity(0.7), lineWidth: choisi || survol ? 2 : 1))
+        .offset(y: survol && !grise ? -1.5 : 0)
+        .animation(.spring(response: 0.25, dampingFraction: 0.8), value: survol)
         .opacity(grise ? 0.45 : 1)
-        .contentShape(RoundedRectangle(cornerRadius: 14))
+        .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
         .onHover { survol = $0 }
         .onTapGesture {
             if choix != nil { if !article.estLot { appli.basculerChoix(article) } }
@@ -526,17 +535,31 @@ struct LigneArticle: View {
     }
 }
 
+/// « LOT ×5 » : pastille dégradé bleu → indigo, à côté du titre en liste.
+struct PastilleLot: View {
+    let n: Int
+    var body: some View {
+        HStack(spacing: 4) {
+            Image(systemName: "shippingbox.fill").font(.system(size: 9, weight: .bold))
+            Text("LOT ×\(n)").font(.system(size: 10.5, weight: .heavy, design: .rounded)).tracking(0.4)
+        }
+        .foregroundStyle(.white).padding(.horizontal, 8).padding(.vertical, 3.5)
+        .background(Capsule().fill(Color.rrDegrade))
+    }
+}
+
 /// Petite étiquette sur la photo (lot, vendu, envoyé…).
 struct Etiquette: View {
     let texte: String; let symbole: String?; let fond: Color; let texteCouleur: Color; let pixel: Bool
     var body: some View {
         HStack(spacing: 5) {
             if let s = symbole { Image(systemName: s).font(.system(size: 10, weight: .bold)) }
-            Text(texte).font(pixel ? .system(size: 10, weight: .heavy, design: .monospaced) : .system(size: 11.5, weight: .bold)).tracking(pixel ? 0.6 : 0)
+            Text(texte).font(.system(size: pixel ? 10.5 : 11.5, weight: .heavy, design: .rounded)).tracking(pixel ? 0.5 : 0)
         }
         .foregroundStyle(texteCouleur)
-        .padding(.horizontal, 9).padding(.vertical, 6)
-        .background(Capsule().fill(fond).shadow(color: .black.opacity(0.25), radius: 5, y: 3))
+        .padding(.horizontal, 10).padding(.vertical, 6)
+        .background(Capsule().fill(fond).shadow(color: Color.rrOmbre.opacity(0.3), radius: 6, y: 3))
+        .overlay(Capsule().strokeBorder(.white.opacity(0.35), lineWidth: 0.5))
     }
 }
 
@@ -581,7 +604,7 @@ struct BadgeRarete: View {
             }
             .foregroundStyle(texte)
             .padding(.horizontal, 8).frame(height: 22)
-            .background(RoundedRectangle(cornerRadius: 7).fill(fond).shadow(color: .black.opacity(0.3), radius: 4, y: 2))
+            .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(fond).shadow(color: Color.rrOmbre.opacity(0.3), radius: 4, y: 2))
             .help("Rareté : " + nom)
         }
     }
@@ -605,7 +628,7 @@ struct BoutonStatut: View {
     var body: some View {
         let attente = appli.enAttente(article), brouillon = appli.aPublier(article)
         let c = attente ? (fond: Color.orange.opacity(0.15), texte: Color.orange)
-              : brouillon ? (fond: Color.primary.opacity(0.08), texte: Color.secondary) : Libelles.couleursStatut(article.statut)
+              : brouillon ? (fond: Color.rrTrait, texte: Color.rrDoux) : Libelles.couleursStatut(article.statut)
         Button { ouvert.toggle() } label: {
             HStack(spacing: 4) {
                 if attente { Image(systemName: "hourglass").font(.system(size: 9, weight: .bold)) }
@@ -623,7 +646,7 @@ struct BoutonStatut: View {
                        : brouillon ? "Pas encore publié : dépose-le sur Le Bon Coin pour le mettre en vente" : "Changer le statut")
         .popover(isPresented: $ouvert, arrowEdge: .bottom) {
             VStack(alignment: .leading, spacing: 2) {
-                Text("Statut de **\(article.titre)**").font(.caption).foregroundStyle(.secondary).lineLimit(1).padding(.horizontal, 10).padding(.bottom, 4)
+                Text("Statut de **\(article.titre)**").font(.caption).foregroundStyle(Color.rrDoux).lineLimit(1).padding(.horizontal, 10).padding(.bottom, 4)
                 ForEach(Libelles.ordreStatuts, id: \.self) { s in
                     let cs = Libelles.couleursStatut(s)
                     Button { ouvert = false; Task { await appli.changerStatut(article, s) } } label: {
@@ -632,7 +655,7 @@ struct BoutonStatut: View {
                                 .frame(width: 28, height: 28).background(cs.fond, in: RoundedRectangle(cornerRadius: 8))
                             VStack(alignment: .leading, spacing: 1) {
                                 Text(Libelles.statut(s)).font(.callout.weight(.semibold))
-                                Text(Libelles.aideStatut(s)).font(.caption).foregroundStyle(.secondary)
+                                Text(Libelles.aideStatut(s)).font(.caption).foregroundStyle(Color.rrDoux)
                             }
                             Spacer(minLength: 10)
                             if s == article.statut { Image(systemName: "checkmark").font(.callout.weight(.bold)).foregroundStyle(Color.rrAccent) }
@@ -653,8 +676,8 @@ struct IdeesLots: View {
             VStack(alignment: .leading, spacing: 12) {
                 HStack(alignment: .bottom) {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("LOTS À THÈME").font(.system(size: 10, weight: .heavy, design: .monospaced)).tracking(1.2).foregroundStyle(.secondary)
-                        Text("Ça se vendrait mieux ensemble").font(.title2.weight(.heavy))
+                        Label("LOTS À THÈME", systemImage: "sparkles").font(.system(size: 10.5, weight: .heavy, design: .rounded)).tracking(1).foregroundStyle(Color.rrAccent)
+                        Text("Ça se vendrait **mieux ensemble**").font(.system(size: 22, weight: .heavy, design: .rounded))
                     }
                     Spacer()
                     Button { Task { await appli.chargerIdees(ia: true) } } label: { Label(appli.ideesIA ? "Idées de l'IA ajoutées" : "Plus d'idées avec l'IA", systemImage: "sparkles") }
@@ -668,14 +691,14 @@ struct IdeesLots: View {
                         VStack(alignment: .leading, spacing: 4) {
                             Text("Pas encore d'idée de lot").font(.callout.weight(.bold))
                             Text("Quand tu auras plusieurs jeux d'une **même série**, d'un **même studio** ou à **petit prix**, je te proposerai de les réunir. Tu peux aussi **composer ton lot** toi-même.")
-                                .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                                .font(.callout).foregroundStyle(Color.rrDoux).fixedSize(horizontal: false, vertical: true)
                         }
                         .padding(14).frame(maxWidth: 360, alignment: .leading)
-                        .overlay(RoundedRectangle(cornerRadius: 14).stroke(style: StrokeStyle(lineWidth: 1, dash: [4, 4])).foregroundStyle(.secondary.opacity(0.5)))
+                        .overlay(RoundedRectangle(cornerRadius: 14).stroke(style: StrokeStyle(lineWidth: 1, dash: [4, 4])).foregroundStyle(Color.rrDoux.opacity(0.5)))
                     }
                 } else {
                     ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(alignment: .top, spacing: 14) { ForEach(l) { x in CarteIdee(appli: appli, idee: x) } }.padding(.vertical, 4).padding(.horizontal, 2)
+                        HStack(alignment: .top, spacing: 16) { ForEach(l) { x in CarteIdee(appli: appli, idee: x) } }.padding(.vertical, 10).padding(.horizontal, 4)
                     }
                 }
             }
@@ -694,24 +717,24 @@ struct CarteIdee: View {
                 ZStack {
                     ForEach(Array(m.prefix(3).enumerated()), id: \.offset) { i, a in
                         Vignette(article: a, taille: .mini).frame(width: 44, height: 44).clipShape(RoundedRectangle(cornerRadius: 9))
-                            .overlay(RoundedRectangle(cornerRadius: 9).stroke(Color(nsColor: .controlBackgroundColor), lineWidth: 2))
+                            .overlay(RoundedRectangle(cornerRadius: 9).stroke(Color.rrCarte, lineWidth: 2))
                             .rotationEffect(.degrees(Double(i - 1) * 7)).offset(x: CGFloat(i) * 14)
                     }
                 }.frame(width: 76, height: 50, alignment: .leading)
                 VStack(alignment: .leading, spacing: 2) {
                     Text((idee.complet ? "Série complète" : Libelles.typesTheme[idee.type] ?? "Thème").uppercased())
-                        .font(.system(size: 9.5, weight: .heavy, design: .monospaced)).tracking(0.8).foregroundStyle(Color.rrAccent)
-                    Text(idee.theme).font(.headline).lineLimit(1)
+                        .font(.system(size: 10, weight: .heavy, design: .rounded)).tracking(0.8).foregroundStyle(Color.rrAccent)
+                    Text(idee.theme).font(.system(size: 15, weight: .bold, design: .rounded)).lineLimit(1)
                 }
             }
-            Text(m.map(\.titre).joined(separator: ", ")).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+            Text(m.map(\.titre).joined(separator: ", ")).font(.caption).foregroundStyle(Color.rrDoux).lineLimit(2)
             if !idee.raison.isEmpty { Text(idee.raison).font(.caption).lineLimit(2) }
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 if let c = idee.conseille {
-                    Text(Libelles.prix(c)).font(.title3.weight(.heavy))
-                    if let s = idee.somme, c < s.rounded() { Text(Libelles.prix(s.rounded()) + " à l'unité").font(.caption).strikethrough().foregroundStyle(.secondary) }
-                    if let a = idee.ajust { let p = Int((a * 100).rounded()); Text(p > 0 ? "+\(p) %" : "−\(-p) %").font(.caption.weight(.bold)).foregroundStyle(p > 0 ? Color.green : Color.secondary) }
-                } else { Text("Ajoute **un prix** à ces articles pour estimer le lot.").font(.caption).foregroundStyle(.secondary) }
+                    Text(Libelles.prix(c)).font(.system(size: 20, weight: .heavy, design: .rounded))
+                    if let s = idee.somme, c < s.rounded() { Text(Libelles.prix(s.rounded()) + " à l'unité").font(.caption).strikethrough().foregroundStyle(Color.rrDoux) }
+                    if let a = idee.ajust { let p = Int((a * 100).rounded()); Text(p > 0 ? "+\(p) %" : "−\(-p) %").font(.caption.weight(.bold)).foregroundStyle(p > 0 ? Color.green : Color.rrDoux) }
+                } else { Text("Ajoute **un prix** à ces articles pour estimer le lot.").font(.caption).foregroundStyle(Color.rrDoux) }
             }
             Spacer(minLength: 0)
             HStack {
@@ -721,9 +744,12 @@ struct CarteIdee: View {
                 Button("Ajuster") { appli.commencerChoix(idee.articles, theme: idee) }.boutonVerre()
             }
         }
-        .padding(14).frame(width: 290, height: 230, alignment: .topLeading)
-        .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 18))
-        .overlay(RoundedRectangle(cornerRadius: 18).stroke(idee.complet ? Color.rrAccent : Color.primary.opacity(0.08), lineWidth: idee.complet ? 2 : 1))
+        .padding(16).frame(width: 300, height: 236, alignment: .topLeading)
+        // Carte blanche avec un voile bleu en haut : l'idée ressort sans contour gris.
+        .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(Color.rrCarte)
+            .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(LinearGradient(colors: [Color.rrAccent.opacity(0.10), .clear], startPoint: .top, endPoint: .center)))
+            .shadow(color: Color.rrOmbre.opacity(0.08), radius: 10, y: 4))
+        .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(idee.complet ? Color.rrAccent : Color.rrTrait.opacity(0.8), lineWidth: idee.complet ? 2 : 1))
     }
 }
 
@@ -738,13 +764,13 @@ struct BarreLot: View {
             Image(systemName: "shippingbox.fill").font(.title2).foregroundStyle(Color.rrAccent)
             VStack(alignment: .leading, spacing: 2) {
                 Text(n > 0 ? "\(n) article\(n > 1 ? "s" : "") dans ton lot" : "Choisis les articles").font(.headline)
-                if let t = appli.choixTheme { Text(t.theme).font(.caption).foregroundStyle(.secondary) }
-                else { Text("**Clique sur les cartes** pour les ajouter ou les retirer.").font(.caption).foregroundStyle(.secondary) }
+                if let t = appli.choixTheme { Text(t.theme).font(.caption).foregroundStyle(Color.rrDoux) }
+                else { Text("**Clique sur les cartes** pour les ajouter ou les retirer.").font(.caption).foregroundStyle(Color.rrDoux) }
             }
             if n >= 2, let c = cote.conseille {
                 HStack(alignment: .firstTextBaseline, spacing: 5) {
-                    Text(Libelles.prix(c)).font(.title3.weight(.heavy))
-                    if let s = cote.somme, c < s.rounded() { Text(Libelles.prix(s.rounded())).font(.caption).strikethrough().foregroundStyle(.secondary) }
+                    Text(Libelles.prix(c)).font(.system(size: 20, weight: .heavy, design: .rounded))
+                    if let s = cote.somme, c < s.rounded() { Text(Libelles.prix(s.rounded())).font(.caption).strikethrough().foregroundStyle(Color.rrDoux) }
                 }
             }
             Spacer()

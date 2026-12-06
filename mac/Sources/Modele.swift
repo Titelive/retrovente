@@ -67,6 +67,7 @@ struct Article: Identifiable, Hashable {
     var stats: [String: StatsSite] = [:]   // vues et favoris relevés sur les sites (« lbc », « ebay »), voir Stats.swift
     var lotsAEffacer: [LotAEffacer] = []    // article vendu : les lots qui le proposent encore en ligne
     var defauts: [Defaut] = []              // défauts vus par l'IA sur les photos : ils baissent l'état et la cote
+    var prixFerme = false                   // prix non négociable : dit dans l'annonce, offres écartées (voir OffresEcartees.swift)
 
     init() {}
     init(_ d: [String: Any]) {
@@ -98,6 +99,7 @@ struct Article: Identifiable, Hashable {
         coteLot = (d["cote"] as? [String: Any])?["lot"] as? Bool ?? false
         stats = Article.lireStats(d)
         defauts = (d["defauts"] as? [[String: Any]] ?? []).compactMap(Defaut.init)
+        prixFerme = d["prixFerme"] as? Bool ?? false
         lotsAEffacer = (d["lotsAEffacer"] as? [[String: Any]] ?? []).compactMap { e in
             guard let i = e["id"] as? String, !i.isEmpty else { return nil }
             return LotAEffacer(id: i, titre: e["titre"] as? String ?? "", annonce: e["annonce"] as? String ?? "",
@@ -132,7 +134,7 @@ struct Article: Identifiable, Hashable {
         return ["titre": titre, "categorie": categorie, "plateforme": plateforme, "region": region, "etat": etat, "contenu": contenu,
                 "prixAchat": p(prixAchat), "prixDemande": p(prixDemande), "prixVente": p(prixVente), "frais": p(frais),
                 "statut": statut, "titreAnnonce": titreAnnonce, "texteAnnonce": texteAnnonce, "annonce": annonce, "notes": notes, "ia": ia,
-                "remise": remise, "cote": cote?.brut ?? NSNull(), "defauts": defauts.map(\.brut), "photos": photos.map { ["id": $0.id, "legende": $0.legende] }]
+                "remise": remise, "cote": cote?.brut ?? NSNull(), "defauts": defauts.map(\.brut), "prixFerme": prixFerme, "photos": photos.map { ["id": $0.id, "legende": $0.legende] }]
     }
     var publiee: Bool { !annonce.isEmpty }
     var sousTitre: String { [plateforme, region].filter { !$0.isEmpty }.joined(separator: " · ") }
@@ -192,7 +194,7 @@ enum Libelles {
         case "vendu": return (c(0x1A1A1A, 0xF4F4EE), c(0xE8F9B5, 0x1A1A1A))
         case "envoye": return (c(0xE3EBFF, 0x16223F), c(0x1F3F8F, 0xA9C1FF))
         case "recu": return (c(0xD2F1EA, 0x0F3531), c(0x0B5A4E, 0x8EE3CF))
-        default: return (Color.primary.opacity(0.07), Color.primary.opacity(0.8))
+        default: return (c(0xECE7FF, 0x262040), c(0x4B3A8F, 0xCDBFFF))   // retiré : lavande, jamais de gris
         }
     }
     static func couleurStatut(_ s: String) -> Color { couleursStatut(s).fond }

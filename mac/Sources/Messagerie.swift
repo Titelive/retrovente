@@ -110,6 +110,10 @@ final class Messagerie: NSObject, ObservableObject, WKNavigationDelegate {
         didSet { UserDefaults.standard.set(Array(bloques), forKey: "conversationsBloquees") }
     }
     var ouverteBloquee: Bool { fil.bloque || (ouverte.map { bloques.contains($0) } ?? false) }
+    /// Offres trop basses ou sur un prix non négociable : réponse automatique, rangées à part (OffresEcartees.swift).
+    @Published var ecartees: [ConversationLbc] = []
+    var fileAuto: [(ConversationLbc, String)] = []
+    var autoEnCours = false
     @Published var suppression: String? = nil
 
     weak var fenetre: Fenetre?
@@ -193,6 +197,7 @@ final class Messagerie: NSObject, ObservableObject, WKNavigationDelegate {
         Task { await diagnostiquer("echec") }
     }
 
+    func appelPage(_ js: String, _ args: [String: Any] = [:]) async -> [String: Any]? { await appel(js, args) }
     private func appel(_ js: String, _ args: [String: Any] = [:]) async -> [String: Any]? {
         guard let v = vue else { return nil }
         do {
@@ -309,6 +314,7 @@ final class Messagerie: NSObject, ObservableObject, WKNavigationDelegate {
     /// Le dernier clic gagne : une conversation se choisit même pendant le chargement d'une autre ou pendant que l'IA réfléchit.
     private var jetonOuverture = 0, jetonIA = 0
     func ouvrir(_ c: ConversationLbc) async {
+        while autoEnCours { try? await Task.sleep(nanoseconds: 200_000_000) }   // une réponse automatique occupe la page
         jetonOuverture += 1; let jeton = jetonOuverture
         marquerLue(c)
         ouverte = c.cle; filCharge = true; fil = FilLbc(); reponses = []; resume = ""; iaErreur = ""; brouillon = ""; avis = ""
@@ -339,6 +345,7 @@ final class Messagerie: NSObject, ObservableObject, WKNavigationDelegate {
     private var notifiees: Set<String> = []
     private func signature(_ c: ConversationLbc) -> String { c.apercu.isEmpty ? c.lignes.dropFirst().joined(separator: "|") : c.apercu }
     private func marquerNonLus(_ l: [ConversationLbc]) -> [ConversationLbc] {
+        let l = ecarter(l)   // offres écartées : ni dans la liste, ni pastille, ni notification
         let premier = UserDefaults.standard.object(forKey: "conversationsVues") == nil
         var out: [ConversationLbc] = []
         for var c in l {
@@ -495,6 +502,7 @@ final class Messagerie: NSObject, ObservableObject, WKNavigationDelegate {
     func envoyer() async {
         let t = brouillon.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !t.isEmpty, !envoi, ouverte != nil else { return }
+        while autoEnCours { try? await Task.sleep(nanoseconds: 200_000_000) }   // jamais dans la conversation d'une réponse automatique
         envoi = true; avis = ""; defer { envoi = false }
         guard let r = await appel("return await window.rrMessagerie.envoyer(texte);", ["texte": t]) else { avis = "Envoi impossible : Le Bon Coin ne répond pas."; return }
         if let e = r["erreur"] as? String { avis = e; return }
@@ -553,6 +561,13 @@ struct MessagesVue: View {
                 Menu {
                     Button("Relire la messagerie") { m.recharger() }
                     if !m.masquees.isEmpty { Button("Réafficher les conversations masquées (\(m.masquees.count))") { m.toutAfficher() } }
+                    if !m.ecartees.isEmpty {
+                        Menu("Offres écartées (\(m.ecartees.count))") {
+                            ForEach(m.ecartees) { c in
+                                Button("\(c.acheteur.isEmpty ? c.nom : c.acheteur) · \(c.apercu.isEmpty ? c.nom : c.apercu)") { m.reafficher(c) }
+                            }
+                        }
+                    }
                     Divider()
                     Button("Ouvrir sur Le Bon Coin") { appli.fenetre?.allerSurLeSite(.messages) }
                 } label: { Image(systemName: "ellipsis.circle").font(.title3) } primaryAction: { m.recharger() }
@@ -609,7 +624,7 @@ struct MessagesVue: View {
     private func vignette(_ url: String, taille: CGFloat, rayon: CGFloat) -> some View {
         AsyncImage(url: URL(string: url)) { i in i.resizable().scaledToFill() } placeholder: {
             LinearGradient(colors: [Color.rrAccent.opacity(0.35), Color.rrAccent.opacity(0.12)], startPoint: .topLeading, endPoint: .bottomTrailing)
-                .overlay(Image(systemName: "gamecontroller.fill").foregroundStyle(Color.rrAccent))
+                .overlay(Image(systemName: "tag.fill").foregroundStyle(Color.rrAccent))
         }
         .frame(width: taille, height: taille).clipShape(RoundedRectangle(cornerRadius: rayon, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: rayon, style: .continuous).stroke(Color.primary.opacity(0.08)))
