@@ -191,6 +191,12 @@ img[data-ph]:not([src]){visibility:hidden}
 .jeu b{font-weight:600;line-height:1.3;font-size:16px}
 .jeu .ln{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:14px;color:var(--gris)}
 .jeu .px{font:800 22px/1 var(--titre);letter-spacing:-.02em;color:var(--encre)}
+/* Prix modifiable d'un double-clic dans « Mes articles » : Entrée enregistre, Échap annule */
+#accueil:not(.choix) .jeu .px{position:relative;z-index:2;cursor:pointer;border-radius:8px;padding:3px 5px;margin:-3px -5px;transition:box-shadow .15s}
+#accueil:not(.choix) .jeu .px:hover{box-shadow:inset 0 0 0 1.5px var(--anis)}
+.jeu .px.px-edit{display:inline-flex;align-items:baseline;gap:4px;box-shadow:none!important}
+.jeu .px-in{font:inherit;letter-spacing:inherit;color:var(--encre);background:var(--carte);border:0;border-radius:6px;padding:1px 4px;margin:0;min-width:3ch;text-align:right;outline:none;box-shadow:0 0 0 2px var(--anis-f)}
+.jeu .px-in::placeholder{color:var(--anis-f);opacity:.7}
 .st{font-size:12px;font-weight:700;padding:5px 9px;border-radius:999px;background:var(--papier);white-space:nowrap;color:var(--gris);box-shadow:inset 0 0 0 1px var(--trait)}
 /* Badges de statut : couleurs fixes et contrastées (pas celles de la formule), en clair comme en sombre */
 :root{--st-v-bg:#F5D2C5;--st-v-tx:#0D5741;--st-v-pt:#18946F;--st-r-bg:#FFEDBF;--st-r-tx:#6A4B00;--st-f-bg:#0C1512;--st-f-tx:#FEA785}
@@ -2464,7 +2470,7 @@ function dessiner(){try{majTrophNav()}catch(e){}if(typeof dessinerBrouillons==="
     var ch=CHOIX?choixEtat(o):null;
     return '<div class="jeu v-'+o.statut+(ch&&!ch.ok?' non':'')+'" style="--i:'+Math.min(i,12)+'" data-id="'+o.id+'"><button type="button" class="jeu-ouvrir" aria-label="'+(CHOIX?'':'Ouvrir ')+esc(o.titre)+'"'+(ch?(ch.ok?' aria-pressed="'+(CHOIX.ids.indexOf(o.id)>=0)+'"':' aria-disabled="true" title="'+esc(ch.pourquoi)+'"'):'')+'></button><div class="im">'+tamponSta(o)+(!CHOIX&&lotsActifs(o).length?'<span class="tag-lot en-lot" title="Aussi dans '+(lotsActifs(o).length>1?'les lots ':'le lot ')+esc(nomsLots(lotsActifs(o)))+'">'+BOX_SVG+(lotsActifs(o).length>1?'Dans '+lotsActifs(o).length+' lots':'Aussi en lot')+'</span>':!CHOIX&&petitPrix(o)&&o.statut==="en_vente"?'<span class="tag-lot">Idéal en lot</span>':'')+(o.photo?imgCarte(o):'<span>Pas de photo</span>')+sitesHtml(o.annonce,o.annonceEbay,!CHOIX)+badgeRarete(o)+'</div>'+
       '<div class="tx"><b>'+esc(o.titre)+'</b><div class="ln"><span>'+esc((o.categorie==="cartes"?[o.numero,o.plateforme,o.gradation]:o.categorie==="films"?[formatCourt(o.plateforme),(o.edition||"").split(/\s*,\s*/)[0],o.annee]:o.categorie==="connectes"?[o.marque,o.plateforme,o.region]:o.categorie==="autres"?[o.marque,o.plateforme]:[o.plateforme,CON[o.contenu]]).filter(Boolean).join(" · "))+'</span></div>'+statsHtml(o)+
-      ligneColis(o)+'<div class="ln"><span class="px">'+(px!=null?eur(px):"—")+'</span>'+boutonSta(o)+'</div></div></div>'};
+      ligneColis(o)+'<div class="ln"><span class="px"'+PX_TITRE()+'>'+(px!=null?eur(px):"—")+'</span>'+boutonSta(o)+'</div></div></div>'};
   var gs=grouperArticles(l),n=0;
   $("liste").innerHTML=gs.map(function(g){
     var tot=g.l.reduce(function(a,o){return a+(+prixArticle(o)||0)},0);
@@ -2622,7 +2628,7 @@ function grouperArticles(l){
     return fin(a)-fin(b)||b.l.length-a.l.length||NOMS.compare(a.nom,b.nom)})}
 $("tri").addEventListener("change",function(){TRI=this.value;try{localStorage.setItem("rr-tri",TRI)}catch(e){}dessiner()});
 $("grp").addEventListener("change",function(){GRP=this.value;try{localStorage.setItem("rr-grp",GRP)}catch(e){}dessiner()});
-$("liste").addEventListener("click",function(e){var sb=e.target.closest(".st-bt");if(sb&&!CHOIX){var c=sb.closest(".jeu"),x=OBJ.filter(function(y){return y.id===c.dataset.id})[0];if(x)menuStatut(sb,x.statut,x.titre,function(s){statutRapide(x,s,c)});return}var b=e.target.closest(".jeu");if(b&&CHOIX){basculer(b.dataset.id);return}if(b){var o=OBJ.filter(function(x){return x.id===b.dataset.id})[0];if(o)ouvrirFiche(o)}});
+$("liste").addEventListener("click",function(e){if(e.target.closest(".px-in"))return;var pxc=!CHOIX&&e.target.closest(".jeu .px");if(pxc){clearTimeout(PX_T);if(e.detail<2){var pj=pxc.closest(".jeu");PX_T=setTimeout(function(){var o=parId(pj.dataset.id);if(o&&document.body.contains(pj))ouvrirFiche(o)},280)}return}var sb=e.target.closest(".st-bt");if(sb&&!CHOIX){var c=sb.closest(".jeu"),x=OBJ.filter(function(y){return y.id===c.dataset.id})[0];if(x)menuStatut(sb,x.statut,x.titre,function(s){statutRapide(x,s,c)});return}var b=e.target.closest(".jeu");if(b&&CHOIX){basculer(b.dataset.id);return}if(b){var o=OBJ.filter(function(x){return x.id===b.dataset.id})[0];if(o)ouvrirFiche(o)}});
 $("filtres").addEventListener("click",function(e){var b=e.target.closest("button");if(!b)return;FILTRE=b.dataset.f;[].forEach.call($("filtres").querySelectorAll("button"),function(x){x.setAttribute("aria-pressed",x===b?"true":"false")});pastille();dessiner();majAdresse()});
 function calme(){return document.documentElement.classList.contains("sans-anim")||matchMedia("(prefers-reduced-motion: reduce)").matches}
 function pastille(){var f=$("filtres"),p=f.querySelector(".pastille"),b=f.querySelector('button[aria-pressed="true"]');if(!b||!b.offsetWidth){f.classList.remove("glisse");return}
@@ -3306,6 +3312,31 @@ function statutRapide(o,s,carte){if(o.statut===s)return;
     var cache=FILTRE!=="tout"&&!(n.statut===FILTRE||(FILTRE==="vendu"&&(n.statut==="envoye"||n.statut==="recu")));
     toast("« "+n.titre+" » : "+STA[n.statut].toLowerCase()+(vente&&n.prixVente!=null?" à "+eur(n.prixVente):"")+(cache?", rangé hors de ce filtre":"")+"."+noteLot(n._lot)+(ef?((n.lotsAEffacer||[]).length-nEf>1?" Efface les annonces des lots":" Efface l'annonce du lot")+" sur les sites (encadré rouge).":""),"ok",["Annuler",function(){maj(avant).then(function(r){toast("Statut remis : "+STA[avant.statut].toLowerCase()+"."+noteLot(r&&r._lot),"ok")}).catch(function(e){erreur(e,"Impossible d'annuler.")})}])})
   .catch(function(e){if(carte)carte.classList.remove("en-cours");erreur(e,"Statut non enregistré.")})}
+/* Prix modifié sur place, d'un double-clic dans « Mes articles » (le prix de vente pour un article vendu) */
+var PX_T=0;function PX_TITRE(){return CHOIX?'':' title="Double-clic pour modifier le prix"'}
+$("liste").addEventListener("dblclick",function(e){if(CHOIX||e.target.closest(".px-in"))return;var sp=e.target.closest(".jeu .px");if(!sp)return;clearTimeout(PX_T);e.preventDefault();
+  var c=sp.closest(".jeu"),o=c&&parId(c.dataset.id);if(o)prixEnPlace(sp,o)});
+function prixEnPlace(sp,o){if(sp.querySelector(".px-in"))return;
+  var vente=o.statut==="vendu"||o.statut==="envoye"||o.statut==="recu",k=vente?"prixVente":"prixDemande",av=o[k]==null||o[k]===""?null:+o[k],html=sp.innerHTML,fini=false;
+  sp.classList.add("px-edit");sp.innerHTML='<input class="px-in" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" placeholder="Prix" aria-label="'+(vente?"Prix de vente":"Prix")+' de '+esc(o.titre)+', en euros. Entrée pour enregistrer, Échap pour annuler"><span aria-hidden="true">€</span>';
+  var i=sp.querySelector(".px-in"),large=function(){i.style.width=Math.max(3,i.value.length+1)+"ch"};
+  i.value=av!=null?String(av).replace(".",","):"";large();i.addEventListener("input",large);
+  var remettre=function(){sp.classList.remove("px-edit");sp.innerHTML=html};
+  var fin=function(garder){if(fini)return;fini=true;
+    if(!garder){remettre();return}
+    var t=i.value.replace(/[\s€]/g,"").replace(",","."),v=t===""?null:Number(t);
+    if(v!=null&&(!isFinite(v)||v<0||v>=1e6)){fini=false;toast("Indique un prix en euros, par exemple 25.","bad");i.focus();i.select();return}
+    if(v!=null)v=Math.round(v*100)/100;
+    remettre();if(v===av)return;
+    sp.textContent=v!=null?eur(v):"—";prixRapide(o,k,v,av)};
+  i.addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDefault();fin(true)}else if(e.key==="Escape"){e.preventDefault();e.stopPropagation();fin(false)}});
+  i.addEventListener("blur",function(){fin(true)});
+  i.focus();i.select()}
+function prixRapide(o,k,v,av){var c=document.querySelector('#liste .jeu[data-id="'+o.id+'"]');if(c)c.classList.add("en-cours");
+  var maj=function(val){var b={};b[k]=val;return api("PUT","/api/objets/"+o.id,{objet:b}).then(function(j){j.objet._lot=j.lot||null;if(estLot(j.objet)||j.lot||lotDe(o))return rechargerObjets().then(function(){return j.objet});var x=OBJ.map(function(y){return y.id}).indexOf(o.id);if(x>=0)OBJ[x]=j.objet;dessiner();return j.objet})};
+  maj(v).then(function(n){var nv=n[k];
+    toast("« "+n.titre+" » : "+(av!=null?eur(av)+" → ":"")+(nv!=null?eur(+nv):"sans prix")+"."+noteLot(n._lot),"ok",["Annuler",function(){maj(av).then(function(r){toast(av!=null?"Prix remis à "+eur(av)+"."+noteLot(r&&r._lot):"Prix retiré."+noteLot(r&&r._lot),"ok")}).catch(function(e){erreur(e,"Impossible d'annuler.")})}])})
+  .catch(function(e){if(c)c.classList.remove("en-cours");dessiner();erreur(e,"Prix non enregistré.")})}
 function majVente(){majStatutFiche();var v=["vendu","envoye","recu"].indexOf($("f_statut").value)>=0;[].forEach.call(document.querySelectorAll(".vte"),function(x){x.hidden=!v});
   if(v&&!$("f_dateVente").value)$("f_dateVente").value=today();if(v&&!$("f_prixVente").value&&$("f_prixDemande").value)$("f_prixVente").value=$("f_prixDemande").value;majRemise()}
 $("f_statut").onchange=majVente;
@@ -3936,7 +3967,7 @@ function carteLot(o,i){var m=membres(o),som=m.reduce(function(a,x){return a+(val
   var sous=[pluriel(m.length,"article"),o.plateforme,o.theme&&o.theme.nom&&o.theme.type!=="support"&&o.theme.type!=="petits prix"?o.theme.nom:""].filter(Boolean);
   return '<div class="jeu lot v-'+o.statut+(ch&&!ch.ok?' non':'')+'" style="--i:'+Math.min(i,12)+'" data-id="'+o.id+'"><button type="button" class="jeu-ouvrir" aria-label="'+(CHOIX?'':'Ouvrir ')+esc(o.titre)+'"'+(ch&&!ch.ok?' aria-disabled="true"':'')+'></button><div class="im">'+tamponSta(o)+'<span class="ruban">'+BOX_SVG+'Lot ×'+m.length+'</span>'+(o.alerte&&o.alerte.vendus&&o.alerte.vendus.length&&!vendu(o)?'<span class="tag-lot alerte">'+pluriel(o.alerte.vendus.length,"vendu","vendus")+' à part</span>':'')+(o.photo?imgCarte(o):'<span>Pas de photo</span>')+sitesHtml(o.annonce,o.annonceEbay,!CHOIX)+'</div>'+
     '<div class="tx"><b>'+esc(o.titre)+'</b><div class="ln"><span>'+esc(sous.join(" · "))+'</span></div>'+statsHtml(o)+
-    '<div class="ln"><span class="px">'+(px!=null?eur(px):"—")+(!vendu(o)&&px!=null&&som>px?'<s>'+eur(Math.round(som))+'</s>':'')+'</span>'+boutonSta(o)+'</div></div></div>'}
+    '<div class="ln"><span class="px"'+PX_TITRE()+'>'+(px!=null?eur(px):"—")+(!vendu(o)&&px!=null&&som>px?'<s>'+eur(Math.round(som))+'</s>':'')+'</span>'+boutonSta(o)+'</div></div></div>'}
 
 /* --- idées de lots à thème --- */
 var IDEES={cle:"",l:[],ia:false,charge:false},IDEE_T=0,IDEES_V=3;
