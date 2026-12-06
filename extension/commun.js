@@ -102,9 +102,9 @@ function rrBoutonRemplir(clic, id, evite) {
   function creer() {
     h = document.createElement("div"); h.id = id || "retrorevente-remplir";
     var o = h.attachShadow({ mode: "open" }), st = document.createElement("style");
-    st.textContent = ".r{display:inline-flex;align-items:center;gap:8px;border:0;border-radius:999px;padding:6px 16px 6px 6px;background:#D4F57A;color:#1A1A1A;" +
+    st.textContent = ".r{display:inline-flex;align-items:center;gap:8px;border:0;border-radius:999px;padding:6px 16px 6px 6px;background:#FF7A45;color:#0C1512;" +
       "font:700 14px/1 'RR Rubik',ui-rounded,system-ui,-apple-system,sans-serif;cursor:pointer;box-shadow:0 6px 18px rgba(0,0,0,.18);transition:transform .2s}" +
-      ".r:hover{transform:translateY(-1px)}.r:focus-visible{outline:2px solid #1A1A1A;outline-offset:2px}.r img{display:block;width:30px;height:30px;border-radius:9px}";
+      ".r:hover{transform:translateY(-1px)}.r:focus-visible{outline:2px solid #0C1512;outline-offset:2px}.r img{display:block;width:30px;height:30px;border-radius:9px}";
     var b = document.createElement("button"); b.className = "r"; b.type = "button";
     var i = document.createElement("img"); i.src = RR.runtime.getURL("icones/icone-128.png"); i.alt = "";
     b.appendChild(i); b.appendChild(document.createTextNode("Remplir avec RetroRevente"));
