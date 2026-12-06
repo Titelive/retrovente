@@ -448,6 +448,7 @@ final class Appli: ObservableObject {
     @Published var choix: [String]? = nil      // articles choisis pour un lot (nil : pas de composition en cours)
     @Published var choixTheme: IdeeLot? = nil
     @Published var focusRecherche = 0          // ⌘K : place le curseur dans la recherche
+    @Published var enregistrerFiche = 0        // ⌘↩ (menu Fichier) : enregistre la fiche ouverte
     @Published var message: String? = nil      // petit message de confirmation (statut changé, lot créé…)
     var dernierChargement = Date.distantPast
     /// Annonces Le Bon Coin vues désactivées (article → lien vérifié), gardées d'une ouverture à l'autre.

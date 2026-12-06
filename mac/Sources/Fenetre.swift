@@ -339,6 +339,16 @@ final class Fenetre: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDeleg
     @objc func rechargerPage(_ s: Any?) { if visible == .lbc { lbc.reload() } else { Task { await modele.toutActualiser() } } }
     @objc func nouvelArticle(_ s: Any?) { aller(.appli); if modele.etat == .connecte { modele.nouveauOuvert = true } }
     @objc func basculerBarre(_ s: Any?) { aller(.appli); modele.barreCachee.toggle() }
+    /// ⌘↩ : enregistre la fiche ouverte, depuis n'importe quel champ (comme le bouton « Enregistrer »).
+    @objc func enregistrerFiche(_ s: Any?) { if ficheAuPremierPlan { modele.enregistrerFiche += 1 } }
+    private var ficheAuPremierPlan: Bool {
+        visible == .appli && modele.etat == .connecte && modele.selection != nil && !modele.messagesOuvert
+            && fenetre.attachedSheet == nil && fenetre.isKeyWindow
+    }
+    @objc func validateMenuItem(_ i: NSMenuItem) -> Bool {
+        if i.action == #selector(enregistrerFiche(_:)) { return ficheAuPremierPlan }
+        return true
+    }
     @objc func chercherArticle(_ s: Any?) { aller(.appli); modele.selection = nil; modele.focusRecherche += 1 }
     @objc func siteWeb(_ s: Any?) { modele.ouvrirSurLeWeb() }
     @objc func tailleReelle(_ s: Any?) { actuel.pageZoom = 1 }

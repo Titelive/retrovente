@@ -499,6 +499,9 @@ body.fiche-ouverte .lueurs{display:none}
 :root[data-theme="dark"] .fab-save .btn.fab-liste{box-shadow:inset 0 0 0 1px rgba(250,217,203,.14),0 18px 36px -12px rgba(0,0,0,.6)}
 .fab-save .btn.sombre{--bg:var(--nuit);--fg:#fff;background:var(--nuit);color:#fff;position:relative}
 :root[data-theme="dark"] .fab-save .btn.sombre{background:#2A2A27;box-shadow:inset 0 0 0 1px rgba(250,217,203,.14),0 18px 36px -12px rgba(0,0,0,.6)}
+/* Raccourci ⌘ Entrée (Ctrl + Entrée) affiché dans « Enregistrer », seulement avec un clavier et une souris */
+.fab-save .raccourci{display:none;font:700 11.5px/1 var(--texte);padding:5px 8px;border-radius:999px;background:rgba(12,21,18,.12);color:inherit;margin-left:2px;letter-spacing:.02em}
+@media(hover:hover) and (pointer:fine) and (min-width:900px){.fab-save .raccourci{display:inline-block}}
 .fab-prog{font:700 11.5px/1 var(--texte);padding:4px 7px;border-radius:999px;background:var(--anis);color:var(--nuit);margin-left:2px}
 /* Panneau Le Bon Coin : glisse depuis la droite (en bas sur mobile) */
 .lbc-feuille{position:fixed;inset:0;z-index:70;display:flex;justify-content:flex-end;align-items:flex-start;padding:14px}
@@ -2046,7 +2049,7 @@ h2 .pro-bientot{margin-left:8px}
         <p class="lbc-astuce">Une fois l'annonce en ligne, <strong>colle son lien</strong> dans la fiche (onglet L'annonce). Avec l'extension, il est repris tout seul depuis « Mes ventes » d'eBay, et l'IA t'aide à répondre aux acheteurs dans la messagerie eBay.</p>
       </section>
 </div>
-<div class="fab-save" id="fabSave" hidden><button class="btn clair fab-liste" type="button" id="fListe"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 18l-6-6 6-6"/></svg><span>Mes articles</span></button><button class="btn sombre" type="button" id="fLbcBt" aria-label="Publier sur Le Bon Coin" aria-expanded="false" aria-controls="lbcFeuille"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg><span>Le Bon Coin</span><b class="fab-prog" id="fLbcProg" hidden></b></button><button class="btn sombre" type="button" id="fEbayBt" aria-label="Publier sur eBay" aria-expanded="false" aria-controls="ebayFeuille"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg><span>eBay</span><b class="fab-prog" id="fEbayProg" hidden></b></button><button class="btn" type="button" id="fSave"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><path d="M17 21v-8H7v8M7 3v5h8"/></svg><span>Enregistrer</span></button></div>
+<div class="fab-save" id="fabSave" hidden><button class="btn clair fab-liste" type="button" id="fListe"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 18l-6-6 6-6"/></svg><span>Mes articles</span></button><button class="btn sombre" type="button" id="fLbcBt" aria-label="Publier sur Le Bon Coin" aria-expanded="false" aria-controls="lbcFeuille"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg><span>Le Bon Coin</span><b class="fab-prog" id="fLbcProg" hidden></b></button><button class="btn sombre" type="button" id="fEbayBt" aria-label="Publier sur eBay" aria-expanded="false" aria-controls="ebayFeuille"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg><span>eBay</span><b class="fab-prog" id="fEbayProg" hidden></b></button><button class="btn" type="button" id="fSave"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><path d="M17 21v-8H7v8M7 3v5h8"/></svg><span>Enregistrer</span><kbd class="raccourci" id="fSaveKbd" aria-hidden="true">⌘ Entrée</kbd></button></div>
 <script>
 (function(){
 "use strict";
@@ -3436,6 +3439,13 @@ function sauver(rester){var b=$("fSave"),o={};F.forEach(function(k){o[k]=$("f_"+
       BR.del(cle());if(rester){ED=j.objet;CLE=ED.id;$("fTitre").textContent=ED.titre;$("fSuppr").hidden=false;figer();dessiner();majAdresse();toast("C'est enregistré ✓","ok")}else{figer();fermerFiche();dessiner();toast("Enregistré.","ok")}return j.objet})
     .catch(function(e){erreur(e,"Enregistrement impossible.");return null}).then(function(r){busy(b,false,"Enregistrer");return r})}
 $("fSave").onclick=function(){sauver(true)};
+/* ⌘ Entrée (Ctrl + Entrée sur Windows) : enregistre la fiche depuis n'importe quel champ, comme le bouton « Enregistrer » */
+(function(){var mac=/Mac|iPhone|iPad/i.test(navigator.userAgentData&&navigator.userAgentData.platform||navigator.platform||navigator.userAgent),t=mac?"⌘ Entrée":"Ctrl + Entrée";
+  $("fSaveKbd").textContent=t;$("fSave").title="Enregistrer la fiche ("+t+")";$("fSave").setAttribute("aria-keyshortcuts",mac?"Meta+Enter":"Control+Enter");
+  document.addEventListener("keydown",function(e){
+    if(e.key!=="Enter"||e.isComposing||e.defaultPrevented||e.altKey||e.shiftKey||!(mac?e.metaKey:e.ctrlKey))return;
+    if($("fiche").hidden||document.querySelector("dialog[open]"))return;
+    e.preventDefault();var b=$("fSave");if(!b.disabled)b.click()})})();
 /* envoie les photos ajoutées ou retouchées, retire les supprimées, puis enregistre l'ordre et les légendes */
 function syncGalerie(obj,o){var id=obj.id,ch=Promise.resolve(),der={objet:obj};
   DELS.forEach(function(pid){ch=ch.then(function(){return api("DELETE","/api/objets/"+id+"/photos/"+pid).then(function(j){der=j})})});
