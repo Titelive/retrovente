@@ -15,15 +15,15 @@
 <link rel="icon" href="/favicon-32.png" type="image/png" sizes="32x32">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="stylesheet" href="/css/polices.css">
-<link rel="stylesheet" href="/css/rr.css?v=19">
+<link rel="stylesheet" href="/css/rr.css?v=20">
 <script>try{var f=localStorage.getItem("rr-formule");if(/^(vendeur|collectionneur|pass)$/.test(f||"")&&/(^|;\s*)rr_co=1/.test(document.cookie))document.documentElement.setAttribute("data-formule",f)}catch(e){}try{var c=localStorage.getItem("rr-teinte");if(f==="collectionneur"&&/^(anis|menthe|lilas)$/.test(c||"")&&document.documentElement.getAttribute("data-formule")===f)document.documentElement.setAttribute("data-teinte",c)}catch(e){}try{var t=localStorage.getItem("rr-theme");document.documentElement.setAttribute("data-theme",t||(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"))}catch(e){}try{if(localStorage.getItem("rr-anim")==="off")document.documentElement.classList.add("sans-anim")}catch(e){}if(/(^|;\s*)rr_co=1/.test(document.cookie))document.documentElement.classList.add("co");document.documentElement.classList.add("js");try{if(/(^|;\s*)rr_co=1/.test(document.cookie)){var ap=localStorage.getItem("rr-app")||"",hp=/^[a-z0-9]{16,40}$/.test(ap)?{"x-rr-app":ap}:{},pre=function(u){var p=fetch(u,{credentials:"same-origin",cache:"no-store",headers:hp});p.catch(function(){});return p};window.RR_PRE={"/api/moi":pre("/api/moi"),"/api/objets":pre("/api/objets")}}}catch(e){}</script>
-<script src="/js/rr.js?v=12" defer></script>
+<script src="/js/rr.js?v=13" defer></script>
 <style>
 [hidden]{display:none!important}
 body{min-height:100vh;font-size:16px;line-height:1.5}
 button,input,select,textarea{font:inherit;color:inherit}
-h1{font-size:clamp(32px,5vw,50px);font-weight:800;letter-spacing:-.045em;line-height:.98}
-h2{font-size:24px;font-weight:700;letter-spacing:-.03em}
+h1{font-size:clamp(32px,5vw,50px);font-weight:800;letter-spacing:-.025em;line-height:.98}
+h2{font-size:24px;font-weight:700;letter-spacing:-.02em}
 h3{font-size:18px;font-weight:600;letter-spacing:-.02em}
 .wrap{width:min(1120px,100% - 32px)}
 /* boutons de l'appli (s'appuient sur .btn de rr.css) */
@@ -160,7 +160,7 @@ main.app{padding:34px 0 110px;display:flex;flex-direction:column;gap:24px}
 .chiffres{display:grid;grid-template-columns:1.3fr 1fr 1fr 1fr;gap:14px}
 .chiffres>*{background:var(--carte);border-radius:22px;padding:18px 20px;box-shadow:0 0 0 1px var(--trait)}
 .chiffres small{display:block;font-size:12px;color:var(--gris);font-weight:600;text-transform:uppercase;letter-spacing:.06em;margin-bottom:6px}
-.chiffres b{font:800 32px/1 var(--titre);letter-spacing:-.04em;font-variant-numeric:tabular-nums}
+.chiffres b{font:800 32px/1 var(--titre);letter-spacing:-.025em;font-variant-numeric:tabular-nums}
 .chiffres .tps{background:var(--nuit);color:#fff;box-shadow:none;position:relative;overflow:hidden}
 .chiffres .tps::after{content:"";position:absolute;right:-40px;top:-40px;width:140px;height:140px;border-radius:50%;background:radial-gradient(closest-side,rgba(var(--anis-rgb),.35),transparent)}
 .chiffres .tps small{color:#A8A8A0}.chiffres .tps b{color:var(--anis)}
@@ -190,7 +190,7 @@ img[data-ph]:not([src]){visibility:hidden}
 .jeu .tx{padding:6px 16px 16px;display:flex;flex-direction:column;gap:4px}
 .jeu b{font-weight:600;line-height:1.3;font-size:16px}
 .jeu .ln{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:14px;color:var(--gris)}
-.jeu .px{font:800 22px/1 var(--titre);letter-spacing:-.03em;color:var(--encre)}
+.jeu .px{font:800 22px/1 var(--titre);letter-spacing:-.02em;color:var(--encre)}
 .st{font-size:12px;font-weight:700;padding:5px 9px;border-radius:999px;background:var(--papier);white-space:nowrap;color:var(--gris);box-shadow:inset 0 0 0 1px var(--trait)}
 /* Badges de statut : couleurs fixes et contrastées (pas celles de la formule), en clair comme en sombre */
 :root{--st-v-bg:#DDF3CF;--st-v-tx:#1F5410;--st-v-pt:#3E8E1E;--st-r-bg:#FFEDBF;--st-r-tx:#6A4B00;--st-f-bg:#1A1A1A;--st-f-tx:#E8F9B5}
@@ -205,7 +205,7 @@ img[data-ph]:not([src]){visibility:hidden}
 
 /* fiche */
 #fiche .haut .wrap{display:flex;align-items:center;gap:14px;padding-top:26px}
-#fiche .haut h2{font-size:clamp(26px,4vw,40px);font-weight:800;letter-spacing:-.045em;margin-right:auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.1}
+#fiche .haut h2{font-size:clamp(26px,4vw,40px);font-weight:800;letter-spacing:-.025em;margin-right:auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.1}
 .grille{display:grid;grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr);grid-template-areas:"photo champs";gap:20px;padding:24px 0 130px;align-items:start}
 .grille>.g-photo{grid-area:photo}.grille>.g-champs{grid-area:champs}
 @media(max-width:860px){.grille{grid-template-columns:minmax(0,1fr);grid-template-areas:"photo" "champs"}}
@@ -326,7 +326,7 @@ html.sans-anim .ia-etat *{animation:none!important;transition:none!important}
 .bloc>header{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
 .cote{background:var(--nuit);color:#fff;border-radius:20px;padding:18px;display:flex;flex-direction:column;gap:10px}
 .cote .h{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap}
-.cote .h b{font:800 30px/1 var(--titre);letter-spacing:-.04em;color:var(--anis)}
+.cote .h b{font:800 30px/1 var(--titre);letter-spacing:-.025em;color:var(--anis)}
 .cote .h small,.cote p,.cote .src{font-size:13.5px;color:#A8A8A0}
 .cote .src{display:flex;flex-wrap:wrap;align-items:center;gap:6px}.cote .src>span{margin-right:2px}
 .cote .src a{display:inline-flex;align-items:center;border-radius:999px;padding:6px 12px;background:rgba(255,255,255,.06);box-shadow:inset 0 0 0 1px rgba(255,255,255,.18);color:#D0D0C8;font:600 12.5px/1.2 var(--texte,inherit);text-decoration:none;transition:box-shadow .2s,background-color .2s,color .2s}
@@ -352,7 +352,7 @@ body:not(:has(.vers-haut.on)) .fab-save{right:max(18px,env(safe-area-inset-right
 #compte .offres{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
 @media(max-width:820px){#compte .offres{grid-template-columns:minmax(0,1fr)}}
 .offre{background:var(--carte);border-radius:24px;padding:24px;display:flex;flex-direction:column;gap:12px;box-shadow:0 0 0 1px var(--trait)}
-.offre .p{font:800 36px/1 var(--titre);letter-spacing:-.045em}
+.offre .p{font:800 36px/1 var(--titre);letter-spacing:-.025em}
 .offre .p small{font:500 14px var(--texte);color:var(--gris);letter-spacing:0}
 .offre ul{margin:0;padding-left:18px;font-size:14.5px;color:var(--gris);flex:1}
 .offre li::marker{color:var(--gris-c)}
@@ -691,7 +691,7 @@ button.tps:hover .tps-c,button.tps:focus-visible .tps-c{color:var(--anis)}
 .rang .choix-liste li{white-space:nowrap}
 .groupe{grid-column:1/-1;display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin:14px 2px -4px;min-width:0}
 .groupe:first-child{margin-top:0}
-.groupe h3{margin:0;font:800 22px/1.1 var(--titre);letter-spacing:-.03em;color:var(--encre);overflow-wrap:anywhere;min-width:0}
+.groupe h3{margin:0;font:800 22px/1.1 var(--titre);letter-spacing:-.02em;color:var(--encre);overflow-wrap:anywhere;min-width:0}
 .groupe small{font-size:13.5px;font-weight:600;color:var(--gris);white-space:nowrap}
 .groupe::after{content:"";flex:1 1 40px;align-self:center;height:1px;background:var(--trait)}
 @media(max-width:700px){.outils{display:grid;grid-template-columns:minmax(0,1fr)}.rangs{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.rang>span{top:9px;left:16px;transform:none;font-size:8px}.rang .choix-bt,.rang:has(#grp) .choix-bt{padding:21px 12px 7px 16px;border-radius:18px;font-size:14px}.rang .choix-liste{left:0;right:auto;width:auto;min-width:100%}.rang:last-child .choix-liste{left:auto;right:0}.groupe h3{font-size:19px}}
@@ -910,7 +910,7 @@ html:not(.co) .nav-co{display:none!important}
 .nav #ajout>.btn{gap:8px;padding:12px 18px;font-size:15px}.nav #ajout>.btn svg{width:16px;height:16px}
 .nav #ajout .nouv-menu{color:var(--encre);top:calc(100% + 12px)}
 #ventes,#idees,.chiffres,#liste{scroll-margin-top:92px}
-@media(max-width:1020px){
+@media(max-width:1180px){
   .nav #ajout{margin:10px 0 0}
   .nav #ajout>.btn{width:100%;height:auto;justify-content:center;padding:15px 18px;font-size:16px}
   .nav #ajout>.btn span{display:inline}.nav #ajout>.btn svg{width:18px;height:18px}
@@ -1150,7 +1150,7 @@ dialog.vue-img img{display:block;max-width:100%;max-height:min(78vh,78dvh);margi
 .idees{margin:26px 0 22px;padding:20px 0 6px;border-top:1px solid var(--trait);min-width:0}
 .id-tete{display:flex;align-items:flex-end;justify-content:space-between;gap:12px 16px;flex-wrap:wrap;margin-bottom:14px}
 .id-tete .pixel{font-size:10px;color:var(--gris);margin:0 0 6px}
-.id-tete h2{margin:0;font:800 26px/1.1 var(--titre);letter-spacing:-.03em}
+.id-tete h2{margin:0;font:800 26px/1.1 var(--titre);letter-spacing:-.02em}
 .id-ac{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .id-ac svg{width:16px;height:16px;flex:none}
 .id-ac .btn{gap:8px}
@@ -1170,7 +1170,7 @@ dialog.vue-img img{display:block;max-width:100%;max-height:min(78vh,78dvh);margi
 .idee p{margin:0;font-size:13.5px;line-height:1.45;color:var(--gris)}
 .id-titres{font-size:13px;color:var(--gris);overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 .id-px{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;margin-top:auto}
-.id-px b{font:800 24px/1 var(--titre);letter-spacing:-.03em}
+.id-px b{font:800 24px/1 var(--titre);letter-spacing:-.02em}
 .id-px s{color:var(--gris);font-size:14px}
 .aj{font:700 12px/1 var(--texte);padding:5px 8px;border-radius:999px;background:var(--papier);color:var(--gris);box-shadow:inset 0 0 0 1px var(--trait);white-space:nowrap}
 .aj.plus{background:var(--st-v-bg);color:var(--st-v-tx);box-shadow:none}
@@ -1246,7 +1246,7 @@ body:has(#barreLot:not([hidden])) .vers-haut{display:none}
 .cl-calc{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .cl-calc div{padding:12px;border-radius:16px;background:var(--papier);box-shadow:inset 0 0 0 1px var(--trait);display:flex;flex-direction:column;gap:6px;min-width:0}
 .cl-calc small{font:400 9px/1.2 var(--pixel);letter-spacing:.1em;text-transform:uppercase;color:var(--gris)}
-.cl-calc b{font:800 22px/1 var(--titre);letter-spacing:-.03em}
+.cl-calc b{font:800 22px/1 var(--titre);letter-spacing:-.02em}
 .cl-calc .fin{background:var(--anis);box-shadow:none}.cl-calc .fin small,.cl-calc .fin b{color:var(--nuit)}
 .cote .cl-calc div:not(.fin){background:rgba(255,255,255,.07);box-shadow:inset 0 0 0 1px rgba(255,255,255,.14)}.cote .cl-calc div:not(.fin) small{color:#BDBDB5}.cote .cl-calc div:not(.fin) b{color:#fff}
 #fiche.mode-lot #dSug{display:none}
@@ -1294,7 +1294,7 @@ body:has(#barreLot:not([hidden])) .vers-haut{display:none}
 .vt-tete .pixel{font-size:10px;color:var(--gris);margin:0 0 8px;display:flex;align-items:center;gap:7px}
 .vt-tete .pixel svg{width:14px;height:14px;color:var(--encre)}
 .vt-tot{display:flex;align-items:baseline;gap:6px 12px;flex-wrap:wrap;margin:0}
-.vt-tot b{font:800 34px/1 var(--titre);letter-spacing:-.04em;font-variant-numeric:tabular-nums}
+.vt-tot b{font:800 34px/1 var(--titre);letter-spacing:-.025em;font-variant-numeric:tabular-nums}
 .vt-evo{display:inline-flex;align-items:center;gap:4px;font-size:13px;font-weight:700;padding:4px 9px;border-radius:999px;background:var(--papier);box-shadow:inset 0 0 0 1px var(--trait);font-variant-numeric:tabular-nums}
 .vt-evo svg{width:12px;height:12px}
 .vt-evo.hausse{color:var(--vt-hausse)}.vt-evo.baisse{color:var(--vt-baisse)}.vt-evo.egal{color:var(--gris)}
@@ -2279,7 +2279,7 @@ function dessiner(){try{majTrophNav()}catch(e){}if(typeof dessinerBrouillons==="
   // les articles d'un lot restent dans la liste : ils sont aussi à vendre à l'unité tant que le lot n'est pas vendu.
   // Un lot vendu, lui, regroupe ses articles dans sa carte.
   var l=trierArticles(OBJ.filter(function(o){var dl=lotDe(o);return (FILTRE==="tout"||o.statut===FILTRE||(FILTRE==="vendu"&&(o.statut==="envoye"||o.statut==="recu")))&&(CHOIX?!estLot(o)||CHOIX.lot===o:!(dl&&vendu(dl)))}));
-  if(!OBJ.length){$("liste").innerHTML='<div class="vide" style="grid-column:1/-1"><svg class="ico" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="16" fill="#D4F57A"/><path fill="#1A1A1A" fill-rule="evenodd" d="M 20.188 15.125 L 43.812 15.125 C 49.719 15.125 53.094 18.5 54.781 26.094 L 58.156 41.281 C 59.844 48.875 52.25 53.094 46.344 47.188 L 40.438 41.281 L 23.562 41.281 L 17.656 47.188 C 11.75 53.094 4.156 48.875 5.844 41.281 L 9.219 26.094 C 10.906 18.5 14.281 15.125 20.188 15.125 Z M 18.5 23.562 L 23.562 23.562 L 23.562 27.781 L 27.781 27.781 L 27.781 32.844 L 23.562 32.844 L 23.562 37.062 L 18.5 37.062 L 18.5 32.844 L 14.281 32.844 L 14.281 27.781 L 18.5 27.781 Z M 41.281 21.031 L 48.031 21.031 L 44.656 26.938 L 50.562 26.938 L 38.75 39.594 L 41.281 31.156 L 35.375 31.156 Z"/></svg><b style="font:700 24px/1.1 var(--titre);letter-spacing:-.03em;color:var(--encre)">Aucun article pour l\'instant</b><span>Prends ton premier article en photo : l\'annonce se remplit toute seule.</span><label class="btn" for="photoIn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg> Ajouter en photo</label></div>';return}
+  if(!OBJ.length){$("liste").innerHTML='<div class="vide" style="grid-column:1/-1"><svg class="ico" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="16" fill="#D4F57A"/><path fill="#1A1A1A" fill-rule="evenodd" d="M 20.188 15.125 L 43.812 15.125 C 49.719 15.125 53.094 18.5 54.781 26.094 L 58.156 41.281 C 59.844 48.875 52.25 53.094 46.344 47.188 L 40.438 41.281 L 23.562 41.281 L 17.656 47.188 C 11.75 53.094 4.156 48.875 5.844 41.281 L 9.219 26.094 C 10.906 18.5 14.281 15.125 20.188 15.125 Z M 18.5 23.562 L 23.562 23.562 L 23.562 27.781 L 27.781 27.781 L 27.781 32.844 L 23.562 32.844 L 23.562 37.062 L 18.5 37.062 L 18.5 32.844 L 14.281 32.844 L 14.281 27.781 L 18.5 27.781 Z M 41.281 21.031 L 48.031 21.031 L 44.656 26.938 L 50.562 26.938 L 38.75 39.594 L 41.281 31.156 L 35.375 31.156 Z"/></svg><b style="font:700 24px/1.1 var(--titre);letter-spacing:-.02em;color:var(--encre)">Aucun article pour l\'instant</b><span>Prends ton premier article en photo : l\'annonce se remplit toute seule.</span><label class="btn" for="photoIn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg> Ajouter en photo</label></div>';return}
   if(!l.length){$("liste").innerHTML='<p class="vide" style="grid-column:1/-1">'+(CHOIX?'Aucun article libre dans ce filtre : choisis « Tous ».':'Aucun article dans cette catégorie.')+'</p>';return}
   var carte=function(o,i){
     var px=prixArticle(o);
@@ -3442,7 +3442,7 @@ $("eGo").onclick=function(){var b=this;busy(b,true);api("POST","/api/compte/emai
 $("cMdp2").onclick=function(){$("cMdp").click()};
 $("pAnim").onchange=function(){var on=this.checked;document.documentElement.classList.toggle("sans-anim",!on);try{on?localStorage.removeItem("rr-anim"):localStorage.setItem("rr-anim","off")}catch(e){}toast(on?"Animations activées.":"Animations désactivées.","ok")};
 $("pDebug").onchange=function(){DEBUG=this.checked;try{DEBUG?localStorage.setItem("rr-debug","1"):localStorage.removeItem("rr-debug")}catch(e){}var z=$("jIa");if(z)z.hidden=!DEBUG;if(DEBUG)journal();toast(DEBUG?"Menu de débogage affiché.":"Menu de débogage masqué.","ok")};
-$("pSombre").onchange=function(){var bt=document.querySelector(".theme-bt");if(bt&&(document.documentElement.getAttribute("data-theme")==="dark")!==this.checked)bt.click()};
+$("pSombre").onchange=function(){if(window.rrTheme&&(document.documentElement.getAttribute("data-theme")==="dark")!==this.checked)rrTheme(this.checked?"dark":"light")};
 (function(){var j=new URLSearchParams(location.search).get("verifier");if(!j)return;history.replaceState(null,"","/app/");
   api("POST","/api/verifier",{jeton:j}).then(function(){if(ME){ME.emailOk=true;if(ME.ia==="verif")ME.ia="dispo";iaNote()}toast("Adresse confirmée, merci !","ok")}).catch(function(e){toast(e.message||"Lien expiré.","bad")})})();
 (function(){var q=new URLSearchParams(location.search),j=q.get("email");if(!j)return;history.replaceState(null,"","/app/");
