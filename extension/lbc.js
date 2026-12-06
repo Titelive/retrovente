@@ -2102,8 +2102,9 @@
   }
   async function historiqueComplet() {
     var s = zoneDefilement(); if (!s) return filActuel();
-    var h = -1, stable = 0;
-    for (var i = 0; i < 40 && stable < 3; i++) {
+    // Plafond en temps, pas seulement en tours : dans un navigateur caché, les minuteries peuvent être ralenties.
+    var h = -1, stable = 0, fin = Date.now() + 15000;
+    for (var i = 0; i < 40 && stable < 3 && Date.now() < fin; i++) {
       s.scrollTop = 0; s.dispatchEvent(new Event("scroll", { bubbles: true }));
       await attendre(500);
       if (s.scrollHeight === h) stable++; else stable = 0;
@@ -2119,23 +2120,108 @@
   // Liste des conversations, ou null quand la page ne montre que la conversation ouverte (mise en page étroite) :
   // l'app garde alors la liste précédente au lieu de prendre les messages pour des conversations.
   function listeConversations() {
-    var l = entreesConversations().map(lireEntree).filter(function (e) { return !horsAnnonce(e); }).slice(0, 80);
+    var l = entreesConversations().map(lireEntree).filter(function (e) { return !horsAnnonce(e); }).slice(0, 400);
     return !l.length && zoneMessage() ? null : l;
+  }
+  // Liste complète : Le Bon Coin n'affiche que la première page de conversations (une dizaine) et charge la suite quand
+  // on fait défiler la colonne. On la fait donc défiler jusqu'en bas (bouton « Voir plus » compris) jusqu'à ce que plus
+  // rien n'arrive, en notant chaque conversation au passage (au cas où la page retirerait celles sorties de l'écran).
+  var memoListe = { ordre: [], par: {}, quand: 0 }, deroulement = null, arretDeroulement = false, ouvertures = 0;
+  function signatureEntree(lignes) { return (lignes || []).filter(function (t) { return !DATE_ENTREE.test(t); }).slice(0, 2).map(norm).join("|"); }
+  function conteneurListe(es) {
+    for (var e = es[0] && es[0].parentElement; e && e !== document.body && e !== document.documentElement; e = e.parentElement) {
+      if (e.scrollHeight > e.clientHeight + 20 && /(auto|scroll|overlay)/.test(getComputedStyle(e).overflowY)) return e;
+    }
+    return document.scrollingElement || document.documentElement;
+  }
+  function boutonPlus() {
+    var p = paneListe(); if (!p) return null;
+    return [].find.call(p.querySelectorAll("button, [role=button], a"), function (b) {
+      return visible(b) && /^(voir|charger|afficher) (plus|davantage|d.autres|la suite)|plus de (conversations|messages|discussions)/i.test(norm(b.innerText || b.getAttribute("aria-label") || ""));
+    });
+  }
+  // Sans cle : fait défiler toute la liste et la mémorise. Avec cle : s'arrête dès que l'entrée cherchée est dans la page.
+  async function deroulerListe(cle, lignes) {
+    var es = entreesConversations(); if (!es.length) return null;
+    var s = conteneurListe(es), depart = s.scrollTop, ordre = [], par = {}, n = -1, stable = 0, fin = Date.now() + 30000, x = null;
+    var noter = function () { entreesConversations().forEach(function (y) { var e = lireEntree(y); if (horsAnnonce(e)) return; if (!par[e.cle]) ordre.push(e.cle); par[e.cle] = e; }); };
+    for (var i = 0; i < 80 && stable < 4 && Date.now() < fin && (cle || !arretDeroulement); i++) {
+      noter();
+      if (cle && (x = entreeParCle(cle, lignes))) break;
+      es = entreesConversations();
+      var der = es[es.length - 1]; if (der) der.scrollIntoView({ block: "end" });
+      s.scrollTop = s.scrollHeight; s.dispatchEvent(new Event("scroll", { bubbles: true }));
+      var b = boutonPlus(); if (b) cliquer(b);
+      await attendre(700);
+      if (ordre.length === n) stable++; else stable = 0;
+      n = ordre.length;
+    }
+    noter();
+    if (!cle && !arretDeroulement && ordre.length) memoListe = { ordre: ordre, par: par, quand: Date.now() };
+    if (cle) return x || entreeParCle(cle, lignes);
+    s.scrollTop = depart; s.dispatchEvent(new Event("scroll", { bubbles: true }));
+    return null;
+  }
+  function lancerDeroulement() {
+    if (deroulement || ouvertures) return;
+    arretDeroulement = false;
+    deroulement = deroulerListe().catch(function () {}).then(function () { deroulement = null; });
+  }
+  // Le Bon Coin d'abord (ordre et derniers messages à jour), puis les conversations plus anciennes notées en faisant défiler.
+  function listeComplete(l) {
+    if (!l || !memoListe.ordre.length) return l;
+    var cles = {}, sigs = {};
+    l.forEach(function (e) { cles[e.cle] = 1; sigs[signatureEntree(e.lignes)] = 1; });
+    var reste = memoListe.ordre.map(function (k) { return memoListe.par[k]; }).filter(function (e) { return e && !cles[e.cle] && !sigs[signatureEntree(e.lignes)]; })
+      .map(function (e) { return Object.assign({}, e, { ancienne: true }); });
+    return l.concat(reste).slice(0, 400);
+  }
+  // Entrée de la liste, au besoin en faisant défiler la colonne pour que Le Bon Coin la charge.
+  async function trouverEntree(cle, lignes) {
+    var x = entreeParCle(cle, lignes); if (x) return x;
+    // Liste déjà défilée (la page a pu retirer le haut) : on repart du début, puis on descend jusqu'à la trouver.
+    var es = entreesConversations();
+    if (es.length) { var s = conteneurListe(es); if (s.scrollTop > 0) { s.scrollTop = 0; s.dispatchEvent(new Event("scroll", { bubbles: true })); await attendre(600); x = entreeParCle(cle, lignes); if (x) return x; } }
+    return await deroulerListe(cle, lignes);
   }
   // Entrée de la liste par sa clé ; si la clé a changé (texte de l'entrée modifié), par le nom et l'annonce.
   function entreeParCle(cle, lignes) {
     var es = entreesConversations(), x = es.find(function (e) { return cleEntree(e) === cle; });
     if (x || !lignes || !lignes.length) return x;
-    var sig = function (l) { return l.filter(function (t) { return !DATE_ENTREE.test(t); }).slice(0, 2).map(norm).join("|"); }, s = sig(lignes);
-    return es.find(function (e) { return sig(lireEntree(e).lignes) === s; });
+    var s = signatureEntree(lignes);
+    return es.find(function (e) { return signatureEntree(lireEntree(e).lignes) === s; });
+  }
+  async function ouvrirConversation(cle, lignes) {
+    var x = await trouverEntree(cle, lignes);
+    if (!x) return { erreur: "introuvable" };
+    var avant = idConversation(), cible = x.matches("a[href]") ? x : (x.querySelector("a[href]") || x);
+    // Déjà ouverte sur la page (Le Bon Coin ouvre souvent la première conversation tout seul) : l'id ne changera pas,
+    // on s'arrête dès que la colonne montre le bon acheteur et la bonne annonce au lieu d'attendre 10 s.
+    var l = lireEntree(x).lignes.filter(function (t) { return !DATE_ENTREE.test(t); });
+    var nom = norm(l[0] || ""), titre = norm((l[1] || "").replace(/(\.\.\.|…)$/, "")).slice(0, 40);
+    var montre = function () { var t = norm(colonneConversation().innerText.slice(0, 2000)); return t.length > 40 && (!nom || t.indexOf(nom) >= 0) && (!titre || t.indexOf(titre) >= 0); };
+    cliquer(cible);
+    var t0 = Date.now();
+    for (var i = 0; i < 40 && Date.now() - t0 < 10000; i++) { await attendre(250); if ((idConversation() !== avant && colonneConversation().innerText.trim().length > 40) || (i >= 3 && montre())) break; }
+    // Les messages arrivent parfois après l'en-tête : on attend qu'ils soient là (jusqu'à 4 s) avant de lire le fil.
+    var f = null;
+    var t1 = Date.now();
+    for (var k = 0; k < 10 && (k < 2 || Date.now() - t1 < 6000); k++) { await attendre(k ? 400 : 600); f = filActuel(); if (f.messages.length && (!titre || montre())) break; }
+    if (f && f.messages.length) f = await historiqueComplet();
+    return f;
   }
   window.rrMessagerie = {
-    liste: function () { return { page: location.pathname, vide: /\baucun(e)? (message|conversation)|pas (encore )?de (message|conversation)/i.test(norm((document.querySelector("main") || document.body).innerText).slice(0, 3000)), connexion: [].some.call(document.querySelectorAll("input[type=password]"), visible), conversations: listeConversations(), fil: colonneConversation().innerText.trim().length > 40 && zoneMessage() ? filActuel() : null }; },
+    liste: function () {
+      var l = listeConversations();
+      // Toute la liste, pas seulement la première page : défilement en fond au premier passage puis toutes les 2 minutes.
+      if (l && l.length && !deroulement && !ouvertures && Date.now() - memoListe.quand > 120000) lancerDeroulement();
+      return { page: location.pathname, vide: /\baucun(e)? (message|conversation)|pas (encore )?de (message|conversation)/i.test(norm((document.querySelector("main") || document.body).innerText).slice(0, 3000)), connexion: [].some.call(document.querySelectorAll("input[type=password]"), visible), conversations: listeComplete(l), enCours: !!deroulement, fil: colonneConversation().innerText.trim().length > 40 && zoneMessage() ? filActuel() : null };
+    },
     fil: function () { return filActuel(); },
     // Supprime une conversation sur Le Bon Coin (après la confirmation demandée dans l'app) : on l'ouvre, on cherche
     // « Supprimer » (au besoin dans le menu « … » de la conversation), puis on confirme. Rien d'autre n'est cliqué.
     supprimer: async function (cle) {
-      var x = entreesConversations().find(function (e) { return cleEntree(e) === cle; });
+      var x = await trouverEntree(cle);
       if (!x) return { erreur: "introuvable" };
       cliquer(x.matches("a[href]") ? x : (x.querySelector("a[href]") || x));
       await attendre(1500);
@@ -2158,7 +2244,7 @@
     // Bloque l'acheteur sur Le Bon Coin (après la confirmation demandée dans l'app) : on ouvre la conversation, on cherche
     // « Bloquer » (au besoin dans le menu « … » de la conversation), puis on confirme. Rien d'autre n'est cliqué.
     bloquer: async function (cle, lignes) {
-      var x = entreeParCle(cle, lignes);
+      var x = await trouverEntree(cle, lignes);
       if (!x) return { erreur: "introuvable" };
       cliquer(x.matches("a[href]") ? x : (x.querySelector("a[href]") || x));
       await attendre(1500);
@@ -2186,21 +2272,10 @@
       return { ok: true, verifie: verifie };
     },
     ouvrir: async function (cle, lignes) {
-      var x = entreeParCle(cle, lignes);
-      if (!x) return { erreur: "introuvable" };
-      var avant = idConversation(), cible = x.matches("a[href]") ? x : (x.querySelector("a[href]") || x);
-      // Déjà ouverte sur la page (Le Bon Coin ouvre souvent la première conversation tout seul) : l'id ne changera pas,
-      // on s'arrête dès que la colonne montre le bon acheteur et la bonne annonce au lieu d'attendre 10 s.
-      var l = lireEntree(x).lignes.filter(function (t) { return !DATE_ENTREE.test(t); });
-      var nom = norm(l[0] || ""), titre = norm((l[1] || "").replace(/(\.\.\.|…)$/, "")).slice(0, 40);
-      var montre = function () { var t = norm(colonneConversation().innerText.slice(0, 2000)); return t.length > 40 && (!nom || t.indexOf(nom) >= 0) && (!titre || t.indexOf(titre) >= 0); };
-      cliquer(cible);
-      for (var i = 0; i < 40; i++) { await attendre(250); if ((idConversation() !== avant && colonneConversation().innerText.trim().length > 40) || (i >= 3 && montre())) break; }
-      // Les messages arrivent parfois après l'en-tête : on attend qu'ils soient là (jusqu'à 4 s) avant de lire le fil.
-      var f = null;
-      for (var k = 0; k < 10; k++) { await attendre(k ? 400 : 600); f = filActuel(); if (f.messages.length && (!titre || montre())) break; }
-      if (f && f.messages.length) f = await historiqueComplet();
-      return f;
+      // Le défilement de la liste en fond s'arrête : c'est la conversation choisie qui compte.
+      ouvertures++; arretDeroulement = true;
+      try { if (deroulement) await deroulement; return await ouvrirConversation(cle, lignes); }
+      finally { ouvertures--; }
     },
     suggestions: async function (consigne) {
       if (!etat.annonces) { try { var j = await rrDemander({ type: "annonces" }); etat.annonces = j.annonces || []; etat.vendeur = (j.profil && j.profil.vendeur) || {}; } catch (e) {} }

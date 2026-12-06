@@ -9,6 +9,8 @@ import UserNotifications
 
 struct ConversationLbc: Identifiable, Equatable {
     let cle: String; let lignes: [String]; let image: String; var nonLu: Bool
+    /// Conversation plus ancienne, lue en faisant défiler la liste de Le Bon Coin (au-delà de sa première page).
+    var ancienne = false
     var id: String { cle }
     var nom: String { lignes.first ?? "Conversation" }
     /// Ligne « Charlotte G. - il y a 2 min » : l'acheteur et la date.
@@ -36,7 +38,7 @@ struct ConversationLbc: Identifiable, Equatable {
     }
     init(_ d: [String: Any]) {
         cle = d["cle"] as? String ?? UUID().uuidString; lignes = d["lignes"] as? [String] ?? []
-        image = d["image"] as? String ?? ""; nonLu = d["nonLu"] as? Bool ?? false
+        image = d["image"] as? String ?? ""; nonLu = d["nonLu"] as? Bool ?? false; ancienne = d["ancienne"] as? Bool ?? false
     }
 }
 
@@ -121,6 +123,7 @@ final class Messagerie: NSObject, ObservableObject, WKNavigationDelegate {
     private let delaiMax: TimeInterval = 35
     private var garde: Task<Void, Never>? = nil
     private var derniereErreur = ""
+    private var relecture = false
 
     /// À l'ouverture de l'onglet Messages : la messagerie se charge en fond (une fois), puis se relit régulièrement.
     func demarrer(_ f: Fenetre) {
@@ -223,6 +226,15 @@ final class Messagerie: NSObject, ObservableObject, WKNavigationDelegate {
         let l = (r["conversations"] as? [[String: Any]]).map { $0.map(ConversationLbc.init).filter { !$0.horsAnnonce && !masquees.contains($0.cle) } } ?? conversations
         let marquee = marquerNonLus(l)
         if marquee != conversations { withAnimation(.easeOut(duration: 0.25)) { conversations = marquee } }
+        // La page fait encore défiler la liste pour charger les conversations plus anciennes : on relit bientôt.
+        if (r["enCours"] as? Bool) == true, !relecture {
+            relecture = true
+            Task { [weak self] in
+                try? await Task.sleep(nanoseconds: 2_500_000_000)
+                self?.relecture = false
+                await self?.lire()
+            }
+        }
         if !l.isEmpty {
             if debut != nil { debut = nil; await diagnostiquer("ok") }
             etat = .pret
@@ -310,11 +322,28 @@ final class Messagerie: NSObject, ObservableObject, WKNavigationDelegate {
         marquerLue(c)
         ouverte = c.cle; filCharge = true; fil = FilLbc(); reponses = []; resume = ""; iaErreur = ""; brouillon = ""; avis = ""
         jetonIA += 1; iaCharge = false
+        // Filet de sécurité : si la page met trop longtemps (historique très long, navigateur caché ralenti), on affiche
+        // déjà ce qu'elle montre de la conversation au lieu d'une roue sans fin ; l'historique complet suit dès qu'il est lu.
+        let secours = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 8_000_000_000)
+            guard let s = self, !Task.isCancelled, jeton == s.jetonOuverture, s.filCharge else { return }
+            guard let r = await s.appel("return window.rrMessagerie.fil();"), r["erreur"] == nil, r["absent"] == nil else { return }
+            let f = s.purger(FilLbc(r))
+            let nom = c.acheteur.lowercased()
+            guard jeton == s.jetonOuverture, s.filCharge, f.messages.contains(where: { $0.genre != .heure }),
+                  nom.isEmpty || f.acheteur.lowercased().contains(nom) || (!f.acheteur.isEmpty && nom.contains(f.acheteur.lowercased())) else { return }
+            s.fil = f
+        }
         let r = await appel("return await window.rrMessagerie.ouvrir(cle, lignes);", ["cle": c.cle, "lignes": c.lignes])
+        secours.cancel()
         guard jeton == jetonOuverture else { return }
         filCharge = false
         guard let r = r else { return }
-        if r["erreur"] != nil { avis = "Cette conversation n'est plus dans la liste."; await lire(); return }
+        if r["erreur"] != nil {
+            // Le fil de secours est déjà affiché : on le garde plutôt qu'un message d'erreur.
+            if !fil.messages.contains(where: { $0.genre != .heure }) { avis = "Cette conversation n'est plus dans la liste." }
+            await lire(); return
+        }
         fil = purger(FilLbc(r))
         // Fil vide : Le Bon Coin charge parfois les messages après coup. On relit la page deux fois avant d'abandonner.
         for _ in 0..<2 where !fil.messages.contains(where: { $0.genre != .heure }) {
@@ -341,6 +370,8 @@ final class Messagerie: NSObject, ObservableObject, WKNavigationDelegate {
         for var c in l {
             let sig = signature(c)
             if c.cle == ouverte || premier { vus[c.cle] = sig; c.nonLu = false }
+            // Conversation ancienne découverte en faisant défiler la liste : déjà connue de toi, pas une nouveauté.
+            else if vus[c.cle] == nil, c.ancienne { vus[c.cle] = sig }
             else if let v = vus[c.cle] { c.nonLu = c.nonLu || v != sig }
             else { c.nonLu = true }
             if c.nonLu, !premier, !notifiees.contains(c.cle + sig) {
