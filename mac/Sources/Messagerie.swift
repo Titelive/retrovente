@@ -831,20 +831,21 @@ struct MessagesVue: View {
 
     /// « ★ 4,8/5 · 46 évaluations · Depuis janvier 2019 » : en orange si le profil est trop faible, en rouge s'il est douteux.
     private func pastillesProfil(_ p: ProfilAcheteur) -> some View {
-        let teinte: Color = p.niveau == .douteux ? .rrDanger : p.niveau == .faible ? .rrAccent : .rrDoux
-        func pastille(_ symbole: String, _ texte: String) -> some View {
-            Label { Text(texte).font(.caption.weight(.heavy).monospacedDigit()) } icon: { Image(systemName: symbole).font(.caption2.weight(.bold)) }
-                .foregroundStyle(teinte).padding(.horizontal, 8).padding(.vertical, 3)
-                .background(teinte.opacity(0.12), in: Capsule()).overlay(Capsule().strokeBorder(teinte.opacity(0.35), lineWidth: 1))
-        }
+        let teinte: Color = p.niveau == .douteux ? Color.rrDanger : p.niveau == .faible ? Color.rrAccent : Color.rrDoux
         return HStack(spacing: 5) {
-            pastille(p.note == nil ? "star.slash.fill" : "star.fill", p.noteTexte)
-            if let a = p.avis { pastille("text.bubble.fill", a > 1 ? "\(a) évaluations" : "\(a) évaluation") }
-            if !p.inscription.isEmpty { pastille("calendar", "Depuis \(p.inscription)") }
+            pastilleProfil(p.note == nil ? "star.slash.fill" : "star.fill", p.noteTexte, teinte)
+            if let a = p.avis { pastilleProfil("text.bubble.fill", a > 1 ? "\(a) évaluations" : "\(a) évaluation", teinte) }
+            if !p.inscription.isEmpty { pastilleProfil("calendar", "Depuis \(p.inscription)", teinte) }
         }
         .fixedSize()
         .help(p.niveau == nil ? "Profil Le Bon Coin de l'acheteur" : "\(p.raison) : l'IA te propose de décliner poliment.")
         .accessibilityElement(children: .combine)
+    }
+
+    private func pastilleProfil(_ symbole: String, _ texte: String, _ teinte: Color) -> some View {
+        Label { Text(texte).font(.caption.weight(.heavy).monospacedDigit()) } icon: { Image(systemName: symbole).font(.caption2.weight(.bold)) }
+            .foregroundStyle(teinte).padding(.horizontal, 8).padding(.vertical, 3)
+            .background(teinte.opacity(0.12), in: Capsule()).overlay(Capsule().strokeBorder(teinte.opacity(0.35), lineWidth: 1))
     }
 
     @ViewBuilder private func element(_ msg: MessageLbc, precedent: MessageLbc?) -> some View {
