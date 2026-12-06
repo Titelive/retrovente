@@ -45,13 +45,18 @@ extension View {
     @ViewBuilder func boutonVerre(principal: Bool = false) -> some View {
         #if compiler(>=6.2)
         if #available(macOS 26.0, *) {
-            if principal { self.buttonStyle(.glassProminent).tint(.rrAccent) } else { self.buttonStyle(BoutonDiscret()) }
+            // Boutons ronds uniquement (pilule), comme sur le site.
+            if principal { self.buttonStyle(.glassProminent).buttonBorderShape(.capsule).tint(.rrAccent) } else { self.buttonStyle(BoutonDiscret()) }
         } else {
-            if principal { self.buttonStyle(.borderedProminent).tint(.rrAccent) } else { self.buttonStyle(BoutonDiscret()) }
+            if principal { self.buttonStyle(.borderedProminent).pilule().tint(.rrAccent) } else { self.buttonStyle(BoutonDiscret()) }
         }
         #else
-        if principal { self.buttonStyle(.borderedProminent).tint(.rrAccent) } else { self.buttonStyle(BoutonDiscret()) }
+        if principal { self.buttonStyle(.borderedProminent).pilule().tint(.rrAccent) } else { self.buttonStyle(BoutonDiscret()) }
         #endif
+    }
+    /// Forme pilule des boutons du système (macOS 14 et plus ; avant, la forme par défaut).
+    @ViewBuilder func pilule() -> some View {
+        if #available(macOS 14.0, *) { self.buttonBorderShape(.capsule) } else { self }
     }
 }
 
@@ -919,7 +924,7 @@ struct Fiche: View {
                     Button { Task { await rediger(forcer: true) } } label: {
                         Label(article.texteAnnonce.isEmpty ? "Rédiger avec l'IA" : "Réécrire avec l'IA", systemImage: "sparkles")
                     }
-                    .buttonStyle(.borderedProminent).tint(.rrAccent).foregroundStyle(.white)
+                    .buttonStyle(.borderedProminent).pilule().tint(.rrAccent).foregroundStyle(.white)
                     .disabled(redaction || article.estLot).help("Titre et texte de l'annonce rédigés par l'IA RetroRevente, qui regarde chaque photo")
                 }
                 champ("Titre de l'annonce") { TextField("Repris du titre si vide", text: $article.titreAnnonce) }
