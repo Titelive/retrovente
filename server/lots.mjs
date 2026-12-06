@@ -166,6 +166,35 @@ export function ligneArticle(o, commun = "") {
   return nom + (det.length ? ", " + det.join(", ") : "");
 }
 
+/* ===== Prix à l'unité dans l'annonce du lot =====
+   Chaque ligne d'article se termine par son prix à l'unité : « - Banjo-Kazooie (Nintendo 64), loose, bon état : 20 € ».
+   C'est le prix demandé de l'article (sinon le prix conseillé de sa cote), celui que l'acheteur paierait à l'unité :
+   il voit d'un coup d'œil ce que vaut chaque article et ce que le lot lui fait gagner. */
+/** Prix à l'unité d'un article, ou null s'il n'en a pas. */
+export const prixUnitaire = (o) => { const v = valeurArticle(o); return v != null && v > 0 ? Math.round(v * 100) / 100 : null; };
+const RE_PRIX_LIGNE = /\s*(?::|—|–|-)\s*\d+(?:[,.]\d{1,2})?\s*€\s*$/;
+/** Ligne d'article sans son prix à l'unité (pour comparer deux annonces sans tenir compte des prix). */
+export const sansPrixLigne = (ligne) => String(ligne || "").replace(RE_PRIX_LIGNE, "");
+const cleTitre = (t) => norm(t).replace(/[^a-z0-9]+/g, " ").trim();
+/** Met le prix à l'unité au bout de chaque ligne « - … » de l'annonce : ajouté, corrigé s'il a changé, retiré si
+    l'article n'a plus de prix. Chaque ligne est rattachée à l'article dont le nom y figure (le plus long l'emporte :
+    « Mario Kart 64 » plutôt que « Mario Kart »), un article par ligne. Une ligne sans article reconnu reste telle quelle. */
+export function majPrixUnitaires(texte, articles) {
+  const t = String(texte || ""), l = (Array.isArray(articles) ? articles : []).filter(Boolean);
+  if (!t || !l.length) return t;
+  const restants = l.map((o) => ({ o, cles: [...new Set([cleTitre(o.titre), cleTitre(nomCourt(o.titre))])].filter((k) => k.length >= 3) }));
+  return t.split("\n").map((ligne) => {
+    const m = /^(\s*[-•*]\s+)(.*)$/.exec(ligne);
+    if (!m || !restants.length) return ligne;
+    const corps = sansPrixLigne(m[2]).trimEnd(), k = " " + cleTitre(corps) + " ";
+    let i = -1, lg = 0;
+    restants.forEach((r, j) => { for (const c of r.cles) if (c.length > lg && k.includes(" " + c + " ")) { i = j; lg = c.length; } });
+    if (i < 0) return ligne;
+    const p = prixUnitaire(restants.splice(i, 1)[0].o);
+    return m[1] + corps + (p != null ? " : " + eur(p) : "");
+  }).join("\n");
+}
+
 /** La phrase « Vendus séparément, ils valent environ S : le lot est à P. » suit la cote et le prix actuels du lot
     (le prix change après l'écriture de l'annonce). Lot plus cher que ses articles : la phrase disparaît. */
 const PHRASE_PRIX = /Vendus séparément, ils valent environ [^\n]*? : le lot est à [^\n]*?€\./;
@@ -190,7 +219,7 @@ export function annonceLotSimple(articles, prixLot, theme = null) {
   const retro = l.every((o) => ["jeux", "consoles", "accessoires"].includes(o.categorie || "jeux"));
   const desc = [
     `${titre}${l.length <= 40 ? " :" : "."}`,
-    ...l.slice(0, 40).map((o) => "- " + ligneArticle(o, r.plateforme)),
+    ...l.slice(0, 40).map((o) => { const p = prixUnitaire(o); return "- " + ligneArticle(o, r.plateforme) + (p != null ? " : " + eur(p) : ""); }),
     "",
     raretes(l),
     theme && theme.complet ? `La série complète${r.plateforme ? " sur " + r.plateforme : ""}, réunie dans un seul lot.` : "",
