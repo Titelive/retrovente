@@ -7,27 +7,27 @@ import UniformTypeIdentifiers
 
 extension Color {
     /// Accent de toute l'app : le bleu du système (Liquid Glass), lisible en clair comme en sombre.
-    static let rrAccent = Color(nsColor: .systemBlue)
+    static let rrAccent = rrDyn(0xC94A1A, 0xE2582A)
     /// Une couleur pour le mode clair, une pour le mode sombre (bascule seule avec l'apparence).
     static func rrDyn(_ clair: UInt32, _ sombre: UInt32) -> Color {
         Color(nsColor: NSColor(name: nil) { a in a.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? NSColor(hex: sombre) : NSColor(hex: clair) })
     }
-    /// Fond de la page : bleu très pâle en clair, nuit bleutée en sombre (jamais de gris).
-    static let rrFond = rrDyn(0xF3F6FD, 0x0D1017)
+    /// Fond de la page : vert d'eau très pâle en clair, vert sapin nuit en sombre (jamais de gris).
+    static let rrFond = rrDyn(0xEDF9F5, 0x0A110F)
     /// Fond de la barre latérale, un cran plus soutenu que la page.
-    static let rrSurface = rrDyn(0xE9EFFB, 0x131926)
-    /// Cartes et lignes : blanc franc posé sur la page, ardoise bleutée en sombre.
-    static let rrCarte = rrDyn(0xFFFFFF, 0x171E2C)
-    /// Texte secondaire : bleu encre (contraste ≥ 7:1 sur blanc), bleu ciel en sombre, à la place du gris.
-    static let rrDoux = rrDyn(0x41527A, 0xB3C3E6)
-    /// Traits et contours discrets : bleu pâle, jamais gris.
-    static let rrTrait = rrDyn(0xDCE5F7, 0x26324B)
-    /// Ombre douce des cartes, teintée de bleu nuit.
-    static let rrOmbre = rrDyn(0x1B3A7A, 0x000000)
-    /// Dégradé des boutons et pastilles d'accent (bleu → indigo).
-    static let rrDegrade = LinearGradient(colors: [Color(nsColor: NSColor(hex: 0x2F7BFF)), Color(nsColor: NSColor(hex: 0x5B5BF0))], startPoint: .topLeading, endPoint: .bottomTrailing)
-    static let rrAnis = Color(red: 0.83, green: 0.96, blue: 0.48)
-    static let rrNuit = Color(red: 0.10, green: 0.10, blue: 0.10)
+    static let rrSurface = rrDyn(0xDDF2EA, 0x0F1C18)
+    /// Cartes et lignes : blanc franc posé sur la page, sapin profond en sombre.
+    static let rrCarte = rrDyn(0xFFFFFF, 0x13231E)
+    /// Texte secondaire : vert sapin (contraste ≥ 7:1 sur blanc), vert d'eau en sombre, à la place du gris.
+    static let rrDoux = rrDyn(0x215D4B, 0x8BC9B6)
+    /// Traits et contours discrets : vert d'eau, jamais gris.
+    static let rrTrait = rrDyn(0xC6ECE0, 0x18312A)
+    /// Ombre douce des cartes, teintée de vert sapin.
+    static let rrOmbre = rrDyn(0x0C3B2E, 0x000000)
+    /// Dégradé des boutons et pastilles d'accent (orange brocante → brique).
+    static let rrDegrade = LinearGradient(colors: [Color(nsColor: NSColor(hex: 0xE85A24)), Color(nsColor: NSColor(hex: 0xC2421A))], startPoint: .topLeading, endPoint: .bottomTrailing)
+    static let rrAnis = Color(red: 1.0, green: 0.48, blue: 0.27)
+    static let rrNuit = Color(red: 0.05, green: 0.08, blue: 0.07)
 }
 
 // MARK: Verre (macOS 26), avec repli sur un matériau flou ailleurs
@@ -129,7 +129,7 @@ struct Connexion: View {
     @State private var enCours = false
     var body: some View {
         ZStack {
-            LinearGradient(colors: [Color.rrNuit, Color(red: 0.07, green: 0.10, blue: 0.18)], startPoint: .topLeading, endPoint: .bottomTrailing)
+            LinearGradient(colors: [Color.rrNuit, Color(red: 0.07, green: 0.14, blue: 0.12)], startPoint: .topLeading, endPoint: .bottomTrailing)
                 .ignoresSafeArea()
             Circle().fill(Color.rrAccent.opacity(0.35)).frame(width: 420).blur(radius: 120).offset(x: 220, y: -160)
             Circle().fill(Color.indigo.opacity(0.25)).frame(width: 380).blur(radius: 120).offset(x: -260, y: 200)
