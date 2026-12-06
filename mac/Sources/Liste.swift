@@ -914,15 +914,16 @@ struct BoutonActualiser: View {
 /// Attente d'un chargement : l'icône de l'app qui respire et trois points bleus qui sautent, avec un texte clair.
 struct EcranChargement: View {
     let texte: String
+    @Environment(\.accessibilityReduceMotion) private var reduireMouvement
     var body: some View {
         TimelineView(.animation) { ctx in
             let t: Double = ctx.date.timeIntervalSinceReferenceDate
             let souffle: Double = sin(t * 2 * Double.pi / 1.6)
             VStack(spacing: 18) {
-                Image(nsImage: NSApp.applicationIconImage)
-                    .resizable().frame(width: 72, height: 72)
-                    .scaleEffect(CGFloat(1 + 0.06 * souffle))
-                    .shadow(color: Color.rrAccent.opacity(0.35), radius: CGFloat(14 + 6 * souffle))
+                // Seule l'étiquette bouge : elle se balance au bout de sa ficelle, le carré reste immobile.
+                IconeEtiquette(balancement: reduireMouvement ? 0 : 12 * souffle)
+                    .frame(width: 72, height: 72)
+                    .shadow(color: Color.rrAccent.opacity(0.3), radius: 14)
                 HStack(spacing: 7) {
                     ForEach(0..<3, id: \.self) { i in
                         let p: Double = max(0, sin((t - Double(i) * 0.15) * 2 * Double.pi / 1.05))

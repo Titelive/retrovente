@@ -566,6 +566,12 @@ struct Fiche: View {
         await apresEnregistrement()
         appli.fenetre?.modifierEnCoulisses(article)
     }
+    /// Bouton « Enregistrer », ⌘S ou ⌘↩ (menu Fichier) : rien à faire si tout est déjà enregistré.
+    private func enregistrer() async {
+        guard aEnregistrer, !enCours else { return }
+        enCours = true; defer { enCours = false }
+        if let n = await appli.enregistrer(article) { article = n; original = n; await apresEnregistrement() }
+    }
     /// Fiche enregistrée : les photos ajoutées depuis Photos sont notées ; elles n'en seront retirées qu'une fois l'annonce publiée.
     private func apresEnregistrement() async {
         let l = aRetirerDePhotos; aRetirerDePhotos = []
@@ -596,9 +602,9 @@ struct Fiche: View {
                     Button { appli.deposer(article) } label: { Label("Déposer sur Le Bon Coin", systemImage: "paperplane") }.boutonVerre()
                         .help("Remplit l'annonce Le Bon Coin en coulisses : tu la relis et tu publies dans l'app").disabled(article.statut != "en_vente")
                 }
-                Button { Task { enCours = true; if let n = await appli.enregistrer(article) { article = n; original = n; await apresEnregistrement() }; enCours = false } } label: { Label(aEnregistrer ? "Enregistrer" : "Enregistré", systemImage: aEnregistrer ? "square.and.arrow.down" : "checkmark") }
+                Button { Task { await enregistrer() } } label: { Label(aEnregistrer ? "Enregistrer" : "Enregistré", systemImage: aEnregistrer ? "square.and.arrow.down" : "checkmark") }
                     .boutonVerre(principal: true).keyboardShortcut("s").disabled(enCours || !aEnregistrer)
-                    .help(aEnregistrer ? "Enregistrer les modifications" : "Tout est déjà enregistré : modifie un champ pour réactiver le bouton")
+                    .help(aEnregistrer ? "Enregistrer les modifications (⌘↩ ou ⌘S, depuis n'importe quel champ)" : "Tout est déjà enregistré : modifie un champ pour réactiver le bouton")
             }
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
@@ -633,6 +639,7 @@ struct Fiche: View {
             }
         }
         .onDisappear { if let c = clavier { NSEvent.removeMonitor(c); clavier = nil } }
+        .onChange(of: appli.enregistrerFiche) { _ in Task { await enregistrer() } }
         // Annonce vide : l'IA la rédige tout de suite (il reste à enregistrer).
         .task(id: article.id) { await rediger(forcer: false) }
         .confirmationBrocante("Supprimer « \(article.titre) » ?", isPresented: $confirmer, symbole: "trash.fill",
@@ -909,7 +916,8 @@ struct Fiche: View {
                     resultatPrix
                 }
                 if !article.vendu {
-                    Toggle(isOn: $article.prixFerme) {
+                    // La phrase suit l'interrupteur dans le texte de l'annonce, tout de suite (ajoutée ou retirée).
+                    Toggle(isOn: Binding(get: { article.prixFerme }, set: { article.prixFerme = $0; if !article.texteAnnonce.isEmpty { article.texteAnnonce = Article.avecPrixFerme(article.texteAnnonce, $0) } })) {
                         Text("**Prix non négociable** : « Prix ferme, non négociable » dans l'annonce, et chaque offre reçoit une **réponse automatique polie**.")
                     }.toggleStyle(.switch).tint(Color.rrAccent)
                 }

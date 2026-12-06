@@ -101,7 +101,8 @@ enum Menus {
             item("Plein écran", #selector(NSWindow.toggleFullScreen(_:)), "f", [.command, .control]),
         ])
         _ = menu("Fichier", [
-            item("Nouvel article", #selector(Fenetre.nouvelArticle(_:)), "n", .command, f), sep(),
+            item("Nouvel article", #selector(Fenetre.nouvelArticle(_:)), "n", .command, f),
+            item("Enregistrer la fiche", #selector(Fenetre.enregistrerFiche(_:)), "\r", .command, f), sep(),
             item("Ouvrir RetroRevente sur le site", #selector(Fenetre.siteWeb(_:)), "", .command, f),
         ])
         _ = menu("Aller", [

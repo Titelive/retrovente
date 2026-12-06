@@ -9,6 +9,30 @@ import SwiftUI
 struct Photo: Identifiable, Hashable { let id: String; var legende: String }
 
 extension Article {
+    /// Prix non négociable : « Prix ferme, non négociable. » toujours écrit dans le texte de l'annonce (avant la liste
+    /// des photos), une seule fois. Interrupteur coupé : la phrase ajoutée par l'app est retirée. Même règle que le serveur.
+    static let phrasePrixFerme = "Prix ferme, non négociable."
+    static func avecPrixFerme(_ texte: String, _ ferme: Bool) -> String {
+        let ligne = try! NSRegularExpression(pattern: "^[ \\t]*Prix ferme, non n[ée]gociable\\.?[ \\t]*$", options: [.caseInsensitive, .anchorsMatchLines])
+        if !ferme {
+            guard ligne.firstMatch(in: texte, range: NSRange(texte.startIndex..., in: texte)) != nil else { return texte }
+            var t = ligne.stringByReplacingMatches(in: texte, range: NSRange(texte.startIndex..., in: texte), withTemplate: "")
+            t = t.replacingOccurrences(of: "\n{3,}", with: "\n\n", options: .regularExpression)
+            while t.hasPrefix("\n") { t.removeFirst() }
+            while let c = t.last, c.isWhitespace { t.removeLast() }
+            return t
+        }
+        var d = texte
+        while let c = d.last, c.isWhitespace { d.removeLast() }
+        if d.range(of: "prix (ferme|fixe)|non[ -]n[ée]gociable", options: [.regularExpression, .caseInsensitive]) != nil { return d }
+        var corps = d, photos = ""
+        if let r = d.range(of: "\\n*Photos :\\n(\\d+\\. [^\\n]*(\\n|$))*\\s*$", options: .regularExpression) {
+            corps = String(d[..<r.lowerBound]); while let c = corps.last, c.isWhitespace { corps.removeLast() }
+            var p = String(d[r]); while p.hasPrefix("\n") { p.removeFirst() }; while let c = p.last, c.isWhitespace { p.removeLast() }
+            photos = "\n\n" + p
+        }
+        return (corps.isEmpty ? phrasePrixFerme : corps + "\n" + phrasePrixFerme) + photos
+    }
     /// Texte de l'annonce avec UNE seule section « Photos : » (une ligne par photo décrite) : toute liste numérotée
     /// ou section photo écrite par l'IA est retirée d'abord, pour ne jamais avoir de doublon.
     static func avecPhotos(_ texte: String, _ legendes: [String]) -> String {
@@ -448,6 +472,7 @@ final class Appli: ObservableObject {
     @Published var choix: [String]? = nil      // articles choisis pour un lot (nil : pas de composition en cours)
     @Published var choixTheme: IdeeLot? = nil
     @Published var focusRecherche = 0          // ⌘K : place le curseur dans la recherche
+    @Published var enregistrerFiche = 0        // ⌘↩ (menu Fichier) : enregistre la fiche ouverte
     @Published var message: String? = nil      // petit message de confirmation (statut changé, lot créé…)
     var dernierChargement = Date.distantPast
     /// Annonces Le Bon Coin vues désactivées (article → lien vérifié), gardées d'une ouverture à l'autre.
@@ -814,6 +839,7 @@ final class Appli: ObservableObject {
         let liste = legendes.enumerated().map { "\($0.offset + 1). \($0.element)" }.joined(separator: "\n")
         var consigne = "Rédige le titre Le Bon Coin (titreAnnonce) et le texte complet de l'annonce (texteAnnonce) de cet objet."
         consigne += " N'écris aucune liste des photos ni de section « Photos » : l'app l'ajoute elle-même à la fin."
+        consigne += a.prixFerme ? " Ne parle pas de négociation ni de prix ferme : l'app ajoute elle-même « Prix ferme, non négociable. »." : " Ne parle pas de négociation ni de prix ferme."
         if !liste.isEmpty {
             consigne += " La description tient en 3 ou 4 lignes courtes : nom, console, version et langue ; contenu et état général en une seule phrase ; une particularité seulement si elle compte pour l'acheteur ; « Remise en main propre ou envoi. ». Ne reprends pas, même reformulé, le détail photo par photo (face avant, dos, tranche, contacts…) et ne parle ni des couleurs ni du décor imprimé. Pour info, voici ce que montrent mes photos :\n\(liste)\n L'état doit correspondre aux photos : sans film plastique d'origine (blister) visible, ce n'est pas neuf, alors mets etat à tres_bon (ou moins s'il y a un défaut) et n'écris pas « neuf »."
         }
@@ -834,7 +860,7 @@ final class Appli: ObservableObject {
             if let et = ch["etat"] as? String, !et.isEmpty { r.etat = et }
         }
         if !etatMax.isEmpty { r.etat = Appli.pireEtat(r.etat ?? a.etat, etatMax) }
-        r.texte = Article.avecPhotos(r.texte, legendes)
+        r.texte = Article.avecPrixFerme(Article.avecPhotos(r.texte, legendes), a.prixFerme)
         return r
     }
 

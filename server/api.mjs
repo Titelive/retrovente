@@ -66,7 +66,7 @@ function nettoyer(v, avant) {
     dateVente: ["vendu", "envoye", "recu"].includes(statut) ? (jour(v.dateVente) || (avant && avant.dateVente) || auj) : "",
     remise, transporteur, suivi, livreLe: colis ? jour(v.livreLe) : "",
     ...(memeColis && avant.suiviEtat ? { suiviEtat: avant.suiviEtat } : {}),
-    titreAnnonce: txt(v.titreAnnonce, 100), texteAnnonce: txt(v.texteAnnonce, 4000),
+    titreAnnonce: txt(v.titreAnnonce, 100), texteAnnonce: txt(v.texteAnnonce, 4000) && avecPrixFerme(txt(v.texteAnnonce, 4000), v.prixFerme === true || v.prixFerme === "oui"),
     annonce: lien(v.annonce), annonceEbay: ebayOuErreur(v.annonceEbay), notes: txt(v.notes, 1000),
     origine: parmi(v.origine, ORIGINES, "origine"), modif: txt(v.modif, 160), particularites: txt(v.particularites, 300),
     // Défauts vus par l'IA sur les photos (film du boîtier déchiré, jaquette pliée…) : repris par la cote et l'annonce.
@@ -107,6 +107,23 @@ export function recuEstime(v, quand = new Date()) {
   // statut remis à la main il y a moins de 2 jours (colis encore en route) : on n'y touche pas
   const modif = Date.parse(v.modifie || ""); if (Number.isFinite(modif) && quand - modif < 2 * 864e5) return false;
   return quand - new Date(v.dateVente + "T12:00:00Z") >= JOURS_RECU * 864e5;
+}
+/* Annonces « prix non négociable » écrites avant que la phrase soit gardée dans le texte : rattrapées au démarrage
+   (une seule écriture par fiche, rien ne change ensuite). Ventes conclues laissées telles quelles. */
+export function rattraperPrixFerme() {
+  const faits = [];
+  tx(() => {
+    for (const r of db.prepare("SELECT id, user_id, data FROM items").all()) {
+      const d = JSON.parse(r.data);
+      if (!d.prixFerme || !d.texteAnnonce || VENDU(d.statut)) continue;
+      const t = avecPrixFerme(d.texteAnnonce, true);
+      if (t === d.texteAnnonce) continue;
+      ecrire(r.user_id, { ...d, id: r.id, texteAnnonce: t });
+      faits.push({ id: r.id, titre: d.titre, annonce: d.annonce || "" });
+    }
+  });
+  if (faits.length) console.log("Prix non négociable ajouté au texte de " + faits.length + " annonce(s) : " + faits.map((x) => x.titre + (x.annonce ? " (" + x.annonce + ")" : "")).join(" ; "));
+  return faits;
 }
 function recusAuto(uid) {
   const l = listItems(uid).filter((v) => recuEstime(v));
@@ -631,13 +648,22 @@ function csv(items) {
 // dans l'onglet de la personne, qui vérifie chaque étape et publie elle-même.
 const ETAT_DESC = { neuf: "Neuf.", tres_bon: "Très bon état.", bon: "Bon état.", correct: "État correct.", pieces: "Pour pièces." };
 const CONTENU_DESC = { seul: "Cartouche ou disque seul.", boite: "En boîte, sans notice.", complet: "Complet : boîte et notice.", boite_vide: "Boîte seule, sans le jeu." };
-// Prix non négociable : une phrase claire à la fin de l'annonce (une seule fois, même si le texte le dit déjà).
+// Prix non négociable : une phrase claire dans le texte de l'annonce (une seule fois, même si le texte le dit déjà),
+// placée avant la liste des photos. Interrupteur coupé : la phrase ajoutée par l'appli est retirée.
 export const PHRASE_PRIX_FERME = "Prix ferme, non négociable.";
+const RE_DIT_FERME = /prix (ferme|fixe)|non[ -]n[ée]gociable/i;
+const RE_LIGNE_FERME = /^[ \t]*Prix ferme, non n[ée]gociable\.?[ \t]*$/gim;
+const RE_PHOTOS_FIN = /\n*Photos :\n(?:\d+\. [^\n]*(?:\n|$))*\s*$/;
 export function avecPrixFerme(description, ferme) {
-  if (!ferme) return description;
+  if (!ferme) {
+    if (!RE_LIGNE_FERME.test(String(description || ""))) return description;
+    RE_LIGNE_FERME.lastIndex = 0;
+    return String(description).replace(RE_LIGNE_FERME, "").replace(/\n{3,}/g, "\n\n").replace(/^\n+/, "").trimEnd();
+  }
   const d = String(description || "").trimEnd();
-  if (/prix (ferme|fixe)|non[ -]n[ée]gociable/i.test(d)) return d;
-  return d ? d + "\n" + PHRASE_PRIX_FERME : PHRASE_PRIX_FERME;
+  if (RE_DIT_FERME.test(d)) return d;
+  const m = d.match(RE_PHOTOS_FIN), corps = m ? d.slice(0, m.index).trimEnd() : d, photos = m ? "\n\n" + m[0].replace(/^\n+/, "").trimEnd() : "";
+  return (corps ? corps + "\n" + PHRASE_PRIX_FERME : PHRASE_PRIX_FERME) + photos;
 }
 export function annonceLbc(v) {
   const film = v.categorie === "films", connecte = v.categorie === "connectes", objet = connecte || v.categorie === "autres";

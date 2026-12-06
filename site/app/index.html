@@ -499,6 +499,9 @@ body.fiche-ouverte .lueurs{display:none}
 :root[data-theme="dark"] .fab-save .btn.fab-liste{box-shadow:inset 0 0 0 1px rgba(250,217,203,.14),0 18px 36px -12px rgba(0,0,0,.6)}
 .fab-save .btn.sombre{--bg:var(--nuit);--fg:#fff;background:var(--nuit);color:#fff;position:relative}
 :root[data-theme="dark"] .fab-save .btn.sombre{background:#2A2A27;box-shadow:inset 0 0 0 1px rgba(250,217,203,.14),0 18px 36px -12px rgba(0,0,0,.6)}
+/* Raccourci ⌘ Entrée (Ctrl + Entrée) affiché dans « Enregistrer », seulement avec un clavier et une souris */
+.fab-save .raccourci{display:none;font:700 11.5px/1 var(--texte);padding:5px 8px;border-radius:999px;background:rgba(12,21,18,.12);color:inherit;margin-left:2px;letter-spacing:.02em}
+@media(hover:hover) and (pointer:fine) and (min-width:900px){.fab-save .raccourci{display:inline-block}}
 .fab-prog{font:700 11.5px/1 var(--texte);padding:4px 7px;border-radius:999px;background:var(--anis);color:var(--nuit);margin-left:2px}
 /* Panneau Le Bon Coin : glisse depuis la droite (en bas sur mobile) */
 .lbc-feuille{position:fixed;inset:0;z-index:70;display:flex;justify-content:flex-end;align-items:flex-start;padding:14px}
@@ -2046,7 +2049,7 @@ h2 .pro-bientot{margin-left:8px}
         <p class="lbc-astuce">Une fois l'annonce en ligne, <strong>colle son lien</strong> dans la fiche (onglet L'annonce). Avec l'extension, il est repris tout seul depuis « Mes ventes » d'eBay, et l'IA t'aide à répondre aux acheteurs dans la messagerie eBay.</p>
       </section>
 </div>
-<div class="fab-save" id="fabSave" hidden><button class="btn clair fab-liste" type="button" id="fListe"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 18l-6-6 6-6"/></svg><span>Mes articles</span></button><button class="btn sombre" type="button" id="fLbcBt" aria-label="Publier sur Le Bon Coin" aria-expanded="false" aria-controls="lbcFeuille"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg><span>Le Bon Coin</span><b class="fab-prog" id="fLbcProg" hidden></b></button><button class="btn sombre" type="button" id="fEbayBt" aria-label="Publier sur eBay" aria-expanded="false" aria-controls="ebayFeuille"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg><span>eBay</span><b class="fab-prog" id="fEbayProg" hidden></b></button><button class="btn" type="button" id="fSave"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><path d="M17 21v-8H7v8M7 3v5h8"/></svg><span>Enregistrer</span></button></div>
+<div class="fab-save" id="fabSave" hidden><button class="btn clair fab-liste" type="button" id="fListe"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 18l-6-6 6-6"/></svg><span>Mes articles</span></button><button class="btn sombre" type="button" id="fLbcBt" aria-label="Publier sur Le Bon Coin" aria-expanded="false" aria-controls="lbcFeuille"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg><span>Le Bon Coin</span><b class="fab-prog" id="fLbcProg" hidden></b></button><button class="btn sombre" type="button" id="fEbayBt" aria-label="Publier sur eBay" aria-expanded="false" aria-controls="ebayFeuille"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg><span>eBay</span><b class="fab-prog" id="fEbayProg" hidden></b></button><button class="btn" type="button" id="fSave"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><path d="M17 21v-8H7v8M7 3v5h8"/></svg><span>Enregistrer</span><kbd class="raccourci" id="fSaveKbd" aria-hidden="true">⌘ Entrée</kbd></button></div>
 <script>
 (function(){
 "use strict";
@@ -3080,7 +3083,7 @@ function valLisible(k,v){var e=$("f_"+k);if(e.tagName==="SELECT"){var op=[].filt
   if(k==="prixAchat"||k==="prixDemande")return eur(+v);return String(v).length>40?String(v).slice(0,40)+"…":v}
 function poser(vals){// champs d'abord (leurs événements mettent l'annonce à jour), puis le texte de l'annonce
   Object.keys(vals).forEach(function(k){if(k==="texteAnnonce")return;var e=$("f_"+k);e.value=vals[k]==null?"":vals[k];e.dispatchEvent(new Event(e.tagName==="SELECT"?"change":"input",{bubbles:true}))});
-  if("texteAnnonce" in vals){var t=$("f_texteAnnonce");t.value=vals.texteAnnonce;t.dispatchEvent(new Event("input",{bubbles:true}))}
+  if("texteAnnonce" in vals){var t=$("f_texteAnnonce");t.value=avecPrixFerme(vals.texteAnnonce,$("f_prixFerme").checked);t.dispatchEvent(new Event("input",{bubbles:true}))}
   if(typeof zoneModif==="function")zoneModif();if(typeof puces==="function")puces();if(typeof majLbc==="function")majLbc()}
 function dessinerDial(){var f=$("dFil");f.hidden=!DIAL.length;$("dSug").hidden=!!DIAL.length;
   f.innerHTML=DIAL.map(function(m,i){if(m.attente)return '<div class="bul ia attente" aria-label="L\'IA écrit"><i></i><i></i><i></i></div>';
@@ -3120,13 +3123,21 @@ $("fReecrire").onclick=function(){var b=this,t=b.innerHTML;if(b.disabled)return;
 $("dFil").addEventListener("click",function(e){var b=e.target.closest("[data-annule]");if(!b)return;var m=DIAL[+b.dataset.annule];if(!m||!m.avant)return;poser(m.avant);m.avant=null;dessinerDial();toast("Changements annulés.","ok")});
 
 /* ===== Le Bon Coin (pas d'API publique : on copie l'annonce et on ouvre la page de dépôt) ===== */
+/* Prix non négociable : « Prix ferme, non négociable. » toujours écrit dans le texte de l'annonce, avant la liste des photos,
+   une seule fois. Interrupteur coupé : la phrase ajoutée par l'appli est retirée. Même règle que le serveur (avecPrixFerme). */
+function avecPrixFerme(v,ferme){var re=/^[ \t]*Prix ferme, non n[ée]gociable\.?[ \t]*$/gim;v=String(v||"");
+  if(!ferme){if(!re.test(v))return v;re.lastIndex=0;return v.replace(re,"").replace(/\n{3,}/g,"\n\n").replace(/^\n+/,"").replace(/\s+$/,"")}
+  var d=v.replace(/\s+$/,"");if(/prix (ferme|fixe)|non[ -]n[ée]gociable/i.test(d))return d;
+  var m=d.match(/\n*Photos :\n(?:\d+\. [^\n]*(?:\n|$))*\s*$/),c=m?d.slice(0,m.index).replace(/\s+$/,""):d,ph=m?"\n\n"+m[0].replace(/^\n+/,"").replace(/\s+$/,""):"";
+  return (c?c+"\nPrix ferme, non négociable.":"Prix ferme, non négociable.")+ph}
+$("f_prixFerme").addEventListener("change",function(){var t=$("f_texteAnnonce");if(!t.value.trim())return;var n=avecPrixFerme(t.value,this.checked);if(n!==t.value){t.value=n;t.dispatchEvent(new Event("input",{bubbles:true}))}});
 function texteLbc(){var t=$("f_titreAnnonce").value.trim()||[$("f_titre").value.trim(),$("f_plateforme").value.trim()].filter(Boolean).join(" "),d=$("f_texteAnnonce").value.trim(),px=$("f_prixDemande").value;
   if(!d&&estCarte())d=["Carte Pokémon "+[$("f_titre").value.trim(),$("f_numero").value.trim()].filter(Boolean).join(" ")+($("f_plateforme").value.trim()?", extension "+$("f_plateforme").value.trim():"")+($("f_region").value.trim()?", en "+$("f_region").value.trim().toLowerCase():"")+".",$("f_gradation").value.trim()?"Carte gradée "+$("f_gradation").value.trim()+".":ETA[$("f_etat").value]?ETA[$("f_etat").value]+".":"",ligneParticularites(),"Envoi soigné sous sleeve et toploader, dans une enveloppe rigide.","Remise en main propre ou envoi."].filter(Boolean).join("\n");
   if(!d&&estFilm())d=[phraseFilm(),$("f_region").value.trim()?$("f_region").value.trim().replace(/^./,function(c){return c.toUpperCase()})+".":"",ETA[$("f_etat").value]?ETA[$("f_etat").value]+".":"",ligneParticularites(),"Remise en main propre ou envoi."].filter(Boolean).join("\n");
   if(!d&&estConnecte())d=lignesCnt().concat([ETA[$("f_etat").value]?ETA[$("f_etat").value]+", testé et fonctionnel.":"Testé et fonctionnel.",ligneParticularites(),"Remise en main propre ou envoi."]).filter(Boolean).join("\n");
   if(!d&&estObjet())d=[[$("f_marque").value.trim(),$("f_titre").value.trim()].filter(Boolean).join(" ")+($("f_plateforme").value.trim()?" ("+$("f_plateforme").value.trim().toLowerCase()+")":"")+".",ETA[$("f_etat").value]?ETA[$("f_etat").value]+".":"",ligneParticularites(),"Remise en main propre ou envoi."].filter(Boolean).join("\n");
   if(!d)d=[[$("f_titre").value.trim(),$("f_plateforme").value.trim()].filter(Boolean).join(", ")+".",ETA[$("f_etat").value]?ETA[$("f_etat").value]+".":"",{seul:"Jeu en loose (cartouche ou disque seul).",boite:"En boîte, sans notice.",complet:"Complet en boîte (CIB) : boîte et notice.",boite_vide:contenuBoite()}[$("f_contenu").value]||"",ligneOrigine(),ligneParticularites(),"Remise en main propre ou envoi."].filter(Boolean).join("\n");
-  if($("f_prixFerme").checked&&!/prix (ferme|fixe)|non[ -]n[ée]gociable/i.test(d))d+="\nPrix ferme, non négociable.";
+  d=avecPrixFerme(d,$("f_prixFerme").checked);
   return t+"\n\n"+d+(px?"\n\nPrix : "+eur(+px):"")}
 function copier(t){if(navigator.clipboard&&navigator.clipboard.writeText)return navigator.clipboard.writeText(t);var a=document.createElement("textarea");a.value=t;a.style.position="fixed";a.style.opacity="0";document.body.appendChild(a);a.select();try{document.execCommand("copy")}finally{a.remove()}return Promise.resolve()}
 /* Le Bon Coin demande les champs un par un : un bouton « copier » par champ, dans son ordre. */
@@ -3436,6 +3447,13 @@ function sauver(rester){var b=$("fSave"),o={};F.forEach(function(k){o[k]=$("f_"+
       BR.del(cle());if(rester){ED=j.objet;CLE=ED.id;$("fTitre").textContent=ED.titre;$("fSuppr").hidden=false;figer();dessiner();majAdresse();toast("C'est enregistré ✓","ok")}else{figer();fermerFiche();dessiner();toast("Enregistré.","ok")}return j.objet})
     .catch(function(e){erreur(e,"Enregistrement impossible.");return null}).then(function(r){busy(b,false,"Enregistrer");return r})}
 $("fSave").onclick=function(){sauver(true)};
+/* ⌘ Entrée (Ctrl + Entrée sur Windows) : enregistre la fiche depuis n'importe quel champ, comme le bouton « Enregistrer » */
+(function(){var mac=/Mac|iPhone|iPad/i.test(navigator.userAgentData&&navigator.userAgentData.platform||navigator.platform||navigator.userAgent),t=mac?"⌘ Entrée":"Ctrl + Entrée";
+  $("fSaveKbd").textContent=t;$("fSave").title="Enregistrer la fiche ("+t+")";$("fSave").setAttribute("aria-keyshortcuts",mac?"Meta+Enter":"Control+Enter");
+  document.addEventListener("keydown",function(e){
+    if(e.key!=="Enter"||e.isComposing||e.defaultPrevented||e.altKey||e.shiftKey||!(mac?e.metaKey:e.ctrlKey))return;
+    if($("fiche").hidden||document.querySelector("dialog[open]"))return;
+    e.preventDefault();var b=$("fSave");if(!b.disabled)b.click()})})();
 /* envoie les photos ajoutées ou retouchées, retire les supprimées, puis enregistre l'ordre et les légendes */
 function syncGalerie(obj,o){var id=obj.id,ch=Promise.resolve(),der={objet:obj};
   DELS.forEach(function(pid){ch=ch.then(function(){return api("DELETE","/api/objets/"+id+"/photos/"+pid).then(function(j){der=j})})});

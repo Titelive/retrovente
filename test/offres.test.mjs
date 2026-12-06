@@ -40,3 +40,29 @@ test("réponses aux acheteurs : une phrase par ligne", () => {
   assert.equal(uneLigneParPhrase("Merci M. Dupont, 12.50 € c'est ok."), "Merci M. Dupont, 12.50 € c'est ok.");
   assert.equal(uneLigneParPhrase("Déjà\nsur deux lignes."), "Déjà\nsur deux lignes.");
 });
+
+test("prix non négociable : la phrase suit l'interrupteur dans le texte, avant la liste des photos", () => {
+  const avec = "Jet Force Gemini, Nintendo 64.\nRemise en main propre ou envoi.\n\nPhotos :\n1. Face avant\n2. Dos";
+  const ferme = avecPrixFerme(avec, true);
+  assert.equal(ferme, "Jet Force Gemini, Nintendo 64.\nRemise en main propre ou envoi.\n" + PHRASE_PRIX_FERME + "\n\nPhotos :\n1. Face avant\n2. Dos");
+  assert.equal(avecPrixFerme(ferme, true), ferme);
+  assert.equal(avecPrixFerme(ferme, false), avec);
+  assert.equal(avecPrixFerme("Texte.\n" + PHRASE_PRIX_FERME, false), "Texte.");
+});
+
+test("prix non négociable : rattrapage des fiches en base et à l'enregistrement", async () => {
+  const { db } = await import("../server/db.mjs");
+  const { rattraperPrixFerme } = await import("../server/api.mjs");
+  db.prepare("INSERT OR IGNORE INTO users (id, email, pass, created) VALUES (900, 'pf@test.fr', 'x', '2026-01-01')").run();
+  const ins = db.prepare("INSERT INTO items (id, user_id, data, created, updated) VALUES (?, 900, ?, '2026-01-01', '2026-01-01')");
+  ins.run("pf1", JSON.stringify({ titre: "Jet Force Gemini", statut: "en_vente", prixFerme: true, texteAnnonce: "Super jeu.\n\nPhotos :\n1. Face", annonce: "https://www.leboncoin.fr/ad/jeux_video/1" }));
+  ins.run("pf2", JSON.stringify({ titre: "Mario", statut: "en_vente", prixFerme: false, texteAnnonce: "Super jeu." }));
+  ins.run("pf3", JSON.stringify({ titre: "Zelda", statut: "vendu", prixFerme: true, texteAnnonce: "Vendu." }));
+  const faits = rattraperPrixFerme();
+  assert.deepEqual(faits.map((x) => x.id), ["pf1"]);
+  const lire = (id) => JSON.parse(db.prepare("SELECT data FROM items WHERE id = ?").get(id).data).texteAnnonce;
+  assert.equal(lire("pf1"), "Super jeu.\n" + PHRASE_PRIX_FERME + "\n\nPhotos :\n1. Face");
+  assert.equal(lire("pf2"), "Super jeu.");
+  assert.equal(lire("pf3"), "Vendu.");
+  assert.equal(rattraperPrixFerme().length, 0);
+});
