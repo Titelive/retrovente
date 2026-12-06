@@ -432,6 +432,7 @@ struct MonCompte: View {
                         }
                     }
                     ProfilVendeur(appli: appli, info: $info)
+                    ReglagesOffres()
                     carte("Le Bon Coin", "bolt.fill") {
                         let branche = !(Stockage.partage.texte("cle") ?? "").isEmpty
                         Text(branche ? LocalizedStringKey("**Branché** : remplissage du dépôt et réponses IA aux acheteurs actifs.") : "Pas encore branché.").font(.callout)
