@@ -1533,7 +1533,7 @@ h2 .pro-bientot{margin-left:8px}
       <p id="aSous" style="color:var(--gris)">Connecte-toi pour retrouver tes articles.</p>
       <label class="f" id="lEmail">E-mail<input type="email" id="aEmail" autocomplete="email" required></label>
       <label class="f" id="lMdp">Mot de passe<input type="password" id="aMdp" autocomplete="current-password" minlength="8" required></label>
-      <label class="f" id="lAdr" hidden>Code postal et ville<input type="text" id="aAdr" maxlength="160" placeholder="ex. 54000 Nancy" autocomplete="postal-code"><small style="color:var(--gris)">Pour remplir l'adresse de tes annonces Le Bon Coin. Seule la ville est affichée aux acheteurs.</small></label>
+      <label class="f" id="lAdr" hidden>Code postal et ville<input type="text" id="aAdr" maxlength="160" placeholder="ex. 54000 Nancy" autocomplete="postal-code"><small style="color:var(--gris)">Pour remplir <strong>l'adresse de tes annonces</strong> Le Bon Coin. <strong>Seule la ville</strong> est affichée aux acheteurs.</small></label>
       <label class="f" id="lLbc" hidden>Ta page Le Bon Coin (facultatif)<input type="url" id="aLbc" inputmode="url" placeholder="https://www.leboncoin.fr/profile/…" autocomplete="url"></label>
       <label class="case" id="lCgv" hidden><input type="checkbox" id="aCgv"><span>J'accepte les <a href="/cgv/" target="_blank">conditions générales</a> et la <a href="/confidentialite/" target="_blank">politique de confidentialité</a>.</span></label>
       <p class="err" id="aErr" role="alert"></p>
@@ -1561,7 +1561,7 @@ h2 .pro-bientot{margin-left:8px}
       <input type="file" id="photoIn" accept="image/*" hidden>
     </div>
     <p class="ia-note" id="iaNote" hidden></p>
-    <div class="installe" id="installe" hidden><img src="/img/icone-512.png" alt="" width="44" height="44"><div><b>Installe RetroRevente sur ton téléphone</b><small id="installeTx">Une icône sur l'écran d'accueil, en plein écran, comme une vraie appli.</small></div><button class="btn petit" type="button" id="installeGo">Installer</button><button class="installe-x" type="button" id="installeX" aria-label="Plus tard">✕</button></div>
+    <div class="installe" id="installe" hidden><img src="/img/icone-512.png" alt="" width="44" height="44"><div><b>Installe RetroRevente sur ton téléphone</b><small id="installeTx">Une <strong>icône sur l'écran d'accueil</strong>, en plein écran, comme <strong>une vraie appli</strong>.</small></div><button class="btn petit" type="button" id="installeGo">Installer</button><button class="installe-x" type="button" id="installeX" aria-label="Plus tard">✕</button></div>
   </div>
   <section class="a-effacer" id="aEffacer" hidden aria-labelledby="tEffacer"></section>
   <div class="chiffres">
@@ -1600,7 +1600,7 @@ h2 .pro-bientot{margin-left:8px}
     <p class="vt-note" id="vtNote" hidden></p>
   </section>
   <section class="carte fisc" id="fisc" aria-labelledby="tFisc">
-    <header style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:baseline"><h3 id="tFisc">Seuil fiscal <span id="fAn"></span></h3><small style="color:var(--gris)">Les plateformes déclarent aux impôts les vendeurs à partir de 30 ventes ou 2 000 € par an. Un objet vendu plus de 5 000 € peut être imposé sur sa plus-value.</small></header>
+    <header style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:baseline"><h3 id="tFisc">Seuil fiscal <span id="fAn"></span></h3><small style="color:var(--gris)">Les plateformes <strong>déclarent aux impôts</strong> les vendeurs à partir de <strong>30 ventes ou 2 000 € par an</strong>. Un objet vendu plus de 5 000 € peut être imposé sur sa plus-value.</small></header>
     <div class="jauges" id="fJauges"></div>
     <p id="fMsg" style="font-size:14px"></p>
   </section>
@@ -1664,7 +1664,7 @@ h2 .pro-bientot{margin-left:8px}
     <div class="col g-champs">
       <section class="carte bloc dial" id="fDial" data-mo="ia" aria-labelledby="tDial">
         <header><h3 id="tDial"><span class="dial-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg></span>Dis-le à l'IA</h3></header>
-        <p class="dial-aide">Explique avec tes mots, la fiche et l'annonce se mettent à jour.</p>
+        <p class="dial-aide">Explique <strong>avec tes mots</strong>, la fiche et l'annonce <strong>se mettent à jour</strong>.</p>
         <div class="dial-sug" id="dSug"><button type="button">Code utilisé, poster inclus</button><button type="button">Raccourcis l'annonce</button><button type="button">Quel prix conseilles-tu ?</button></div>
         <div class="dial-fil" id="dFil" hidden aria-live="polite"></div>
         <form class="dial-in" id="dForm"><textarea id="dTexte" rows="1" maxlength="1500" placeholder="Écris à l'IA…" aria-label="Message à l'IA"></textarea><button class="btn" id="dEnv" type="submit" aria-label="Envoyer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></form>
@@ -1787,7 +1787,7 @@ h2 .pro-bientot{margin-left:8px}
 <!-- ========== Compte ========== -->
 <!-- ========== Trophées ========== -->
 <main class="app wrap vue" id="trophees" hidden>
-  <div class="tete"><div><p class="pixel">Trophées</p><h1 style="margin-top:8px">Ta salle des trophées</h1><p style="color:var(--gris);margin:8px 0 0">Débloque-les en vendant : chaque article, chaque vente compte.</p></div></div>
+  <div class="tete"><div><p class="pixel">Trophées</p><h1 style="margin-top:8px">Ta salle des trophées</h1><p style="color:var(--gris);margin:8px 0 0"><strong>Débloque-les en vendant</strong> : chaque article, <strong>chaque vente compte</strong>.</p></div></div>
   <section class="niv" data-niv="trophees" aria-label="Mon niveau"></section>
   <section class="tr-score"><div class="tr-jauge"><b id="trNb">0</b><small id="trSur">/ 0 débloqués</small></div><div class="tr-barre"><i id="trBarre"></i></div><p id="trProchain"></p></section>
   <div class="tr-groupes" id="trGroupes"></div>
@@ -1816,7 +1816,7 @@ h2 .pro-bientot{margin-left:8px}
     <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><h2>Version Pro <span class="pro-bientot">Bientôt</span></h2>
       <div class="bascule" role="group" aria-label="Période"><button type="button" data-p="mois" aria-pressed="true">Au mois</button><button type="button" data-p="an" aria-pressed="false">À l'année (−35 %)</button></div></div>
     <div class="offres">
-      <article class="offre" data-o="vendeur"><span class="pro-bientot">Bientôt</span><h3>Vendeur</h3><p class="p" data-mois="4,99 €<small> /mois</small>" data-an="39 €<small> /an</small>">4,99 €<small> /mois</small></p><ul><li>30 articles par mois</li><li>Annonce, prix et photo automatiques</li><li>Suivi des ventes et temps gagné</li></ul><button class="btn bientot" type="button" aria-disabled="true">Bientôt disponible</button></article>
+      <article class="offre" data-o="vendeur"><span class="pro-bientot">Bientôt</span><h3>Vendeur</h3><p class="p" data-mois="4,99 €<small> /mois</small>" data-an="39 €<small> /an</small>">4,99 €<small> /mois</small></p><ul><li>30 articles par mois</li><li>Annonce, prix et photo automatiques</li><li><strong>Suivi des ventes</strong> et temps gagné</li></ul><button class="btn bientot" type="button" aria-disabled="true">Bientôt disponible</button></article>
       <article class="offre" data-o="collectionneur"><span class="pro-bientot">Bientôt</span><h3>Collectionneur</h3><p class="p" data-mois="9,99 €<small> /mois</small>" data-an="79 €<small> /an</small>">9,99 €<small> /mois</small></p><ul><li>Articles illimités</li><li>Alerte de seuil fiscal</li><li>Export de tes ventes (tableur)</li></ul><button class="btn bientot" type="button" aria-disabled="true">Bientôt disponible</button></article>
       <article class="offre" data-o="pass"><span class="pro-bientot">Bientôt</span><h3>Pass Grand ménage</h3><p class="p">9,90 €<small> une fois</small></p><ul><li>Illimité pendant 30 jours</li><li>Tout Collectionneur inclus</li><li>Sans abonnement</li></ul><button class="btn bientot" type="button" aria-disabled="true">Bientôt disponible</button></article>
     </div>
@@ -1850,15 +1850,15 @@ h2 .pro-bientot{margin-left:8px}
   </section>
   <section class="carte zone" data-cg="vendeur" id="cVendeur" aria-labelledby="tVendeur">
     <h2 id="tVendeur">Mon profil de vendeur</h2>
-    <p class="pv-ia"><span aria-hidden="true">✦</span><span>L'IA s'en sert pour te proposer des réponses aux acheteurs qui te ressemblent : ton ton, ta façon de négocier, la main propre ou l'envoi.</span></p>
+    <p class="pv-ia"><span aria-hidden="true">✦</span><span>L'IA s'en sert pour te proposer des <strong>réponses aux acheteurs qui te ressemblent</strong> : ton ton, ta façon de négocier, la main propre ou l'envoi.</span></p>
     <div class="pv" id="pvCompte"></div>
     <div class="rangee"><button class="btn petit" type="button" id="pvGo">Enregistrer mon profil</button></div>
   </section>
   <section class="carte zone" data-cg="reglages" aria-labelledby="tPrefs">
     <h2 id="tPrefs">Paramètres</h2>
-    <label class="interrupteur"><input type="checkbox" id="pAnim" role="switch"><span class="piste" aria-hidden="true"></span><span><b>Animations</b><small>Apparitions, transitions et effets. Désactive-les si elles te gênent (réglage gardé sur cet appareil).</small></span></label>
+    <label class="interrupteur"><input type="checkbox" id="pAnim" role="switch"><span class="piste" aria-hidden="true"></span><span><b>Animations</b><small><strong>Apparitions, transitions et effets.</strong> Désactive-les si elles te gênent (réglage gardé sur cet appareil).</small></span></label>
     <label class="interrupteur" id="pDebugZone" hidden><input type="checkbox" id="pDebug" role="switch"><span class="piste" aria-hidden="true"></span><span><b>Menu de débogage</b><small>Affiche le Journal IA (réponses brutes de l'IA, durées, jetons). Réservé aux administrateurs, gardé sur cet appareil.</small></span></label>
-    <label class="interrupteur"><input type="checkbox" id="pSombre" role="switch"><span class="piste" aria-hidden="true"></span><span><b>Mode sombre</b><small>Aussi accessible avec le bouton soleil / lune du menu.</small></span></label>
+    <label class="interrupteur"><input type="checkbox" id="pSombre" role="switch"><span class="piste" aria-hidden="true"></span><span><b>Mode sombre</b><small>Aussi accessible avec le <strong>bouton soleil / lune</strong> du menu.</small></span></label>
     <div class="teintes" id="pTeinte">
       <p class="teintes-t"><b>Couleur du site</b><small id="pTeinteTx"></small></p>
       <div class="teintes-l" role="radiogroup" aria-label="Couleur du site">
@@ -1871,9 +1871,9 @@ h2 .pro-bientot{margin-left:8px}
   </section>
   <section class="carte zone" data-cg="extension" id="cExt">
     <h2>Extension Le Bon Coin</h2>
-    <p style="color:var(--gris)" id="cExtTx">L'extension RetroRevente pour Safari, Chrome et Firefox remplit tout seul chaque étape du dépôt d'annonce sur Le Bon Coin (titre, description, état, prix, photo) et propose des réponses types aux acheteurs. Tu relis et tu publies toi-même.</p>
+    <p style="color:var(--gris)" id="cExtTx">L'extension RetroRevente pour Safari, Chrome et Firefox <strong>remplit tout seul chaque étape</strong> du dépôt d'annonce sur Le Bon Coin (titre, description, état, prix, photo) et propose des réponses types aux acheteurs. Tu relis et tu publies toi-même.</p>
     <div class="rangee"><button class="btn" type="button" id="cExtCo">Connecter l'extension</button><button class="btn clair" type="button" id="cExtDeco" hidden>Déconnecter l'extension</button></div>
-    <div id="cExtCle" hidden><p id="cExtSafari" hidden style="font-size:14px;line-height:1.5;background:rgba(212,245,122,.12);border:1px solid rgba(212,245,122,.35);border-radius:12px;padding:10px 14px">Sur Safari, l'extension doit d'abord être autorisée sur ce site : clique sur l'icône <b>RetroRevente</b> de la barre d'outils, choisis <b>« Toujours autoriser sur ce site web »</b>, recharge la page puis clique à nouveau sur « Connecter l'extension ». (Ou : Safari → Réglages → Extensions → RetroRevente → <b>Modifier les sites web…</b> → retrorevente.fr : Autoriser.)</p><p style="font-size:14px;color:var(--gris)">Extension non détectée sur ce navigateur. Copie cette clé et colle-la dans l'extension (icône RetroRevente de la barre d'outils) :</p>
+    <div id="cExtCle" hidden><p id="cExtSafari" hidden style="font-size:14px;line-height:1.5;background:rgba(212,245,122,.12);border:1px solid rgba(212,245,122,.35);border-radius:12px;padding:10px 14px">Sur Safari, l'extension doit d'abord être autorisée sur ce site : clique sur l'icône <b>RetroRevente</b> de la barre d'outils, choisis <b>« Toujours autoriser sur ce site web »</b>, recharge la page puis clique à nouveau sur « Connecter l'extension ». (Ou : Safari → Réglages → Extensions → RetroRevente → <b>Modifier les sites web…</b> → retrorevente.fr : Autoriser.)</p><p style="font-size:14px;color:var(--gris)"><strong>Extension non détectée</strong> sur ce navigateur. <strong>Copie cette clé</strong> et colle-la dans l'extension (icône RetroRevente de la barre d'outils) :</p>
       <div class="rangee"><input type="text" id="cExtCleIn" readonly style="flex:1;min-width:0;font-family:monospace;font-size:13px"><button class="btn clair petit" type="button" id="cExtCopie">Copier</button></div></div>
   </section>
   <section class="carte zone" data-cg="donnees">
@@ -1907,7 +1907,7 @@ h2 .pro-bientot{margin-left:8px}
 <dialog id="dVendeur" aria-labelledby="tDVendeur"><form method="dialog">
   <p class="pixel" style="margin:0">Étape 2 sur 2</p>
   <h2 id="tDVendeur">Et toi, tu vends comment ?</h2>
-  <p style="margin:0;color:var(--gris);font-size:14.5px">Quelques clics pour que l'IA réponde aux acheteurs comme toi. Tu pourras tout changer dans Mon compte.</p>
+  <p style="margin:0;color:var(--gris);font-size:14.5px"><strong>Quelques clics</strong> pour que l'IA <strong>réponde aux acheteurs comme toi</strong>. Tu pourras tout changer dans Mon compte.</p>
   <div class="pv" id="pvIns"></div>
   <div class="pv-bas"><button class="btn" type="button" id="pvInsGo">C'est parti</button><button class="lien" value="x">Je ferai ça plus tard</button></div>
 </form></dialog>
@@ -1919,7 +1919,7 @@ h2 .pro-bientot{margin-left:8px}
 </form></dialog>
 <dialog id="dTemps" aria-labelledby="tTemps"><form method="dialog">
   <h2 id="tTemps" style="margin:0">Ton temps gagné</h2>
-  <p style="margin:0;color:var(--gris);font-size:14.5px">Chacun a sa méthode : indique combien de minutes chaque étape te prendrait sans RetroRevente. Le compteur se recalcule tout de suite.</p>
+  <p style="margin:0;color:var(--gris);font-size:14.5px">Chacun a sa méthode : indique <strong>combien de minutes</strong> chaque étape te prendrait sans RetroRevente. Le compteur <strong>se recalcule tout de suite</strong>.</p>
   <div class="tps-l" id="tpsL"></div>
   <p class="tps-tot" id="tpsTot"></p>
   <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:space-between"><button class="lien" type="button" id="tpsRaz">Valeurs par défaut</button><button class="btn" value="ok">C'est bon</button></div>
@@ -1949,7 +1949,7 @@ h2 .pro-bientot{margin-left:8px}
 </form></dialog>
 <dialog id="dSuppr"><form method="dialog">
   <h2>Supprimer ton compte ?</h2>
-  <p style="color:var(--gris)">Tous tes articles, photos et statistiques seront effacés définitivement.</p>
+  <p style="color:var(--gris)">Tous tes articles, photos et statistiques seront <strong>effacés définitivement</strong>.</p>
   <label class="f">Ton mot de passe pour confirmer<input type="password" id="sMdp" autocomplete="current-password"></label>
   <p class="err" id="sErr"></p>
   <div class="rangee"><button class="btn" type="button" id="sGo">Tout supprimer</button><button class="btn clair" value="x">Annuler</button></div>
@@ -2001,7 +2001,7 @@ h2 .pro-bientot{margin-left:8px}
   <input type="file" id="camIn" accept="image/*" capture="environment" hidden><input type="file" id="camGalIn" accept="image/*" multiple hidden>
 </div>
 <div class="barre-lot" id="barreLot" hidden role="region" aria-label="Composer un lot">
-    <div class="bl-tx"><b id="blN">Choisis les articles</b><small id="blPx">Touche au moins 2 articles à vendre ensemble.</small></div>
+    <div class="bl-tx"><b id="blN">Choisis les articles</b><small id="blPx">Touche <strong>au moins 2 articles</strong> à vendre ensemble.</small></div>
     <div class="bl-bt"><button class="btn clair petit" type="button" id="blAnnul">Annuler</button><button class="btn jaune petit" type="button" id="blOk" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="m3 8 9 5 9-5M12 13v8"/></svg><span id="blOkTx">Créer le lot</span></button></div>
   </div>
 <div id="toast" role="status" aria-live="polite"></div>
@@ -2017,7 +2017,7 @@ h2 .pro-bientot{margin-left:8px}
         <a class="btn" id="fLbc" href="https://www.leboncoin.fr/deposer-une-annonce" target="_blank" rel="noopener"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg><span class="pc-seul">Ouvrir Le Bon Coin (nouvel onglet)</span><span class="mob-seul">Ouvrir l'appli Le Bon Coin</span></a>
         <ol class="lbc-etapes" id="lbcEtapes"></ol>
         <div class="lbc-bas"><span id="lbcProg">0 / 6 copiés</span><button class="pl" type="button" id="fCopie"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>Tout copier d'un coup</button></div>
-        <p id="fLbcExt" hidden>Extension installée : sur la page de dépôt Le Bon Coin, chaque écran se remplit tout seul. Tu relis et tu publies.</p>
+        <p id="fLbcExt" hidden><strong>Extension installée</strong> : sur la page de dépôt Le Bon Coin, <strong>chaque écran se remplit tout seul</strong>. Tu relis et tu publies.</p>
       </section>
 </div>
 <div class="lbc-feuille" id="ebayFeuille" hidden><div class="lbc-fond" data-ferme></div>
@@ -2028,7 +2028,7 @@ h2 .pro-bientot{margin-left:8px}
         <a class="btn" id="fEbay" href="https://www.ebay.fr/sl/prelist/suggest" target="_blank" rel="noopener"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg><span id="fEbayTx"><span class="pc-seul">Créer l'annonce sur eBay</span><span class="mob-seul">Créer sur eBay</span></span></a>
         <ol class="lbc-etapes" id="ebayEtapes"></ol>
         <div class="lbc-bas"><span id="ebayProg">0 / 7 faits</span><button class="pl" type="button" id="fCopieEbay"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>Tout copier d'un coup</button></div>
-        <p class="lbc-astuce">Une fois l'annonce en ligne, colle son lien dans la fiche (onglet L'annonce). Avec l'extension, il est repris tout seul depuis « Mes ventes » d'eBay, et l'IA t'aide à répondre aux acheteurs dans la messagerie eBay.</p>
+        <p class="lbc-astuce">Une fois l'annonce en ligne, <strong>colle son lien</strong> dans la fiche (onglet L'annonce). Avec l'extension, il est repris tout seul depuis « Mes ventes » d'eBay, et l'IA t'aide à répondre aux acheteurs dans la messagerie eBay.</p>
       </section>
 </div>
 <div class="fab-save" id="fabSave" hidden><button class="btn clair fab-liste" type="button" id="fListe"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 18l-6-6 6-6"/></svg><span>Mes articles</span></button><button class="btn sombre" type="button" id="fLbcBt" aria-label="Publier sur Le Bon Coin" aria-expanded="false" aria-controls="lbcFeuille"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg><span>Le Bon Coin</span><b class="fab-prog" id="fLbcProg" hidden></b></button><button class="btn sombre" type="button" id="fEbayBt" aria-label="Publier sur eBay" aria-expanded="false" aria-controls="ebayFeuille"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg><span>eBay</span><b class="fab-prog" id="fEbayProg" hidden></b></button><button class="btn" type="button" id="fSave"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><path d="M17 21v-8H7v8M7 3v5h8"/></svg><span>Enregistrer</span></button></div>
@@ -4005,7 +4005,7 @@ function majChoix(){var n=CHOIX.ids.length,lot=CHOIX.lot;
     if(l.length<restants.length)toast(MAX_LOT+" articles au plus dans un lot : les "+l.length+" premiers sont sélectionnés.","bad");dessiner();majChoix()};
   var ba=$("choixAucun");if(ba)ba.onclick=function(){CHOIX.ids=[];dessiner();majChoix()};
   var pb=$("choixPetits");if(pb)pb.onclick=function(){petits.forEach(function(o){CHOIX.ids.push(o.id)});dessiner();majChoix()};
-  if(n<2){$("blPx").textContent=n?"Ajoute au moins un autre article.":"Touche au moins 2 articles à vendre ensemble.";return}
+  if(n<2){$("blPx").textContent=n?"Ajoute au moins un autre article.":"Touche <strong>au moins 2 articles</strong> à vendre ensemble.";return}
   var som=CHOIX.ids.reduce(function(a,id){return a+(valeur(parId(id))||0)},0);$("blPx").innerHTML="À l'unité : "+eur(Math.round(som))+" · calcul du prix du lot…";
   clearTimeout(COTE_T);var k=++COTE_N;COTE_T=setTimeout(function(){if(!CHOIX)return;api("POST","/api/lots/cote",{articles:CHOIX.ids,theme:themeChoix()}).then(function(j){if(k!==COTE_N||!CHOIX)return;var c=j.cote;
     $("blPx").innerHTML=c.conseille!=null?'En lot : <b>'+eur(c.conseille)+'</b>'+(c.conseille<Math.round(c.somme)?' <s>'+eur(Math.round(c.somme))+'</s>':'')+' · '+(c.ajust>0?"+"+Math.round(c.ajust*100)+" %, série complète":"−"+Math.round(c.remise*100)+" %")+(c.sansPrix?' · '+pluriel(c.sansPrix,"article")+' sans prix':''):'Ces articles n\'ont pas encore de prix : tu fixeras celui du lot sur sa fiche.'}).catch(function(){})},180)}
