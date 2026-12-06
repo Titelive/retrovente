@@ -1,0 +1,75 @@
+// Annonces : pas de phrase toute faite inventée par l'IA (étiquette, « sans jaunissement », doublons). Sans réseau.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+
+process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), "rr-p-"));
+process.env.IA_FAKE = "1";
+const { sansPhrasesInventees, etiquetteImpossible, etiquetteIncertaine } = await import("../server/ia.mjs");
+const { corrigerPhrasesToutesFaites } = await import("../server/api.mjs");
+const { db } = await import("../server/db.mjs");
+
+const PAK = `Memory Expansion Pak sur Nintendo 64, version japonaise (NTSC-J, NUS-007).
+Accessoire seul, d'origine, testé et fonctionnel, sans boîte ni notice.
+Étiquette propre et bien lisible, plastique sans jaunissement.
+Accessoire d'origine (pas une copie), testé et fonctionnel.
+Remise en main propre ou envoi.
+Prix ferme, non négociable.
+
+Photos :
+1. Vue de face : texte moulé net
+2. Connecteur : contacts propres`;
+
+test("Expansion Pak : ni étiquette, ni « sans jaunissement », ni doublon ; prix ferme et photos gardés", () => {
+  const v = { titre: "Memory Expansion Pak", categorie: "accessoires", plateforme: "Nintendo 64", etat: "tres_bon" };
+  assert.ok(etiquetteImpossible(v));
+  assert.equal(sansPhrasesInventees(PAK, { sansEtiquette: true, etat: "tres_bon" }), `Memory Expansion Pak sur Nintendo 64, version japonaise (NTSC-J, NUS-007).
+Accessoire seul, d'origine, testé et fonctionnel, sans boîte ni notice.
+Très bon état.
+Remise en main propre ou envoi.
+Prix ferme, non négociable.
+
+Photos :
+1. Vue de face : texte moulé net
+2. Connecteur : contacts propres`);
+});
+
+test("cartouche : l'étiquette reste, l'absence de jaunissement n'est jamais affirmée", () => {
+  const t = "Conker's Bad Fur Day sur Nintendo 64.\nÉtiquette propre et bien lisible, cartouche en bon état, plastique non jauni.\nRemise en main propre ou envoi.";
+  assert.equal(sansPhrasesInventees(t, { etat: "bon" }), "Conker's Bad Fur Day sur Nintendo 64.\nÉtiquette propre et bien lisible, cartouche en bon état.\nRemise en main propre ou envoi.");
+  // un jaunissement réel, lui, est dit
+  assert.equal(sansPhrasesInventees("Plastique légèrement jauni.", {}), "Plastique légèrement jauni.");
+  assert.ok(!etiquetteImpossible({ categorie: "jeux", plateforme: "Nintendo 64" }));
+  assert.ok(etiquetteImpossible({ categorie: "jeux", plateforme: "PlayStation 2" }));
+  assert.ok(etiquetteImpossible({ categorie: "consoles", plateforme: "Nintendo 64" }));
+  assert.ok(etiquetteIncertaine({ categorie: "accessoires", titre: "Rumble Pak" }) && !etiquetteImpossible({ categorie: "accessoires", titre: "Rumble Pak" }));
+});
+
+test("ligne d'état retirée : l'état de la fiche n'est pas répété s'il est déjà dit", () => {
+  assert.equal(sansPhrasesInventees("Jeu.\nBon état général.\nÉtiquette propre, plastique sans jaunissement.\nRemise.", { sansEtiquette: true, etat: "bon" }), "Jeu.\nBon état général.\nRemise.");
+  assert.equal(sansPhrasesInventees("A.\nA.\nB.", {}), "A.\nB.");
+});
+
+test("fiches en base : corrigées une fois, sans toucher aux annonces publiées ni aux ventes", () => {
+  db.prepare("INSERT OR IGNORE INTO users (id, email, pass, created) VALUES (901, 'ph@test.fr', 'x', '2026-01-01')").run();
+  const ins = db.prepare("INSERT INTO items (id, user_id, data, created, updated) VALUES (?, 901, ?, '2026-01-01', '2026-01-01')");
+  const pak = { titre: "Memory Expansion Pak", categorie: "accessoires", plateforme: "Nintendo 64", etat: "tres_bon", statut: "en_vente", prixFerme: true, texteAnnonce: PAK, notes: "Étiquette bien lisible, aucune rayure notable sur la photo, pas de boîte ni de notice." };
+  ins.run("ph1", JSON.stringify(pak));
+  ins.run("ph2", JSON.stringify({ ...pak, titre: "Expansion Pak publié", annonce: "https://www.leboncoin.fr/ad/consoles/123" }));
+  ins.run("ph3", JSON.stringify({ ...pak, titre: "Expansion Pak vendu", statut: "vendu" }));
+  ins.run("ph4", JSON.stringify({ titre: "Rumble Pak", categorie: "accessoires", statut: "en_vente", texteAnnonce: "Rumble Pak.\nÉtiquette propre.\nRemise.", photos: [{ id: "p0", legende: "Vue de face : étiquette propre" }] }));
+  const r = corrigerPhrasesToutesFaites();
+  assert.deepEqual(r.faits.map((x) => x.id), ["ph1"]);
+  assert.deepEqual(r.publiees.map((x) => x.id), ["ph2"]);
+  const lire = (id) => JSON.parse(db.prepare("SELECT data FROM items WHERE id = ?").get(id).data);
+  assert.ok(!/tiquette|jaunissement/.test(lire("ph1").texteAnnonce.split("Photos :")[0]));
+  assert.equal(lire("ph1").texteAnnonce.match(/testé et fonctionnel/g).length, 1);
+  assert.ok(lire("ph1").texteAnnonce.includes("Prix ferme, non négociable."));
+  assert.equal(lire("ph1").notes, "Aucune rayure notable sur la photo, pas de boîte ni de notice.");
+  assert.equal(lire("ph2").texteAnnonce, PAK);
+  assert.equal(lire("ph3").texteAnnonce, PAK);
+  assert.equal(lire("ph4").texteAnnonce, "Rumble Pak.\nÉtiquette propre.\nRemise.");
+  assert.equal(corrigerPhrasesToutesFaites(), null);   // une seule fois
+});

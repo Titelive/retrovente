@@ -226,7 +226,8 @@ ${CADRE_CONSIGNE},
 Jeu en loose : cartouche seule, d'origine, testée et fonctionnelle, sans boîte ni notice.
 Étiquette propre et bien lisible, cartouche en bon état.
 Remise en main propre ou envoi. »
-Ligne 1 : nom, console, version et référence si elle est lisible sur la photo ; pour une version d'un autre pays que la France, dis-le (« version allemande ») et, si les langues lues sur la boîte comprennent le français, ajoute « entièrement en français » et, pour une console sans zone (Switch, PS4, PS5, Xbox One et Series), « compatible avec toutes les consoles françaises ». Ligne 2 : ce qui est fourni (« Jeu en loose : cartouche seule » ou « disque seul », « En boîte : … sans notice », « Complet en boîte (CIB) : boîte, notice et cartouche ») avec toujours « d'origine, testé(e) et fonctionnel(le) » accordé avec cartouche, disque ou console. ${TESTE_JEU} ${CODE_PHOTO} Ligne 3 : l'état visible et un défaut s'il y en a (dont « plastique légèrement jauni » ou « plastique nettement jauni » si c'est le cas ; ne parle de jaunissement que pour une cartouche, une console ou une manette, jamais pour un boîtier). Ne parle de film plastique, de blister ou de « neuf » que si le blister se voit clairement. Ligne 4 : « Remise en main propre ou envoi. » ${CERTAIN})
+Cet exemple est celui d'une cartouche : n'en recopie jamais les phrases telles quelles, décris CET objet d'après CETTE photo. Pour un accessoire : « Accessoire seul, d'origine, testé et fonctionnel, sans boîte ni notice. ».
+Ligne 1 : nom, console, version et référence si elle est lisible sur la photo ; pour une version d'un autre pays que la France, dis-le (« version allemande ») et, si les langues lues sur la boîte comprennent le français, ajoute « entièrement en français » et, pour une console sans zone (Switch, PS4, PS5, Xbox One et Series), « compatible avec toutes les consoles françaises ». Ligne 2 : ce qui est fourni (« Jeu en loose : cartouche seule » ou « disque seul », « En boîte : … sans notice », « Complet en boîte (CIB) : boîte, notice et cartouche ») avec toujours « d'origine, testé(e) et fonctionnel(le) » accordé avec cartouche, disque ou console. ${TESTE_JEU} ${CODE_PHOTO} Ligne 3 : l'état visible et un défaut s'il y en a (dont « plastique légèrement jauni » ou « plastique nettement jauni » si c'est le cas ; ne parle de jaunissement que pour une cartouche, une console ou une manette en plastique gris ou blanc, jamais pour un boîtier ni pour un plastique noir ou de couleur, et n'écris jamais « sans jaunissement » ni « non jauni »). Ne parle de l'étiquette que si un autocollant illustré est réellement collé sur l'objet et se voit sur la photo : un accessoire (Expansion Pak, Rumble Pak, câble, manette…), une console ou un disque n'en ont souvent pas, et un texte moulé ou gravé dans le plastique n'est pas une étiquette. N'écris jamais deux fois la même information (« d'origine, testé et fonctionnel » une seule fois). Ne parle de film plastique, de blister ou de « neuf » que si le blister se voit clairement. Ligne 4 : « Remise en main propre ou envoi. » ${CERTAIN})
 ${consigneCarte()}
 ${consigneFilm()}${indice === "films" ? `
 Le vendeur a précisé que c'est un film (Blu-Ray, Blu-Ray 4K UHD, DVD ou VHS) : la catégorie est « films », sauf si la photo montre clairement autre chose.` : ""}
@@ -247,7 +248,8 @@ Un premier essai n'a pas reconnu l'objet. Regarde attentivement la photo (titre,
   return {
     ...carte,
     titre: txt(o.titre, 160), categorie: parmi(o.categorie, CATEGORIES, "autres"), plateforme: txt(o.plateforme, 60), region: txt(o.region, 30),
-    etat: parmi(o.etat, ETATS, ""), contenu: parmi(o.contenu, CONTENUS, ""), remarques: affirme(txt(o.remarques, 300)), particularites: (Array.isArray(o.particularites) ? o.particularites : []).map((x) => txt(x, 80)).filter(Boolean).slice(0, 5), annonce: titreSansVersion(txt(o.annonce, 100)), description: testeSurJeu(affirme(txt(o.description, 1500))), cadre: cadreDe(o.cadre), rotation: [0, 90, 180, 270].includes(Number(o.rotation)) ? Number(o.rotation) : 0,
+    etat: parmi(o.etat, ETATS, ""), contenu: parmi(o.contenu, CONTENUS, ""), remarques: sansPhrasesInventees(affirme(txt(o.remarques, 300)), { sansEtiquette: etiquetteImpossible(o) }), particularites: (Array.isArray(o.particularites) ? o.particularites : []).map((x) => txt(x, 80)).filter(Boolean).slice(0, 5), annonce: titreSansVersion(txt(o.annonce, 100)),
+    description: sansPhrasesInventees(testeSurJeu(affirme(txt(o.description, 1500))), { sansEtiquette: etiquetteImpossible(o), etat: parmi(o.etat, ETATS, "") }), cadre: cadreDe(o.cadre), rotation: [0, 90, 180, 270].includes(Number(o.rotation)) ? Number(o.rotation) : 0,
     ...(sansNotice(o.plateforme) && o.contenu === "boite" ? { contenu: "complet" } : {}),
     ...(o.categorie === "cartes" ? { contenu: "", etat: parmi(o.etat, ETATS, "") || ETAT_LBC_DE_CARTE[carte.etatCarte] || "" } : {}),
     ...(o.categorie === "films" ? { contenu: "", plateforme: carte.plateforme } : {}),
@@ -754,6 +756,7 @@ export async function legender(photos, v = {}, trace = null, progres = () => {})
   const vues = objet ? "« Vue de face », « Dos », « Boîtier de charge ouvert », « Écouteurs », « Coussinets », « Arceau », « Écran allumé », « Bracelet », « Connecteur de charge », « Numéro de série masqué », « Boîte d'origine », « Contenu de la boîte », « Accessoires »…"
     : film ? "« Jaquette, face avant », « Dos de la jaquette », « Tranche », « Intérieur du boîtier », « Disque », « Disques », « Steelbook, face avant », « Steelbook, dos », « Fourreau », « Livret », « Contenu du coffret »…"
     : carte ? "« Recto », « Verso », « Coin supérieur gauche », « Bord droit », « Surface holo », « Étiquette de gradation », « Boîtier gradé, dos »…"
+    : v.categorie === "accessoires" || v.categorie === "consoles" ? "« Vue de face », « Dos », « Dessus », « Dessous », « Connecteur », « Tranche », « Boutons », « Câble », « Boîte, face avant », « Notice »… (ne parle d'étiquette que si un autocollant est réellement collé : un texte moulé dans le plastique n'en est pas une)"
     : "pour une cartouche (Nintendo 64, Super Nintendo, Game Boy…) : « Face avant » = côté avec la grande étiquette illustrée, « Dos » = côté opposé, « Connecteur », « Tranche », « Dessus » ; pour un jeu en boîtier (Switch, DS, PlayStation, Xbox, GameCube…) : « Jaquette, face avant », « Jaquette, dos », « Tranche gauche », « Tranche droite », « Tranche du haut », « Tranche du bas », « Intérieur du boîtier », « Cartouche » ou « Disque » ; « Boîte, face avant », « Boîte, dos », « Notice »…";
   const defauts = objet ? "rayure sur l'écran ou la coque, trace d'usure, coussinet abîmé ou décollé, bracelet usé, saleté dans les grilles, fissure, bosse…" : film ? "rayure sur le disque, boîtier fendu, jaquette décolorée, steelbook rayé ou cabossé, étiquette de prix…" : carte ? "point blanc sur un bord, coin émoussé, rayure sur l'holo, pli, centrage décalé…" : "rayure, étiquette décollée, coin abîmé, plastique jauni (un gris ou un blanc d'origine qui tire sur le jaune ou le beige, sans que la lumière de la photo l'explique : « plastique légèrement jauni » ou « plastique nettement jauni »)…";
   // Une requête par photo (en parallèle) : la légende ne peut pas être attribuée à une autre photo.
@@ -1397,6 +1400,9 @@ Règles :
 - Réponds en français, en tutoyant, en une à trois phrases simples. Dis ce que tu as changé.
 - Ce que dit le vendeur sur son objet est vrai : reporte-le dans les champs concernés ET dans texteAnnonce, pour que tout reste cohérent.
 - Quand tu modifies texteAnnonce, garde son style et tout ce qui reste vrai ; renvoie le texte complet. N'ajoute aucune information que le vendeur ou la fiche ne donne pas. N'emploie jamais « apparemment », « semble », « probablement », « a priori », « visible » ni « apparent ». Dans l'état décrit, ne parle pas du décor d'origine (couleurs, bandeau, logos imprimés) et n'appelle pas « étiquette » une jaquette ou un boîtier imprimé : seuls les autocollants réellement collés sont des étiquettes.
+- N'affirme rien que la fiche, le vendeur ou les légendes de ses photos ne disent pas, même si c'est une formule habituelle d'annonce : pas d'« étiquette propre et bien lisible » si personne n'a parlé d'étiquette (un accessoire comme l'Expansion Pak, une console ou un disque n'en ont pas forcément), jamais « sans jaunissement » ni « non jauni » (on ne parle du jaunissement que s'il y en a, et jamais pour un plastique noir ou de couleur). Adapte chaque phrase au type d'objet : « Accessoire seul » pour un accessoire, « cartouche » seulement pour une cartouche.
+- Chaque information une seule fois : « d'origine, testé et fonctionnel » n'apparaît qu'une fois dans texteAnnonce, jamais dans deux lignes.
+- Garde telle quelle la ligne « Prix ferme, non négociable. » si elle y est.
 - Sur Switch, Switch 2, PS5 et Xbox Series, il n'y a pas de notice papier : n'en parle jamais (ni « sans notice »).
 - ${TESTE_JEU}
 - Garde le nom officiel du jeu avec ses majuscules d'origine (« Definitive Edition », pas « definitive Edition »).
@@ -1410,7 +1416,13 @@ Règles :
 Réponds uniquement par un objet JSON : {"reponse": "…", "changements": {"champ": valeur, …}}`;
   const o = await claude([{ type: "text", text: prompt }], { max: 2500, timeout: 60000 });
   if (!o || typeof o.reponse !== "string") throw new IaError("Je n'ai pas compris, reformule ton message.");
-  return { reponse: affirme(txt(o.reponse, 800)) || "C'est fait.", changements: changementsSurs(o.changements) };
+  const ch = changementsSurs(o.changements);
+  if (ch.texteAnnonce) {
+    // étiquette : gardée seulement si le vendeur (ou la légende d'une de ses photos) en a parlé
+    const v = { ...f, ...ch }, ditEtiquette = l.some((m) => m.role === "vendeur" && /[ée]tiquette/i.test(m.texte));
+    ch.texteAnnonce = sansPhrasesInventees(ch.texteAnnonce, { sansEtiquette: (etiquetteImpossible(v) || etiquetteIncertaine(v)) && !ditEtiquette, etat: v.etat || "" });
+  }
+  return { reponse: affirme(txt(o.reponse, 800)) || "C'est fait.", changements: ch };
 }
 
 /* ===== Lots =====
@@ -1535,4 +1547,54 @@ Réponds uniquement par un objet JSON {"Libellé exact du champ": "valeur" ou ["
     else if (typeof v === "string" || typeof v === "number") { const s = txt(v, 65); if (s) out[c.nom] = s; }
   }
   return out;
+}
+
+/* ===== Pas de phrase toute faite dans une annonce =====
+   L'IA reprenait l'exemple de la consigne (« Étiquette propre et bien lisible ») et ajoutait « plastique sans jaunissement »
+   pour des objets qui n'ont ni étiquette (Expansion Pak, disque) ni plastique qui jaunit (plastique noir). Filet de sécurité :
+   - « sans jaunissement », « non jauni », « aucun jaunissement » : jamais affirmé (on parle du jaunissement seulement s'il y en a) ;
+   - « étiquette » retirée quand l'objet n'en a pas (accessoire, console, jeu sur disque), sauf si le vendeur ou une photo en parle ;
+   - une même information écrite deux fois (« d'origine, testé et fonctionnel ») n'est gardée qu'une fois.
+   Le bloc « Photos : » et « Prix ferme, non négociable. » ne sont jamais touchés. */
+const NEG_JAUNI = /\b(?:sans|aucun|aucune|pas de|pas d'|non|ni)\s+(?:trace\s+de\s+|signe\s+de\s+)?jaun|\bpas\s+(?:du\s+tout\s+)?jauni|\bjamais\s+jauni|\bn'a\s+pas\s+jauni/i;
+const ETIQUETTE = /[ée]tiquette/i;
+export const SUR_DISQUE = /playstation|\bps ?[1-5]\b|\bpsx\b|\bps one\b|\bpsp\b|game ?cube|dreamcast|saturn|mega[- ]?cd|sega cd|xbox|\bwii\b|wii u|\b3do\b|neo ?geo cd|pc engine cd/i;
+// Étiquette collée : jamais sur une console, un jeu sur disque ou un Expansion Pak (texte moulé dans le plastique noir) ;
+// un autre accessoire peut en avoir une (Controller Pak, Rumble Pak) : seule une photo ou le vendeur le dit.
+export const etiquetteImpossible = (v = {}) => v.categorie === "consoles" || (v.categorie === "jeux" && SUR_DISQUE.test(String(v.plateforme || ""))) || /expansion pak|memory expansion/i.test(String(v.titre || ""));
+export const etiquetteIncertaine = (v = {}) => v.categorie === "accessoires";
+const LIGNE_ORIGINE = /^(?:Jeu|Console|Accessoire|Produit|Cartouche|Disque)\s+d'origine(?:\s*\(pas une copie\))?,?\s+(?:testée?s?\s+et\s+fonctionnel(?:le)?s?|non testée?)\.?$/i;
+const FRAG_ORIGINE = /d'origine(?:\s*\(pas une copie\))?,\s+(?:testée?s?\s+et\s+fonctionnel(?:le)?s?|non testée?)/i;
+const PRIX_FERME = /^\s*Prix ferme, non n[ée]gociable\.?\s*$/i;
+const cle = (l) => l.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+const ETAT_PHRASE = { neuf: "Neuf.", tres_bon: "Très bon état.", bon: "Bon état.", correct: "État correct.", pieces: "Pour pièces." };
+export function sansPhrasesInventees(t, { sansEtiquette = false, etat = "" } = {}) {
+  const s = String(t || "");
+  if (!s.trim()) return s;
+  const m = /\n*Photos :\n(?:\d+\. [^\n]*(?:\n|$))*\s*$/.exec(s);
+  const corps = m ? s.slice(0, m.index) : s, photos = m ? m[0] : "";
+  const ligne = (l) => {
+    if (PRIX_FERME.test(l) || !l.trim()) return l;
+    const fin = /[.!]\s*$/.test(l) ? "." : "";
+    const parts = l.trim().replace(/[.!]\s*$/, "").split(/\s*,\s*/);
+    const garde = parts.filter((x) => !NEG_JAUNI.test(x) && !(sansEtiquette && ETIQUETTE.test(x)));
+    if (garde.length === parts.length) return l;
+    if (!garde.length) return null;
+    // « Étiquette propre et bien lisible, plastique sans jaunissement » sur la même ligne qu'une autre phrase : on recolle le reste
+    let c = garde.join(", ");
+    if (parts[0] !== garde[0]) c = c.charAt(0).toUpperCase() + c.slice(1);
+    return c + fin;
+  };
+  let l = corps.split("\n").map(ligne);
+  // une ligne d'état retirée en entier : l'état de la fiche la remplace, s'il n'est pas déjà dit ailleurs
+  const vide = l.indexOf(null);
+  if (vide >= 0 && ETAT_PHRASE[etat] && !l.some((x) => x && /(?:^|[^\p{L}])(?:état|neuf|neuve|pour pièces)(?![\p{L}])/iu.test(x) && !PRIX_FERME.test(x))) l[vide] = ETAT_PHRASE[etat];
+  l = l.filter((x) => x !== null);
+  // « d'origine, testé et fonctionnel » déjà dit dans une phrase : la ligne qui le répète seule est retirée
+  if (l.some((x) => FRAG_ORIGINE.test(x) && !LIGNE_ORIGINE.test(x.trim()))) l = l.filter((x) => !LIGNE_ORIGINE.test(x.trim()));
+  // deux lignes identiques : une seule
+  const vus = new Set();
+  l = l.filter((x) => { const k = cle(x); if (!k) return true; if (vus.has(k)) return false; vus.add(k); return true; });
+  const out = l.join("\n").replace(/\n{3,}/g, "\n\n").replace(/^\n+/, "").replace(/\s+$/, "");
+  return photos ? out + (out ? "\n\n" : "") + photos.replace(/^\n+/, "") : out;
 }
