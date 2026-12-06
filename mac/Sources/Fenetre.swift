@@ -49,6 +49,8 @@ final class Fenetre: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDeleg
     private let chargement = Chargement()
     private var observations: [NSKeyValueObservation] = []
     private var fenetresSurgissantes: [NSWindow: WKWebView] = [:]
+    /// Suit l'apparence de la fenêtre pour les capsules de verre de la barre du haut.
+    private var apparenceBarre: NSKeyValueObservation?
     private lazy var compte = BulleCompte(fenetre: self)
 
     override init() {
@@ -459,7 +461,14 @@ final class Fenetre: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDeleg
         cloche = Cloche(fenetre: self)
         var droite: NSView = pile([cloche.bouton, boutonApparence, precedent, suivant, recharger], espace: 2)
         #if compiler(>=6.2)
-        if #available(macOS 26.0, *) { rubriques = capsuleDeVerre(rubriques); droite = capsuleDeVerre(droite) }
+        if #available(macOS 26.0, *) {
+            rubriques = capsuleDeVerre(rubriques); droite = capsuleDeVerre(droite)
+            // Le verre prend l'apparence de la fenêtre (et non celle de la page dessous) : en sombre, texte blanc sur verre sombre.
+            let capsules = [rubriques, droite]
+            let suivre: (NSWindow) -> Void = { w in capsules.forEach { $0.appearance = w.effectiveAppearance } }
+            suivre(fenetre)
+            apparenceBarre = fenetre.observe(\.effectiveAppearance) { w, _ in DispatchQueue.main.async { suivre(w) } }
+        }
         #endif
         for v in [barreLaterale, rubriques, droite] as [NSView] { v.translatesAutoresizingMaskIntoConstraints = false; barre.addSubview(v) }
         margeFeux = barreLaterale.leadingAnchor.constraint(equalTo: barre.leadingAnchor, constant: 84)

@@ -18,6 +18,16 @@ enum Charte {
     static var texte: NSColor { verre ? .labelColor : encre }
     /// Or des icônes : plus soutenu sur verre clair pour rester lisible.
     static let orIcone = NSColor.systemBlue
+    /// Une couleur pour le clair, une pour le sombre.
+    static func dyn(_ clair: NSColor, _ sombre: NSColor) -> NSColor {
+        NSColor(name: nil) { a in a.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? sombre : clair }
+    }
+    /// Texte des onglets sur le verre : noir encre en clair, blanc en sombre (jamais de gris, contraste fort).
+    static let texteVerre = dyn(rvb(0x1C1C1C), .white)
+    /// Icônes des onglets non choisis : bleu soutenu en clair, bleu ciel en sombre.
+    static let iconeVerre = dyn(rvb(0x1F5FD6), rvb(0x9EC2FF))
+    /// Voile du verre de la barre : il garde le texte lisible quel que soit ce qui défile dessous.
+    static let voileVerre = dyn(NSColor.white.withAlphaComponent(0.45), rvb(0x0D1017, 0.62))
 
     static func police(_ taille: CGFloat, _ graisse: NSFont.Weight = .semibold) -> NSFont {
         let f = NSFont.systemFont(ofSize: taille, weight: graisse)
@@ -75,9 +85,9 @@ final class Bouton: NSView {
 
     private func majCouleurs() {
         if Charte.verre {
-            // Comme les barres d'outils de macOS : icônes grises, l'onglet affiché en bleu.
-            icone.contentTintColor = actif ? Charte.orIcone : .secondaryLabelColor
-            texte?.textColor = .labelColor
+            // Onglet affiché : pastille bleue pleine, texte et icône blancs. Les autres : texte encre (blanc en sombre), icône bleue.
+            icone.contentTintColor = actif ? .white : Charte.iconeVerre
+            texte?.textColor = actif ? .white : Charte.texteVerre
             texte?.font = Charte.police(13, actif ? .bold : .semibold)
         } else {
             icone.contentTintColor = actif ? Charte.orClair : Charte.or
@@ -94,12 +104,12 @@ final class Bouton: NSView {
         }
     }
     private func dessinerFond() {
-        let fond: NSColor? = actif ? Charte.or.withAlphaComponent(appui ? 0.26 : 0.18)
+        let fond: NSColor? = actif ? (Charte.verre ? Charte.or.withAlphaComponent(appui ? 0.85 : 1) : Charte.or.withAlphaComponent(appui ? 0.26 : 0.18))
             : appui ? Bouton.voile.withAlphaComponent(0.14) : survol && disponible ? Bouton.voile.withAlphaComponent(0.08) : nil
         guard let f = fond else { return }
         f.setFill()
         NSBezierPath(roundedRect: bounds, xRadius: bounds.height / 2, yRadius: bounds.height / 2).fill()
-        if actif {
+        if actif && !Charte.verre {
             Charte.or.withAlphaComponent(0.55).setStroke()
             let p = NSBezierPath(roundedRect: bounds.insetBy(dx: 0.5, dy: 0.5), xRadius: bounds.height / 2 - 0.5, yRadius: bounds.height / 2 - 0.5)
             p.lineWidth = 1; p.stroke()
@@ -301,6 +311,7 @@ func capsuleDeVerre(_ vue: NSView, marge: CGFloat = 4) -> NSView {
     let verre = NSGlassEffectView()
     verre.contentView = dedans
     verre.cornerRadius = 19
+    verre.tintColor = Charte.voileVerre
     return verre
 }
 #endif
