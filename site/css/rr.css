@@ -1,12 +1,12 @@
 /* RetroRevente : charte « Macaron soleil ». Vert anis #D4F57A, noir doux #12150C, blanc.
-   Logo : macaron soleil + RETRO en étiquette (Shrikhand, vectorisé). Texte : Figtree (géométrique, proche d'Avenir Next).
+   Logo : macaron soleil + RETRO en étiquette (Shrikhand, vectorisé). Texte : Sora (moderne et nette).
    Touches rétro : Silkscreen (pixel), à petites doses. */
 :root{
   --anis:#D4F57A;--anis-f:#BFE54C;--anis-p:#F1FCD0;--anis-rgb:212,245,122;
   --nuit:#12150C;--nuit-2:#0B0D07;--nuit-3:#1D2214;--nuit-4:#2A3120;
   --blanc:#fff;--papier:#F7F8EE;--carte:#fff;--encre:#12150C;--gris:#4C5A24;--gris-c:#9DB061;--trait:#E3EAC8;
   --titre:"Bricolage Grotesque","Rubik",ui-rounded,system-ui,sans-serif;
-  --texte:"Figtree","Avenir Next",ui-sans-serif,system-ui,sans-serif;
+  --texte:"Sora","Avenir Next",ui-sans-serif,system-ui,sans-serif;
   --pixel:"Silkscreen",ui-monospace,monospace;
   --r:20px;--r-s:12px;--r-m:20px;--r-l:28px;--r-xl:40px;--ease:cubic-bezier(.2,.8,.2,1);
   color-scheme:light;
@@ -397,4 +397,8 @@ svg[fill="#D4F57A" i],svg [fill="#D4F57A" i]{fill:var(--anis)}
   .nav-liens .nav-cta{padding:10px 15px;font-size:14px}
   .nav-cherche{width:38px;padding:0;justify-content:center}.nav-cherche span,.nav-cherche kbd{display:none}
 }
-@media(min-width:1181px) and (max-width:1300px){.nav-liens a{padding:8px 6px}.nav-liens a .i{display:none}.nav .logo-svg{height:24px}}
+@media(min-width:1181px) and (max-width:1300px){.nav .logo-svg{height:24px}}
+/* Sora est plus large : menu resserré */
+@media(min-width:1181px){.nav-liens a{font-size:13.5px;letter-spacing:-.015em}}
+@media(min-width:1181px){.nav .wrap,.nav.flottant .wrap,#app-rr #nav>.wrap{width:min(1440px,100% - 24px)}.nav-liens a{padding:8px 6px;gap:5px}.nav-liens a .i{width:15px;height:15px}}
+@media(min-width:1181px) and (max-width:1440px){.nav-liens a{font-size:13px;padding:8px 5px}}
