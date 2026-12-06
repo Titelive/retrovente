@@ -3083,7 +3083,7 @@ function valLisible(k,v){var e=$("f_"+k);if(e.tagName==="SELECT"){var op=[].filt
   if(k==="prixAchat"||k==="prixDemande")return eur(+v);return String(v).length>40?String(v).slice(0,40)+"…":v}
 function poser(vals){// champs d'abord (leurs événements mettent l'annonce à jour), puis le texte de l'annonce
   Object.keys(vals).forEach(function(k){if(k==="texteAnnonce")return;var e=$("f_"+k);e.value=vals[k]==null?"":vals[k];e.dispatchEvent(new Event(e.tagName==="SELECT"?"change":"input",{bubbles:true}))});
-  if("texteAnnonce" in vals){var t=$("f_texteAnnonce");t.value=vals.texteAnnonce;t.dispatchEvent(new Event("input",{bubbles:true}))}
+  if("texteAnnonce" in vals){var t=$("f_texteAnnonce");t.value=avecPrixFerme(vals.texteAnnonce,$("f_prixFerme").checked);t.dispatchEvent(new Event("input",{bubbles:true}))}
   if(typeof zoneModif==="function")zoneModif();if(typeof puces==="function")puces();if(typeof majLbc==="function")majLbc()}
 function dessinerDial(){var f=$("dFil");f.hidden=!DIAL.length;$("dSug").hidden=!!DIAL.length;
   f.innerHTML=DIAL.map(function(m,i){if(m.attente)return '<div class="bul ia attente" aria-label="L\'IA écrit"><i></i><i></i><i></i></div>';
@@ -3123,13 +3123,21 @@ $("fReecrire").onclick=function(){var b=this,t=b.innerHTML;if(b.disabled)return;
 $("dFil").addEventListener("click",function(e){var b=e.target.closest("[data-annule]");if(!b)return;var m=DIAL[+b.dataset.annule];if(!m||!m.avant)return;poser(m.avant);m.avant=null;dessinerDial();toast("Changements annulés.","ok")});
 
 /* ===== Le Bon Coin (pas d'API publique : on copie l'annonce et on ouvre la page de dépôt) ===== */
+/* Prix non négociable : « Prix ferme, non négociable. » toujours écrit dans le texte de l'annonce, avant la liste des photos,
+   une seule fois. Interrupteur coupé : la phrase ajoutée par l'appli est retirée. Même règle que le serveur (avecPrixFerme). */
+function avecPrixFerme(v,ferme){var re=/^[ \t]*Prix ferme, non n[ée]gociable\.?[ \t]*$/gim;v=String(v||"");
+  if(!ferme){if(!re.test(v))return v;re.lastIndex=0;return v.replace(re,"").replace(/\n{3,}/g,"\n\n").replace(/^\n+/,"").replace(/\s+$/,"")}
+  var d=v.replace(/\s+$/,"");if(/prix (ferme|fixe)|non[ -]n[ée]gociable/i.test(d))return d;
+  var m=d.match(/\n*Photos :\n(?:\d+\. [^\n]*(?:\n|$))*\s*$/),c=m?d.slice(0,m.index).replace(/\s+$/,""):d,ph=m?"\n\n"+m[0].replace(/^\n+/,"").replace(/\s+$/,""):"";
+  return (c?c+"\nPrix ferme, non négociable.":"Prix ferme, non négociable.")+ph}
+$("f_prixFerme").addEventListener("change",function(){var t=$("f_texteAnnonce");if(!t.value.trim())return;var n=avecPrixFerme(t.value,this.checked);if(n!==t.value){t.value=n;t.dispatchEvent(new Event("input",{bubbles:true}))}});
 function texteLbc(){var t=$("f_titreAnnonce").value.trim()||[$("f_titre").value.trim(),$("f_plateforme").value.trim()].filter(Boolean).join(" "),d=$("f_texteAnnonce").value.trim(),px=$("f_prixDemande").value;
   if(!d&&estCarte())d=["Carte Pokémon "+[$("f_titre").value.trim(),$("f_numero").value.trim()].filter(Boolean).join(" ")+($("f_plateforme").value.trim()?", extension "+$("f_plateforme").value.trim():"")+($("f_region").value.trim()?", en "+$("f_region").value.trim().toLowerCase():"")+".",$("f_gradation").value.trim()?"Carte gradée "+$("f_gradation").value.trim()+".":ETA[$("f_etat").value]?ETA[$("f_etat").value]+".":"",ligneParticularites(),"Envoi soigné sous sleeve et toploader, dans une enveloppe rigide.","Remise en main propre ou envoi."].filter(Boolean).join("\n");
   if(!d&&estFilm())d=[phraseFilm(),$("f_region").value.trim()?$("f_region").value.trim().replace(/^./,function(c){return c.toUpperCase()})+".":"",ETA[$("f_etat").value]?ETA[$("f_etat").value]+".":"",ligneParticularites(),"Remise en main propre ou envoi."].filter(Boolean).join("\n");
   if(!d&&estConnecte())d=lignesCnt().concat([ETA[$("f_etat").value]?ETA[$("f_etat").value]+", testé et fonctionnel.":"Testé et fonctionnel.",ligneParticularites(),"Remise en main propre ou envoi."]).filter(Boolean).join("\n");
   if(!d&&estObjet())d=[[$("f_marque").value.trim(),$("f_titre").value.trim()].filter(Boolean).join(" ")+($("f_plateforme").value.trim()?" ("+$("f_plateforme").value.trim().toLowerCase()+")":"")+".",ETA[$("f_etat").value]?ETA[$("f_etat").value]+".":"",ligneParticularites(),"Remise en main propre ou envoi."].filter(Boolean).join("\n");
   if(!d)d=[[$("f_titre").value.trim(),$("f_plateforme").value.trim()].filter(Boolean).join(", ")+".",ETA[$("f_etat").value]?ETA[$("f_etat").value]+".":"",{seul:"Jeu en loose (cartouche ou disque seul).",boite:"En boîte, sans notice.",complet:"Complet en boîte (CIB) : boîte et notice.",boite_vide:contenuBoite()}[$("f_contenu").value]||"",ligneOrigine(),ligneParticularites(),"Remise en main propre ou envoi."].filter(Boolean).join("\n");
-  if($("f_prixFerme").checked&&!/prix (ferme|fixe)|non[ -]n[ée]gociable/i.test(d))d+="\nPrix ferme, non négociable.";
+  d=avecPrixFerme(d,$("f_prixFerme").checked);
   return t+"\n\n"+d+(px?"\n\nPrix : "+eur(+px):"")}
 function copier(t){if(navigator.clipboard&&navigator.clipboard.writeText)return navigator.clipboard.writeText(t);var a=document.createElement("textarea");a.value=t;a.style.position="fixed";a.style.opacity="0";document.body.appendChild(a);a.select();try{document.execCommand("copy")}finally{a.remove()}return Promise.resolve()}
 /* Le Bon Coin demande les champs un par un : un bouton « copier » par champ, dans son ordre. */
