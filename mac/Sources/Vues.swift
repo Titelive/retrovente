@@ -388,13 +388,13 @@ struct Niveau {
 }
 
 extension Color {
-    /// Couleur du statut du membre : bleu ciel (Découverte), anis (Vendeur), or (Collectionneur), lilas (Pass).
+    /// Couleur du statut du membre : orange Brocante (Découverte), sauge (Vendeur), laiton (Collectionneur), faïence (Pass).
     static func statut(_ id: String) -> Color {
         switch id {
-        case "vendeur": return Color(red: 0.45, green: 0.72, blue: 0.20)
-        case "collectionneur": return Color(red: 0.85, green: 0.62, blue: 0.08)
-        case "pass": return Color(red: 0.62, green: 0.42, blue: 0.95)
-        default: return Color(red: 0.25, green: 0.53, blue: 0.93)   // Découverte : bleu ciel, jamais de gris
+        case "vendeur": return Color(red: 0.24, green: 0.62, blue: 0.48)
+        case "collectionneur": return Color(red: 0.72, green: 0.51, blue: 0.12)
+        case "pass": return Color(red: 0.35, green: 0.55, blue: 0.78)
+        default: return Color(red: 0.89, green: 0.35, blue: 0.16)   // Découverte : orange Brocante, jamais de gris
         }
     }
 }
