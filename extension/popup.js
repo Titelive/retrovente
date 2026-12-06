@@ -6,7 +6,7 @@ function el(tag, cls, txt) { var x = document.createElement(tag); if (cls) x.cla
 // Logo en ligne : l'étiquette RETRO prend la couleur de la formule, comme sur le site.
 fetch("img/logo-nuit.svg").then(function (r) { return r.text(); }).then(function (t) {
   var d = new DOMParser().parseFromString(t, "image/svg+xml").documentElement; if (!d || d.nodeName !== "svg") return;
-  [].forEach.call(d.querySelectorAll("path, rect"), function (p) { var f = (p.getAttribute("fill") || "").toUpperCase(); if (f === "#D4F57A" && p.nodeName === "rect") { p.removeAttribute("fill"); p.setAttribute("class", "eclair"); } else if (f === "#FFFFFF") p.setAttribute("fill", "currentColor"); });
+  [].forEach.call(d.querySelectorAll("path, rect"), function (p) { var f = (p.getAttribute("fill") || "").toUpperCase(); if (f === "#FF7A45" && p.nodeName === "rect") { p.removeAttribute("fill"); p.setAttribute("class", "eclair"); } else if (f === "#FFFFFF") p.setAttribute("fill", "currentColor"); });
   d.setAttribute("role", "img"); d.setAttribute("aria-label", "RetroRevente"); d.removeAttribute("width"); d.removeAttribute("height");
   $("logo").replaceChildren(document.importNode(d, true));
 }).catch(function () {});
