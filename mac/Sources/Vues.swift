@@ -909,7 +909,8 @@ struct Fiche: View {
                     resultatPrix
                 }
                 if !article.vendu {
-                    Toggle(isOn: $article.prixFerme) {
+                    // La phrase suit l'interrupteur dans le texte de l'annonce, tout de suite (ajoutée ou retirée).
+                    Toggle(isOn: Binding(get: { article.prixFerme }, set: { article.prixFerme = $0; if !article.texteAnnonce.isEmpty { article.texteAnnonce = Article.avecPrixFerme(article.texteAnnonce, $0) } })) {
                         Text("**Prix non négociable** : « Prix ferme, non négociable » dans l'annonce, et chaque offre reçoit une **réponse automatique polie**.")
                     }.toggleStyle(.switch).tint(Color.rrAccent)
                 }

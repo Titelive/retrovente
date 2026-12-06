@@ -56,7 +56,7 @@ extension Fenetre {
         let titre = a.titreAnnonce.isEmpty ? a.titre : a.titreAnnonce
         let p: [String: Any] = [
             "action": g.action == .modifier ? "modifier" : "supprimer",
-            "titre": titre, "texte": a.texteAnnonce,
+            "titre": titre, "texte": a.texteAnnonce.isEmpty ? a.texteAnnonce : Article.avecPrixFerme(a.texteAnnonce, a.prixFerme),
             "prix": a.prixDemande.map { String(Int($0.rounded())) } ?? "",
             "vendu": a.vendu,
             "final": final || g.etape == .envoi || g.action == .supprimer,
