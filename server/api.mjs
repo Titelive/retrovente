@@ -94,6 +94,23 @@ function statsGardees(avant, v) {
   const s = avant && garderStats(avant.stats, lien(v.annonce), ebayOuErreur(v.annonceEbay));
   return s ? { stats: s } : {};
 }
+/* ===== Ventes envoyées qui traînent en « Vendu » ou « Envoyé » =====
+   Un colis met quelques jours, et Le Bon Coin comme eBay versent l'argent quelques jours après la livraison. Une vente
+   envoyée (pas en main propre) d'il y a plus de JOURS_RECU jours est donc arrivée : elle passe en « Reçu » toute seule,
+   marquée recuAuto pour la distinguer d'une livraison vue chez le transporteur. Les anciennes ventes sont rattrapées
+   d'un coup, à la lecture de la liste. */
+export const JOURS_RECU = 14;
+export function recuEstime(v, quand = new Date()) {
+  if (!["vendu", "envoye"].includes(v.statut) || v.remise === "main_propre" || !v.dateVente) return false;
+  // statut remis à la main il y a moins de 2 jours (colis encore en route) : on n'y touche pas
+  const modif = Date.parse(v.modifie || ""); if (Number.isFinite(modif) && quand - modif < 2 * 864e5) return false;
+  return quand - new Date(v.dateVente + "T12:00:00Z") >= JOURS_RECU * 864e5;
+}
+function recusAuto(uid) {
+  const l = listItems(uid).filter((v) => recuEstime(v));
+  if (l.length) tx(() => { for (const v of l) ecrire(uid, { ...v, statut: "recu", recuAuto: true }); });
+  return l.length;
+}
 /** Relevé de « Mes annonces » ou de Seller Hub : vues et favoris rangés dans les fiches dont le lien correspond, prix
     demandé aligné sur celui de l'annonce en ligne, et annonces encore sans lien rattachées à leur fiche par le titre. */
 function enregistrerStats(uid, b) {
@@ -922,7 +939,7 @@ function adresseVendeur(t) {
     if (!allow("stats:" + u.id, 120, 3600)) fail(429, "Trop de relevés, réessaie dans un moment.");
     return ok(enregistrerStats(u.id, body()));
   }
-  if (p === "/api/objets" && method === "GET") { const t = listItems(u.id); if (t.some((x) => estLot(x) && !VENDU(x.statut))) tx(() => t.forEach((x) => { if (estLot(x)) reparerLot(u.id, x); })); t.filter(SANS_RARETE).slice(0, 8).forEach((x) => rareteAuto(u.id, x.id)); return ok({ objets: t.some((x) => estLot(x)) ? listItems(u.id) : t }); }
+  if (p === "/api/objets" && method === "GET") { recusAuto(u.id); const t = listItems(u.id); if (t.some((x) => estLot(x) && !VENDU(x.statut))) tx(() => t.forEach((x) => { if (estLot(x)) reparerLot(u.id, x); })); t.filter(SANS_RARETE).slice(0, 8).forEach((x) => rareteAuto(u.id, x.id)); return ok({ objets: t.some((x) => estLot(x)) ? listItems(u.id) : t }); }
   if (p === "/api/objets" && method === "POST") {
     const b = body();
     const id = crypto.randomBytes(8).toString("hex");
