@@ -30,12 +30,8 @@ cp extension/manifest.json extension/commun.js extension/lbc.js extension/stats.
 cp -R extension/img extension/icones extension/polices "$APP/Contents/Resources/extension/"
 cp mac/pont.js mac/cookies.js mac/bloqueur.json "$APP/Contents/Resources/"
 
-# Icône de l'app (celle du site).
-SET="$SORTIE/AppIcon.iconset"; mkdir -p "$SET"
-for t in 16 32 128 256 512; do
-  sips -z $t $t site/img/icone-512.png --out "$SET/icon_${t}x${t}.png" >/dev/null
-  d=$((t * 2)); [ $d -le 512 ] && sips -z $d $d site/img/icone-512.png --out "$SET/icon_${t}x${t}@2x.png" >/dev/null
-done
+# Icône de l'app : jeu d'images macOS prêt (marges macOS 26, petites tailles simplifiées).
+SET="$SORTIE/AppIcon.iconset"; rm -rf "$SET"; cp -R mac/AppIcon.iconset "$SET"
 iconutil -c icns "$SET" -o "$APP/Contents/Resources/AppIcon.icns"
 rm -rf "$SET"
 

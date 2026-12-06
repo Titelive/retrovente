@@ -11,7 +11,7 @@ enum Vue { case appli, lbc }
 enum Rubrique: Int, CaseIterable {
     case appli, deposer, messages, annonces
     var titre: String { ["RetroRevente", "Déposer", "Messages", "Mes annonces"][rawValue] }
-    var symbole: String { ["gamecontroller", "plus.app", "bubble.left.and.bubble.right", "list.bullet.rectangle"][rawValue] }
+    var symbole: String { ["sun.horizon", "plus.app", "bubble.left.and.bubble.right", "list.bullet.rectangle"][rawValue] }
     var aide: String { ["Ton appli RetroRevente", "Déposer une annonce sur Le Bon Coin", "Ta messagerie Le Bon Coin, avec les réponses IA", "Tes annonces en ligne sur Le Bon Coin"][rawValue] }
     var adresse: URL {
         URL(string: ["\(Actions.serveurDefaut)/app/", "https://www.leboncoin.fr/deposer-une-annonce", "https://www.leboncoin.fr/messages", "https://www.leboncoin.fr/compte/part/mes-annonces"][rawValue])!

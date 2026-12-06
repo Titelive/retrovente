@@ -621,7 +621,7 @@ struct MessagesVue: View {
     private func vignette(_ url: String, taille: CGFloat, rayon: CGFloat) -> some View {
         AsyncImage(url: URL(string: url)) { i in i.resizable().scaledToFill() } placeholder: {
             LinearGradient(colors: [Color.rrAccent.opacity(0.35), Color.rrAccent.opacity(0.12)], startPoint: .topLeading, endPoint: .bottomTrailing)
-                .overlay(Image(systemName: "gamecontroller.fill").foregroundStyle(Color.rrAccent))
+                .overlay(Image(systemName: "tag.fill").foregroundStyle(Color.rrAccent))
         }
         .frame(width: taille, height: taille).clipShape(RoundedRectangle(cornerRadius: rayon, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: rayon, style: .continuous).stroke(Color.primary.opacity(0.08)))
