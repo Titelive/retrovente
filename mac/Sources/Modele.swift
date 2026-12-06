@@ -192,7 +192,7 @@ enum Libelles {
         case "vendu": return (c(0x1A1A1A, 0xF4F4EE), c(0xE8F9B5, 0x1A1A1A))
         case "envoye": return (c(0xE3EBFF, 0x16223F), c(0x1F3F8F, 0xA9C1FF))
         case "recu": return (c(0xD2F1EA, 0x0F3531), c(0x0B5A4E, 0x8EE3CF))
-        default: return (Color.primary.opacity(0.07), Color.primary.opacity(0.8))
+        default: return (c(0xECE7FF, 0x262040), c(0x4B3A8F, 0xCDBFFF))   // retiré : lavande, jamais de gris
         }
     }
     static func couleurStatut(_ s: String) -> Color { couleursStatut(s).fond }

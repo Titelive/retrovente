@@ -8,10 +8,24 @@ import UniformTypeIdentifiers
 extension Color {
     /// Accent de toute l'app : le bleu du système (Liquid Glass), lisible en clair comme en sombre.
     static let rrAccent = Color(nsColor: .systemBlue)
-    /// Fonds neutres : ni le doré d'avant, ni la teinte du fond d'écran que macOS ajoute aux matériaux.
-    static let rrFond = Color(nsColor: .textBackgroundColor)
-    static let rrSurface = Color.primary.opacity(0.035)
-    static let rrCarte = Color.primary.opacity(0.05)
+    /// Une couleur pour le mode clair, une pour le mode sombre (bascule seule avec l'apparence).
+    static func rrDyn(_ clair: UInt32, _ sombre: UInt32) -> Color {
+        Color(nsColor: NSColor(name: nil) { a in a.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? NSColor(hex: sombre) : NSColor(hex: clair) })
+    }
+    /// Fond de la page : bleu très pâle en clair, nuit bleutée en sombre (jamais de gris).
+    static let rrFond = rrDyn(0xF3F6FD, 0x0D1017)
+    /// Fond de la barre latérale, un cran plus soutenu que la page.
+    static let rrSurface = rrDyn(0xE9EFFB, 0x131926)
+    /// Cartes et lignes : blanc franc posé sur la page, ardoise bleutée en sombre.
+    static let rrCarte = rrDyn(0xFFFFFF, 0x171E2C)
+    /// Texte secondaire : bleu encre (contraste ≥ 7:1 sur blanc), bleu ciel en sombre, à la place du gris.
+    static let rrDoux = rrDyn(0x41527A, 0xB3C3E6)
+    /// Traits et contours discrets : bleu pâle, jamais gris.
+    static let rrTrait = rrDyn(0xDCE5F7, 0x26324B)
+    /// Ombre douce des cartes, teintée de bleu nuit.
+    static let rrOmbre = rrDyn(0x1B3A7A, 0x000000)
+    /// Dégradé des boutons et pastilles d'accent (bleu → indigo).
+    static let rrDegrade = LinearGradient(colors: [Color(nsColor: NSColor(hex: 0x2F7BFF)), Color(nsColor: NSColor(hex: 0x5B5BF0))], startPoint: .topLeading, endPoint: .bottomTrailing)
     static let rrAnis = Color(red: 0.83, green: 0.96, blue: 0.48)
     static let rrNuit = Color(red: 0.10, green: 0.10, blue: 0.10)
 }
@@ -66,13 +80,13 @@ struct EnTete<Boutons: View>: View {
             // Titre et sous-titre sur une ligne chacun (tronqués si la fenêtre est étroite), boutons jamais repliés :
             // un texte écrasé qui passe à la ligne à chaque lettre agrandissait toute la vue au-delà de la fenêtre.
             VStack(alignment: .leading, spacing: 2) {
-                Text(titre).font(.system(size: 26, weight: .heavy, design: .rounded)).lineLimit(1).truncationMode(.tail)
-                if !sousTitre.isEmpty { Text(sousTitre).font(.callout).foregroundStyle(.secondary).lineLimit(1) }
+                Text(titre).font(.system(size: 30, weight: .heavy, design: .rounded)).tracking(-0.4).lineLimit(1).truncationMode(.tail)
+                if !sousTitre.isEmpty { Text(sousTitre).font(.callout).foregroundStyle(Color.rrDoux).lineLimit(1) }
             }.frame(minWidth: 80, alignment: .leading)
             Spacer(minLength: 8)
             HStack(spacing: 8) { boutons() }.lineLimit(1).fixedSize()
         }
-        .padding(.horizontal, 24).padding(.top, 18).padding(.bottom, 6)
+        .padding(.horizontal, 28).padding(.top, 20).padding(.bottom, 8)
     }
 }
 
@@ -174,9 +188,9 @@ struct Accueil: View {
     @ViewBuilder private var barreLaterale: some View {
             List {
                 HStack(spacing: 6) {
-                    Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+                    Image(systemName: "magnifyingglass").foregroundStyle(Color.rrDoux)
                     TextField("Chercher un article (⌘K)", text: $recherche).textFieldStyle(.plain).focused($champRecherche)
-                    if !recherche.isEmpty { Button { recherche = "" } label: { Image(systemName: "xmark.circle.fill") }.buttonStyle(.plain).foregroundStyle(.secondary) }
+                    if !recherche.isEmpty { Button { recherche = "" } label: { Image(systemName: "xmark.circle.fill") }.buttonStyle(.plain).foregroundStyle(Color.rrDoux) }
                 }
                 .padding(.horizontal, 10).padding(.vertical, 7).verre(Capsule())
                 .listRowSeparator(.hidden)
@@ -271,11 +285,23 @@ struct Accueil: View {
             HStack {
                 Label { Text(nom) } icon: { Image(systemName: symbole).foregroundStyle(actif ? Color.white : Color.rrAccent) }
                 Spacer()
-                if let n = n { Text("\(n)").font(.caption.monospacedDigit().weight(.semibold)).foregroundStyle(actif ? Color.white.opacity(0.85) : Color.secondary) }
+                if let n = n {
+                    Text("\(n)").font(.system(size: 11, weight: .bold, design: .rounded).monospacedDigit())
+                        .foregroundStyle(actif ? Color.white : Color.rrDoux)
+                        .padding(.horizontal, 7).padding(.vertical, 2)
+                        .background(Capsule().fill(actif ? Color.white.opacity(0.22) : Color.rrAccent.opacity(0.08)))
+                }
             }
+            .font(.system(size: 13.5, weight: actif ? .semibold : .medium))
             .foregroundStyle(actif ? Color.white : Color.primary)
-            .padding(.horizontal, 8).padding(.vertical, 5)
-            .background(actif ? Color.accentColor : Color.clear, in: RoundedRectangle(cornerRadius: 7))
+            .padding(.horizontal, 9).padding(.vertical, 6)
+            // Entrée choisie : pastille dégradé bleu → indigo, légèrement en relief.
+            .background {
+                if actif {
+                    RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color.rrDegrade)
+                        .shadow(color: Color.rrAccent.opacity(0.35), radius: 6, y: 2)
+                }
+            }
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -304,24 +330,24 @@ struct CarteCompte: View {
                     }
                     VStack(alignment: .leading, spacing: 2) {
                         Text(appli.profil.nom).font(.system(size: 14, weight: .heavy, design: .rounded)).lineLimit(1)
-                        Text(n.nom.uppercased()).font(.system(size: 9, weight: .heavy, design: .monospaced)).tracking(0.6).foregroundStyle(.secondary).lineLimit(1)
+                        Text(n.nom.uppercased()).font(.system(size: 9, weight: .heavy, design: .monospaced)).tracking(0.6).foregroundStyle(Color.rrDoux).lineLimit(1)
                     }
                     Spacer(minLength: 0)
-                    Image(systemName: "chevron.up.chevron.down").font(.caption).foregroundStyle(.secondary)
+                    Image(systemName: "chevron.up.chevron.down").font(.caption).foregroundStyle(Color.rrDoux)
                 }
                 // Barre d'XP vers le niveau suivant
                 VStack(alignment: .leading, spacing: 4) {
                     GeometryReader { g in
                         ZStack(alignment: .leading) {
-                            Capsule().fill(Color.primary.opacity(0.1))
+                            Capsule().fill(Color.rrTrait)
                             Capsule().fill(LinearGradient(colors: [statut.opacity(0.75), statut], startPoint: .leading, endPoint: .trailing))
                                 .frame(width: max(6, g.size.width * n.part))
                         }
                     }.frame(height: 7)
                     HStack {
-                        Text("\(n.xp - n.de) / \(n.a - n.de) XP").font(.system(size: 9.5, weight: .bold, design: .monospaced)).foregroundStyle(.secondary)
+                        Text("\(n.xp - n.de) / \(n.a - n.de) XP").font(.system(size: 9.5, weight: .bold, design: .monospaced)).foregroundStyle(Color.rrDoux)
                         Spacer(minLength: 4)
-                        Text("NIV. \(n.niv + 1)").font(.system(size: 9.5, weight: .bold, design: .monospaced)).foregroundStyle(.secondary)
+                        Text("NIV. \(n.niv + 1)").font(.system(size: 9.5, weight: .bold, design: .monospaced)).foregroundStyle(Color.rrDoux)
                     }
                 }
                 HStack(spacing: 6) {
@@ -362,13 +388,13 @@ struct Niveau {
 }
 
 extension Color {
-    /// Couleur du statut du membre : gris (Découverte), anis (Vendeur), or (Collectionneur), lilas (Pass).
+    /// Couleur du statut du membre : bleu ciel (Découverte), anis (Vendeur), or (Collectionneur), lilas (Pass).
     static func statut(_ id: String) -> Color {
         switch id {
         case "vendeur": return Color(red: 0.45, green: 0.72, blue: 0.20)
         case "collectionneur": return Color(red: 0.85, green: 0.62, blue: 0.08)
         case "pass": return Color(red: 0.62, green: 0.42, blue: 0.95)
-        default: return .gray
+        default: return Color(red: 0.25, green: 0.53, blue: 0.93)   // Découverte : bleu ciel, jamais de gris
         }
     }
 }
@@ -377,7 +403,7 @@ struct Avatar: View {
     let profil: Profil; let taille: CGFloat
     var body: some View {
         ZStack {
-            Circle().fill(Color.secondary.opacity(0.22))
+            Circle().fill(Color.rrDoux.opacity(0.22))
             if let i = image { Image(nsImage: i).resizable().scaledToFill() }
             else { Text(String(profil.nom.prefix(1)).uppercased()).font(.system(size: taille * 0.45, weight: .heavy, design: .rounded)).foregroundColor(.primary) }
         }
@@ -401,7 +427,7 @@ struct Vignette: View {
     static func url(_ a: Article, _ photo: Photo?) -> URL? { (photo ?? a.photos.first).map { API.urlPhoto(a.id, $0.id, v: a.modifie) } }
     var body: some View {
         // La photo remplit le cadre sans jamais en sortir (le cadre fixe la taille, la photo est rognée).
-        Rectangle().fill(LinearGradient(colors: [Color.rrAccent.opacity(0.12), Color.primary.opacity(0.04)], startPoint: .topLeading, endPoint: .bottomTrailing))
+        Rectangle().fill(LinearGradient(colors: [Color.rrAccent.opacity(0.12), Color.rrAccent.opacity(0.07)], startPoint: .topLeading, endPoint: .bottomTrailing))
         .overlay {
             if let i = image { Image(nsImage: i).resizable().interpolation(.medium).scaledToFill() }
             else { Image(systemName: Libelles.symboleCategorie(article.categorie)).font(.system(size: 38, weight: .light)).foregroundStyle(Color.rrAccent) }
@@ -447,7 +473,7 @@ struct Fiche: View {
                 Text("Cette annonce n'est plus en ligne sur Le Bon Coin").font(.headline)
                 Text(article.estLot ? LocalizedStringKey("Elle est **désactivée, supprimée ou expirée**. **Redépose le lot** : son titre accrocheur et son annonce sont refaits avec ses articles.")
                                     : "Elle est **désactivée, supprimée ou expirée**. **Redépose-la**, ou retrouve-la si tu l'as republiée sous un autre lien.")
-                    .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    .font(.callout).foregroundStyle(Color.rrDoux).fixedSize(horizontal: false, vertical: true)
             }.frame(maxWidth: .infinity, alignment: .leading)
           }
           HStack(spacing: 8) {
@@ -653,7 +679,7 @@ struct Fiche: View {
     private var galerie: some View {
         VStack(spacing: 12) {
             Color.clear.aspectRatio(1, contentMode: .fit).overlay { Vignette(article: article, photo: photo, taille: .grande) }.clipShape(RoundedRectangle(cornerRadius: 22))
-                .overlay(RoundedRectangle(cornerRadius: 22).stroke(Color.primary.opacity(0.08)))
+                .overlay(RoundedRectangle(cornerRadius: 22).stroke(Color.rrTrait))
                 .overlay(alignment: .bottomTrailing) {
                     if !article.photos.isEmpty {
                         Image(systemName: "arrow.up.left.and.arrow.down.right").font(.caption.weight(.bold)).foregroundStyle(.white)
@@ -849,10 +875,10 @@ struct Fiche: View {
                                 HStack(spacing: 8) {
                                     if article.rangRarete >= 2 { BadgeRarete(article: article) }
                                     else if article.rareteJeu == "commun" {
-                                        Text("Commun").font(.system(size: 11, weight: .heavy, design: .rounded)).foregroundStyle(.secondary)
-                                            .padding(.horizontal, 8).frame(height: 22).background(RoundedRectangle(cornerRadius: 7).fill(Color.primary.opacity(0.07)))
+                                        Text("Commun").font(.system(size: 11, weight: .heavy, design: .rounded)).foregroundStyle(Color.rrDoux)
+                                            .padding(.horizontal, 8).frame(height: 22).background(RoundedRectangle(cornerRadius: 7).fill(Color.rrTrait))
                                     }
-                                    Text(article.rareteJeu.isEmpty ? "Établie par l'IA à l'enregistrement" : "établie par l'IA").font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                                    Text(article.rareteJeu.isEmpty ? "Établie par l'IA à l'enregistrement" : "établie par l'IA").font(.caption).foregroundStyle(Color.rrDoux).lineLimit(1)
                                 }
                                 .frame(height: 22)
                                 .help("Rareté du jeu sur le marché de l'occasion, estimée par l'IA puis précisée par la cote")
@@ -879,7 +905,7 @@ struct Fiche: View {
                 HStack(spacing: 8) {
                     if redaction {
                         ProgressView().controlSize(.small)
-                        Text("L'IA **regarde chaque photo** et **rédige ton annonce**…").font(.callout).foregroundStyle(.secondary)
+                        Text("L'IA **regarde chaque photo** et **rédige ton annonce**…").font(.callout).foregroundStyle(Color.rrDoux)
                     }
                     Spacer()
                     Button { Task { await rediger(forcer: true) } } label: {
@@ -891,13 +917,13 @@ struct Fiche: View {
                 champ("Titre de l'annonce") { TextField("Repris du titre si vide", text: $article.titreAnnonce) }
                 champ("Texte de l'annonce") {
                     TextEditor(text: $article.texteAnnonce).font(.body).frame(minHeight: 120).scrollContentBackground(.hidden)
-                        .padding(6).background(Color.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 8))
+                        .padding(6).background(Color.rrAccent.opacity(0.07), in: RoundedRectangle(cornerRadius: 8))
                 }
                 champ("Lien de l'annonce") { TextField("https://www.leboncoin.fr/…", text: $article.annonce) }
             }
             bloc("Notes", "note.text") {
                 TextEditor(text: $article.notes).font(.body).frame(minHeight: 60).scrollContentBackground(.hidden)
-                    .padding(6).background(Color.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 8))
+                    .padding(6).background(Color.rrAccent.opacity(0.07), in: RoundedRectangle(cornerRadius: 8))
             }
         }.textFieldStyle(.roundedBorder)
     }
@@ -908,7 +934,7 @@ struct Fiche: View {
         }.padding(18).frame(maxWidth: .infinity, alignment: .leading).verre(RoundedRectangle(cornerRadius: 22))
     }
     private func champ<C: View>(_ nom: String, @ViewBuilder _ c: () -> C) -> some View {
-        VStack(alignment: .leading, spacing: 5) { Text(nom).font(.caption.weight(.semibold)).foregroundStyle(.secondary); c() }
+        VStack(alignment: .leading, spacing: 5) { Text(nom).font(.caption.weight(.semibold)).foregroundStyle(Color.rrDoux); c() }
     }
     /// Ce que rapporte l'article, en grand : marge prévue (en vente) ou bénéfice réel (vendu).
     @ViewBuilder private var resultatPrix: some View {
@@ -919,20 +945,20 @@ struct Fiche: View {
             let c: Color = g >= 0 ? .green : .red
             VStack(alignment: .trailing, spacing: 2) {
                 Text((g >= 0 ? "+" : "") + Libelles.prix(g)).font(.system(size: 26, weight: .heavy, design: .rounded)).foregroundStyle(c)
-                Text(vendu ? "Bénéfice" : "Marge prévue").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                Text(vendu ? "Bénéfice" : "Marge prévue").font(.caption.weight(.semibold)).foregroundStyle(Color.rrDoux)
             }
             .padding(.horizontal, 14).padding(.vertical, 8).background(c.opacity(0.12), in: RoundedRectangle(cornerRadius: 14))
         } else if let p = article.prixDemande {
             VStack(alignment: .trailing, spacing: 2) {
                 Text(Libelles.prix(p)).font(.system(size: 26, weight: .heavy, design: .rounded)).foregroundStyle(Color.rrAccent)
-                Text("Prix demandé").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                Text("Prix demandé").font(.caption.weight(.semibold)).foregroundStyle(Color.rrDoux)
             }
             .padding(.horizontal, 14).padding(.vertical, 8).background(Color.rrAccent.opacity(0.12), in: RoundedRectangle(cornerRadius: 14))
         }
     }
     private func prix(_ b: Binding<Double?>) -> some View {
         TextField("—", value: b, format: .number.precision(.fractionLength(0...2))).frame(maxWidth: 110)
-            .overlay(alignment: .trailing) { Text("€").foregroundStyle(.secondary).padding(.trailing, 8) }
+            .overlay(alignment: .trailing) { Text("€").foregroundStyle(Color.rrDoux).padding(.trailing, 8) }
     }
     private func recharger() { if let n = appli.articles.first(where: { $0.id == article.id }) { article.photos = n.photos; original?.photos = n.photos; photo = n.photos.last } }
     /// Photos glissées depuis l'app Photos, le Finder ou une page web.
@@ -982,13 +1008,13 @@ struct Nouveau: View {
             }
             if etape < 2 {
                 ZStack {
-                    RoundedRectangle(cornerRadius: 26).strokeBorder(style: StrokeStyle(lineWidth: 2, dash: [8, 6])).foregroundStyle(cible ? Color.rrAccent : Color.secondary.opacity(0.4))
+                    RoundedRectangle(cornerRadius: 26).strokeBorder(style: StrokeStyle(lineWidth: 2, dash: [8, 6])).foregroundStyle(cible ? Color.rrAccent : Color.rrDoux.opacity(0.4))
                     if let i = image { Image(nsImage: i).resizable().scaledToFit().clipShape(RoundedRectangle(cornerRadius: 18)).padding(14) }
                     else {
                         VStack(spacing: 12) {
                             Image(systemName: film ? "film" : "camera.viewfinder").font(.system(size: 52, weight: .light)).foregroundStyle(Color.rrAccent)
                             Text(film ? "Glisse la photo de la jaquette ici" : "Glisse une photo ici").font(.title3.weight(.semibold))
-                            Text(film ? LocalizedStringKey("Blu-Ray, Blu-Ray 4K UHD ou DVD : l'IA **reconnaît le film** et **remplit la fiche**.") : "L'IA **reconnaît le jeu, la console ou la carte** et **remplit la fiche**.").foregroundStyle(.secondary)
+                            Text(film ? LocalizedStringKey("Blu-Ray, Blu-Ray 4K UHD ou DVD : l'IA **reconnaît le film** et **remplit la fiche**.") : "L'IA **reconnaît le jeu, la console ou la carte** et **remplit la fiche**.").foregroundStyle(Color.rrDoux)
                             HStack(spacing: 10) {
                                 Button { photosOuvert = true } label: { Label("Depuis Photos…", systemImage: "photo.on.rectangle.angled") }.boutonVerre(principal: true).controlSize(.large)
                                 Button { choisir() } label: { Label("Un fichier…", systemImage: "folder") }.boutonVerre().controlSize(.large)
@@ -1092,7 +1118,7 @@ struct Fete: View {
             VStack(spacing: 8) {
                 Text("🎉").font(.system(size: 56))
                 Text("Annonce publiée !").font(.system(size: 28, weight: .heavy, design: .rounded))
-                Text("« \(titre) » est **en ligne** sur Le Bon Coin.").foregroundStyle(.secondary)
+                Text("« \(titre) » est **en ligne** sur Le Bon Coin.").foregroundStyle(Color.rrDoux)
             }.padding(30).verre(RoundedRectangle(cornerRadius: 28))
         }.onAppear { debut = Date() }
     }
@@ -1128,14 +1154,14 @@ struct ParcoursStatut: View {
         VStack(alignment: .leading, spacing: 16) {
             HStack(spacing: 14) {
                 Image(systemName: enValidation ? "hourglass" : aPublier ? "paperplane" : Libelles.symboleStatut(statut)).font(.system(size: 22, weight: .bold))
-                    .foregroundStyle(enValidation ? Color.orange : aPublier ? Color.secondary : cs.texte)
-                    .frame(width: 50, height: 50).background(enValidation ? Color.orange.opacity(0.15) : aPublier ? Color.primary.opacity(0.08) : cs.fond, in: RoundedRectangle(cornerRadius: 14))
+                    .foregroundStyle(enValidation ? Color.orange : aPublier ? Color.rrDoux : cs.texte)
+                    .frame(width: 50, height: 50).background(enValidation ? Color.orange.opacity(0.15) : aPublier ? Color.rrTrait : cs.fond, in: RoundedRectangle(cornerRadius: 14))
                 VStack(alignment: .leading, spacing: 2) {
                     Text(enValidation ? "En validation" : aPublier ? "À publier" : Libelles.statut(statut)).font(.system(size: 24, weight: .heavy, design: .rounded))
                     Text(enValidation ? "Déposée : Le Bon Coin **doit encore la valider** avant qu'elle soit en ligne."
                          : aPublier ? "**Pas encore en ligne** : dépose-la sur Le Bon Coin et clique sur « Publier » pour la mettre en vente."
                          : LocalizedStringKey(Libelles.aideStatut(statut)))
-                        .font(.callout).foregroundStyle(.secondary)
+                        .font(.callout).foregroundStyle(Color.rrDoux)
                 }
                 Spacer(minLength: 0)
                 Button { choisir(statut == "retire" ? "en_vente" : "retire") } label: {
@@ -1145,7 +1171,7 @@ struct ParcoursStatut: View {
             HStack(alignment: .top, spacing: 0) {
                 ForEach(Array(etapes.enumerated()), id: \.offset) { i, e in
                     if i > 0 {
-                        Capsule().fill(rang.map { i <= $0 } == true ? Color.rrAccent : Color.primary.opacity(0.12))
+                        Capsule().fill(rang.map { i <= $0 } == true ? Color.rrAccent : Color.rrTrait)
                             .frame(height: 4).padding(.top, 26).frame(maxWidth: .infinity)
                     }
                     etape(e, i)
@@ -1165,12 +1191,12 @@ struct ParcoursStatut: View {
                 // Le halo de l'étape actuelle tient DANS le cadre (56 pt) : rien ne déborde sur le libellé ni sur le bord de la carte.
                 ZStack {
                     if actuel { Circle().fill(Color.rrAccent.opacity(0.22)) }
-                    Circle().fill(actuel || fait ? Color.rrAccent : Color.primary.opacity(0.06)).padding(actuel ? 5 : 6)
+                    Circle().fill(actuel || fait ? Color.rrAccent : Color.rrTrait).padding(actuel ? 5 : 6)
                     Image(systemName: fait ? "checkmark" : Libelles.symboleStatut(e)).font(.system(size: actuel ? 18 : 16, weight: .bold))
-                        .foregroundStyle(actuel || fait ? Color.white : Color.secondary)
+                        .foregroundStyle(actuel || fait ? Color.white : Color.rrDoux)
                 }
                 .frame(width: 56, height: 56)
-                Text(Libelles.statut(e)).font(.caption.weight(actuel ? .heavy : .semibold)).foregroundStyle(actuel ? Color.primary : Color.secondary).fixedSize()
+                Text(Libelles.statut(e)).font(.caption.weight(actuel ? .heavy : .semibold)).foregroundStyle(actuel ? Color.primary : Color.rrDoux).fixedSize()
             }.contentShape(Rectangle())
         }.buttonStyle(.plain).help(Libelles.aideStatut(e))
     }

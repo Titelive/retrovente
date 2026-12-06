@@ -213,12 +213,12 @@ struct FeuilleGestion: View {
                 Text(gestion.action == .modifier
                      ? "Le Bon Coin s'ouvre en coulisses avec le titre, la description et le prix de ta fiche. Rien n'est envoyé sans toi."
                      : "Le Bon Coin s'ouvre en coulisses pour retirer l'annonce, comme tu l'as demandé.")
-                    .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    .font(.callout).foregroundStyle(Color.rrDoux).fixedSize(horizontal: false, vertical: true)
                 boutons(principal: nil)
             case .pret(let b):
                 Label("Les modifications sont prêtes", systemImage: "checkmark.seal.fill").font(.headline).foregroundStyle(Color.rrAccent)
                 Text("Le **titre**, la **description** et le **prix** de ta fiche sont reportés sur Le Bon Coin. Rien n'est envoyé tant que tu ne cliques pas sur **« Enregistrer »**.")
-                    .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    .font(.callout).foregroundStyle(Color.rrDoux).fixedSize(horizontal: false, vertical: true)
                 boutons(principal: AnyView(
                     Button { appli.fenetre?.validerGestion() } label: { Label("Enregistrer", systemImage: "checkmark") }
                         .boutonVerre(principal: true).keyboardShortcut(.defaultAction).help("Clique « \(b) » sur Le Bon Coin")))
@@ -226,7 +226,7 @@ struct FeuilleGestion: View {
                 Label("Le Bon Coin a besoin de toi", systemImage: "exclamationmark.triangle.fill").font(.headline).foregroundStyle(.orange)
                 Text(t).font(.callout).fixedSize(horizontal: false, vertical: true)
                 Text("**Rien n'a été envoyé.** Le Bon Coin reste caché : tu peux **réessayer**, ou l'ouvrir pour régler ça toi-même.")
-                    .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    .font(.callout).foregroundStyle(Color.rrDoux).fixedSize(horizontal: false, vertical: true)
                 boutons(principal: AnyView(HStack {
                     Button { appli.fenetre?.voirCoulisses() } label: { Label("Ouvrir Le Bon Coin", systemImage: "eye") }.boutonVerre()
                     Button { appli.fenetre?.reessayerCoulisses() } label: { Label("Réessayer", systemImage: "arrow.clockwise") }
