@@ -529,6 +529,18 @@ final class Appli: ObservableObject {
         await recharger(anime: true, confirme: true)
         try? await chargerProfil()
     }
+    /// La messagerie Le Bon Coin relue en arrière-plan toutes les 10 minutes (même app en fond, onglet Messages fermé) :
+    /// nouveaux messages notifiés et statuts des ventes mis à jour tout seuls (Ventes.swift).
+    private func veilleMessagerie() {
+        guard ProcessInfo.processInfo.environment["RR_DEMO"] == nil, Appli.minuterieMessagerie == nil else { return }
+        Appli.minuterieMessagerie = Timer.scheduledTimer(withTimeInterval: 600, repeats: true) { [weak self] _ in
+            Task { @MainActor in
+                guard let s = self, s.etat == .connecte, !s.messagesOuvert else { return }
+                s.messagerie.recharger()
+            }
+        }
+    }
+    private static var minuterieMessagerie: Timer?
     /// « Mes annonces » relue : une annonce liée qui y figure est en ligne ; une annonce liée qui n'y figure plus (liste lue
     /// en entier) est revérifiée tout de suite sur sa page.
     func annoncesRelues(_ ids: Set<String>, complet: Bool) {
@@ -546,6 +558,7 @@ final class Appli: ObservableObject {
             dernierChargement = Date()
             verif.appli = self; verif.planifier(articles)
             releve.appli = self; releve.planifier(articles)
+            veilleMessagerie()
             return true
         } catch { signaler(error); return false }
     }

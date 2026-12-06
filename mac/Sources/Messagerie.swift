@@ -223,6 +223,8 @@ final class Messagerie: NSObject, ObservableObject, WKNavigationDelegate {
         let l = (r["conversations"] as? [[String: Any]]).map { $0.map(ConversationLbc.init).filter { !$0.horsAnnonce && !masquees.contains($0.cle) } } ?? conversations
         let marquee = marquerNonLus(l)
         if marquee != conversations { withAnimation(.easeOut(duration: 0.25)) { conversations = marquee } }
+        // ventes conclues, offres acceptées ou expirées : statuts mis à jour tout seuls (Ventes.swift)
+        if !l.isEmpty { fenetre?.modele.signauxMessagerie(l) }
         if !l.isEmpty {
             if debut != nil { debut = nil; await diagnostiquer("ok") }
             etat = .pret
@@ -240,6 +242,7 @@ final class Messagerie: NSObject, ObservableObject, WKNavigationDelegate {
                     MessageLbc(id: k, cote: m.cote, texte: m.texte, meta: m.meta, genre: m.genre)
                 }
             }
+            fenetre?.modele.signauxFil(n)
             if n.cle == fil.cle, n != fil, !(vide(n) && !vide(fil)) {
                 let nouveau = n.messages.count != fil.messages.count
                 fil = n
