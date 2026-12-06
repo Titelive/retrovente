@@ -120,6 +120,22 @@ extension Appli {
         } catch { signaler(error) }
     }
 
+    // MARK: Prix modifié d'un double-clic
+
+    /// Nouveau prix posé depuis la liste (le prix de vente pour un article vendu) ; `nil` retire le prix.
+    /// Comme l'enregistrement de la fiche : rien ne part sur Le Bon Coin, la fiche garde son bouton de mise à jour.
+    func changerPrix(_ a: Article, _ v: Double?) async {
+        let k = a.vendu ? "prixVente" : "prixDemande", avant = a.prixAffiche
+        guard v != avant else { return }
+        do {
+            let j = try await API.json("PUT", "/api/objets/\(a.id)", ["objet": [k: v.map { $0 as Any } ?? NSNull()]])
+            let n = Article(j["objet"] as? [String: Any] ?? [:])
+            if a.estLot || j["lot"] != nil || lotDe(a) != nil { await recharger() }
+            else if let i = articles.firstIndex(where: { $0.id == n.id }) { articles[i] = n }
+            message = "« \(n.titre) » : " + (avant.map { Libelles.prix($0) + " → " } ?? "") + (n.prixAffiche.map { Libelles.prix($0) } ?? "sans prix") + "."
+        } catch { signaler(error) }
+    }
+
     // MARK: Lots à thème
 
     /// Recharge les idées quand les articles libres changent (comme le site).
@@ -453,7 +469,7 @@ struct CarteArticle: View {
             }
             HStack(alignment: .center, spacing: 6) {
                 HStack(alignment: .firstTextBaseline, spacing: 5) {
-                    Text(Libelles.prix(article.prixAffiche)).font(.system(size: 20, weight: .heavy, design: .rounded).monospacedDigit()).lineLimit(1).fixedSize()
+                    PrixEnPlace(appli: appli, article: article, actif: choix == nil)
                     if article.estLot, !article.vendu, let px = article.prixAffiche {
                         let som = sommeMembres
                         // Prix barré : seulement s'il tient sans repousser la pastille de statut.
@@ -504,7 +520,7 @@ struct LigneArticle: View {
             }
             Spacer(minLength: 8)
             BadgeRarete(article: article)
-            Text(Libelles.prix(article.prixAffiche)).font(.system(size: 20, weight: .heavy, design: .rounded).monospacedDigit()).lineLimit(1).fixedSize().frame(minWidth: 70, alignment: .trailing)
+            PrixEnPlace(appli: appli, article: article, actif: choix == nil).frame(minWidth: 70, alignment: .trailing)
             if choix == nil { BoutonStatut(appli: appli, article: article).frame(minWidth: 120, alignment: .trailing) }
         }
         .padding(.horizontal, 14).padding(.vertical, 10)
@@ -529,6 +545,82 @@ struct LigneArticle: View {
             if article.publiee { Button("Voir l'annonce Le Bon Coin") { appli.fenetre?.voirAnnonce(article) } }
         }
         .help(article.titre)
+    }
+}
+
+/// Prix d'un article dans « Mes articles » : un double-clic le rend modifiable sur place.
+/// Entrée enregistre, Échap annule, cliquer ailleurs enregistre aussi. Un champ vide retire le prix (tiret).
+/// Un simple clic continue d'ouvrir la fiche (le geste de la ligne prend la main quand le double-clic n'a pas lieu).
+struct PrixEnPlace: View {
+    let appli: Appli
+    let article: Article
+    let actif: Bool
+    @State private var edition = false
+    @State private var texte = ""
+    @State private var provisoire: Double?? = nil   // nouveau prix montré pendant l'enregistrement
+    @FocusState private var focus: Bool
+
+    private let police = Font.system(size: 20, weight: .heavy, design: .rounded).monospacedDigit()
+
+    var body: some View {
+        if edition {
+            HStack(alignment: .firstTextBaseline, spacing: 3) {
+                TextField("Prix", text: $texte)
+                    .textFieldStyle(.plain).font(police).foregroundStyle(Color.rrTexteFort)
+                    .multilineTextAlignment(.trailing)
+                    .frame(width: max(40, CGFloat(texte.count + 1) * 12.5))
+                    .focused($focus)
+                    .onSubmit { valider() }
+                    .onExitCommand { edition = false }
+                Text("€").font(police).foregroundStyle(Color.rrTexteFort)
+            }
+            .padding(.horizontal, 6).padding(.vertical, 2)
+            .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color.rrCarte))
+            .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(Color.rrAccent, lineWidth: 2))
+            .fixedSize()
+            .onAppear { DispatchQueue.main.async { focus = true } }
+            .onChange(of: focus) { f in if !f && edition { valider() } }
+            .help("Entrée pour enregistrer, Échap pour annuler")
+        } else if actif {
+            affiche
+                .contentShape(Rectangle())
+                .onTapGesture(count: 2) { commencer() }
+                .help("Double-clic pour modifier le prix")
+        } else {
+            affiche
+        }
+    }
+
+    private var affiche: some View {
+        let px = provisoire ?? article.prixAffiche
+        return Text(Libelles.prix(px)).font(police).lineLimit(1).fixedSize()
+            .onChange(of: article.prixAffiche) { _ in provisoire = nil }
+    }
+
+    private func commencer() {
+        let v = article.prixAffiche
+        texte = v.map { $0.rounded() == $0 ? String(Int($0)) : String(format: "%.2f", $0).replacingOccurrences(of: ".", with: ",") } ?? ""
+        edition = true
+    }
+
+    private func valider() {
+        guard edition else { return }
+        let t = texte.replacingOccurrences(of: " ", with: "").replacingOccurrences(of: "\u{00A0}", with: "")
+            .replacingOccurrences(of: "€", with: "").replacingOccurrences(of: ",", with: ".")
+        var v: Double? = nil
+        if !t.isEmpty {
+            guard let d = Double(t), d.isFinite, d >= 0, d < 1_000_000 else {
+                NSSound.beep(); appli.message = "Indique un prix en euros, par exemple 25."
+                DispatchQueue.main.async { focus = true }
+                return
+            }
+            v = (d * 100).rounded() / 100
+        }
+        edition = false
+        guard v != article.prixAffiche else { return }
+        provisoire = .some(v)
+        let a = article
+        Task { await appli.changerPrix(a, v); provisoire = nil }
     }
 }
 
