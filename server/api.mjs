@@ -14,7 +14,7 @@ import { infosFilm, formatFilm, formatCourt, editionTexte } from "./films.mjs";
 import { typeConnecte, batterieTexte, phraseConnecte, fourniTexte } from "./connectes.mjs";
 import * as stripe from "./stripe.mjs";
 import { IDS_TRANSPORTEURS, numeroSuivi, devinerTransporteur, suiviAuto, etatLaPoste } from "./colis.mjs";
-import { coteLot, repartir, resumeLot, annonceLotSimple, majPhrasePrix, suggestionsLocales, rondLot, valeurArticle, MIN_LOT, MAX_LOT } from "./lots.mjs";
+import { coteLot, repartir, resumeLot, annonceLotSimple, majPhrasePrix, majPrixUnitaires, sansPrixLigne, suggestionsLocales, rondLot, valeurArticle, MIN_LOT, MAX_LOT } from "./lots.mjs";
 import { normaliserProfil, lireProfil } from "./profil.mjs";
 import { SITES_STATS, idAnnonce, lignesStats, majStats, garderStats, associerAnnonces } from "./stats.mjs";
 
@@ -349,9 +349,11 @@ function modifierObjet(uid, avant, b) {
     else { savePhoto(uid, avant.id, b.photo, "p0"); it.photos = [{ id: "p0", legende: "" }]; }
   }
   it.photo = it.photos.length > 0;
-  // Lot : la phrase du prix dans l'annonce suit le prix demandé (et la cote actuelle des articles).
+  // Lot : la phrase du prix dans l'annonce suit le prix demandé (et la cote actuelle des articles),
+  // et chaque ligne d'article porte son prix à l'unité.
   if (estLot(it) && it.texteAnnonce) {
-    const t = majPhrasePrix(it.texteAnnonce, coteLot(it.articles.map((id) => getItem(uid, id)).filter(Boolean)).somme, it.prixDemande);
+    const membres = it.articles.map((id) => getItem(uid, id)).filter(Boolean);
+    const t = majPrixUnitaires(majPhrasePrix(it.texteAnnonce, coteLot(membres).somme, it.prixDemande), membres);
     if (t !== it.texteAnnonce) { if (it.annonceGeneree === it.texteAnnonce) it.annonceGeneree = t; it.texteAnnonce = t; }
   }
   db.prepare("UPDATE items SET data = ?, updated = ? WHERE id = ? AND user_id = ?").run(JSON.stringify(it), now(), avant.id, uid);
@@ -421,11 +423,19 @@ function recomposer(uid, lot, ids, theme, ratio, anciens = lot.articles.map((id)
     ...lot, articles: nouveaux.map((m) => m.id), theme, prixDemande, ...(ids.length !== lot.articles.length ? { mosaiqueAFaire: true } : {}),
     ...(titreAuto ? { titre: neuf.titre } : {}),
     ...(annonceAuto ? { texteAnnonce: neuf.description, annonceGeneree: neuf.description, titreAnnonce: lot.titreAnnonce === auto.titre || !lot.titreAnnonce || formatAppli(lot.titreAnnonce, lot.texteAnnonce) ? neuf.titre : lot.titreAnnonce } : {}),
+    // annonce réécrite (IA ou à la main) : elle reste, mais le prix à l'unité de chaque article suit
+    ...(!annonceAuto ? prixUnitairesAJour(lot, nouveaux) : {}),
     _annonceAJour: annonceAuto, _ratio: ratio,
   };
 }
-/** Les lignes « - … » d'une annonce au format de l'appli (une par article), dans l'ordre alphabétique. */
-const lignesArticles = (t) => String(t || "").split("\n").filter((x) => /^- /.test(x)).sort();
+/** Les lignes « - … » d'une annonce au format de l'appli (une par article), sans leur prix à l'unité, dans l'ordre alphabétique. */
+const lignesArticles = (t) => String(t || "").split("\n").filter((x) => /^- /.test(x)).map(sansPrixLigne).sort();
+/** Prix à l'unité remis à jour dans l'annonce du lot ({} si rien ne change). L'annonce générée suit si c'était la même. */
+function prixUnitairesAJour(lot, membres) {
+  if (!lot.texteAnnonce) return {};
+  const t = majPrixUnitaires(lot.texteAnnonce, membres);
+  return t === lot.texteAnnonce ? {} : { texteAnnonce: t, ...(lot.annonceGeneree === lot.texteAnnonce ? { annonceGeneree: t } : {}) };
+}
 /* Remet d'aplomb un lot en vente dont la composition a été abîmée par une ancienne version (article supprimé resté
    dans le lot, même article compté deux fois) ou dont l'annonce de l'appli ne correspond plus aux articles :
    articles dédoublonnés, prix sous la somme des articles, annonce de l'appli réécrite, photo de l'article parti retirée. */
@@ -437,7 +447,13 @@ function reparerLot(uid, lot) {
   const changeIds = ids.length !== lot.articles.length;
   const annonce = formatAppli(lot.titreAnnonce, lot.texteAnnonce) && lignesArticles(lot.texteAnnonce).join("\n") !== lignesArticles(annonceLotSimple(membres, lot.prixDemande, lot.theme).description).join("\n");
   const trop = c.somme > 0 && lot.prixDemande != null && lot.prixDemande >= c.somme;
-  if (!changeIds && !annonce && !trop) return lot;
+  if (!changeIds && !annonce && !trop) {
+    // seul le prix à l'unité d'un article a changé : l'annonce le reprend
+    const px = prixUnitairesAJour(lot, membres);
+    if (!px.texteAnnonce) return lot;
+    ecrire(uid, { ...lot, ...px });
+    return getItem(uid, lot.id);
+  }
   const { _annonceAJour, _ratio, ...n } = recomposer(uid, { ...lot, articles: ids }, ids, lot.theme);
   const ph = photosDe(lot), part = ph.filter((x) => x.de && !ids.includes(x.de));
   for (const x of part) oterPhoto(uid, lot.id, x.id);
@@ -488,6 +504,24 @@ function suivrePrix(uid, lot, avantArticle) {
   if (l.prixDemande === lot.prixDemande && l.texteAnnonce === lot.texteAnnonce) return null;
   ecrire(uid, l);
   return { id: lot.id, titre: l.titre, action: "prix", prix: l.prixDemande, ancienPrix: lot.prixDemande, annonce: _annonceAJour };
+}
+/* Lots écrits avant le prix à l'unité dans l'annonce : rattrapés au démarrage (une seule écriture par lot, rien ne
+   change ensuite). Seul le texte de la fiche change ; les annonces déjà publiées sur Le Bon Coin ne sont pas touchées.
+   Lots vendus laissés tels quels. */
+export function rattraperPrixUnitaires() {
+  const faits = [];
+  tx(() => {
+    for (const r of db.prepare("SELECT id, user_id, data FROM items").all()) {
+      const d = JSON.parse(r.data);
+      if (!Array.isArray(d.articles) || !d.texteAnnonce || VENDU(d.statut)) continue;
+      const px = prixUnitairesAJour(d, d.articles.map((id) => getItem(r.user_id, id)).filter(Boolean));
+      if (!px.texteAnnonce) continue;
+      ecrire(r.user_id, { ...d, ...px, id: r.id });
+      faits.push({ id: r.id, titre: d.titre, annonce: d.annonce || "" });
+    }
+  });
+  if (faits.length) console.log("Prix à l'unité ajoutés à l'annonce de " + faits.length + " lot(s) : " + faits.map((x) => x.titre + (x.annonce ? " (" + x.annonce + ")" : "")).join(" ; "));
+  return faits;
 }
 function revenirDansLot(uid, lot, m) {
   const lid = lot && lot.id;
@@ -688,7 +722,7 @@ export function annonceEbay(v, base) {
 // Lots : les noms des jeux qu'ils contiennent (une annonce « Lot Star Wars : 2 jeux » compte pour 2 jeux).
 function avecContenu(uid, l) {
   const noms = new Map(listItems(uid).map((v) => [v.id, [v.titre, v.plateforme].filter(Boolean).join(" ")]));
-  const aJour = (v) => (v.texteAnnonce ? { ...v, texteAnnonce: majPhrasePrix(v.texteAnnonce, coteLot(v.articles.map((id) => getItem(uid, id)).filter(Boolean)).somme, v.prixDemande) } : v);
+  const aJour = (v) => { if (!v.texteAnnonce) return v; const m = v.articles.map((id) => getItem(uid, id)).filter(Boolean); return { ...v, texteAnnonce: majPrixUnitaires(majPhrasePrix(v.texteAnnonce, coteLot(m).somme, v.prixDemande), m) }; };
   return l.map((v) => (estLot(v) ? { ...annoncePourExtension(aJour(v)), contient: v.articles.map((id) => noms.get(id)).filter(Boolean) } : annoncePourExtension(v)));
 }
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "Authorization, Content-Type", "Access-Control-Allow-Methods": "GET, POST, OPTIONS", "Access-Control-Max-Age": "86400" };

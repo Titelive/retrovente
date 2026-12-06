@@ -6,7 +6,7 @@ import { ETATS_CARTE, LIB_ETAT_CARTE, ETAT_LBC_DE_CARTE, carteTcgdex, lienCardma
 import { FORMATS_FILM, EDITIONS_FILM, formatFilm } from "./films.mjs";
 import { TYPES_CONNECTE, FOURNI_CONNECTE, typeConnecte, batterieTexte } from "./connectes.mjs";
 import { normaliserProfil, partPlancher, consignesProfil } from "./profil.mjs";
-import { suggestionsLocales, annonceLotSimple, ligneArticle, valeurArticle, themeDouteux, MIN_LOT, MAX_LOT } from "./lots.mjs";
+import { suggestionsLocales, annonceLotSimple, ligneArticle, majPrixUnitaires, valeurArticle, themeDouteux, MIN_LOT, MAX_LOT } from "./lots.mjs";
 export { ETATS_CARTE };
 export const CATEGORIES = ["jeux", "consoles", "accessoires", "cartes", "films", "connectes", "autres"];
 // Objets du quotidien (objets connectés et autres) : ni rareté de jeu, ni boîte et notice, ni plastique jauni.
@@ -1468,10 +1468,11 @@ ${px != null ? `Prix du lot : ${px} €.` : ""}
 
 Règles :
 - Titre (100 caractères au plus) : commence par « Lot », puis le nombre d'articles et le support (« Lot 11 jeux N64 »), puis les articles rares ou recherchés par leur nom, les plus recherchés d'abord (« Lot 11 jeux N64 avec raretés : Paper Mario, Conker, Banjo-Tooie + Expansion Pak »). Un accessoire recherché se cite après « + ». « avec raretés » qualifie le lot entier : n'écris jamais « rare » après un seul article. N'écris jamais « Lot N64 » ou « Lot Nintendo 64 » seul si le lot n'a pas de console : on croirait la console incluse. Pas d'émoji, pas de majuscules criardes. Titre écrit sans IA pour ce lot, à garder ou améliorer : « ${simple.titre} ».
-- Description : une phrase d'accroche sur le lot, puis la liste des articles, un par ligne commençant par « - », avec ce qui compte pour chacun (complet, loose, état, édition). Termine par la remise en main propre ou l'envoi soigné en un seul colis.
-- N'ajoute aucune information que les fiches ne donnent pas. N'emploie jamais « apparemment », « semble », « probablement », « a priori », « visible » ni « apparent ». Ne parle pas du prix dans la description.
+- Description : une phrase d'accroche sur le lot, puis la liste des articles, un par ligne commençant par « - » suivi du nom de l'article tel qu'il est écrit dans sa fiche, avec ce qui compte pour chacun (complet, loose, état, édition). Termine par la remise en main propre ou l'envoi soigné en un seul colis.
+- N'ajoute aucune information que les fiches ne donnent pas. N'emploie jamais « apparemment », « semble », « probablement », « a priori », « visible » ni « apparent ». N'écris aucun prix dans la description : l'appli ajoute elle-même le prix à l'unité au bout de chaque ligne d'article.
 Réponds uniquement par un objet JSON : {"titre": "…", "description": "…"}`, { max: 2500, timeout: 60000 }).catch(() => null);
-  const titre = txt(o && o.titre, 100), description = affirme(txt(o && o.description, 4000));
+  // le prix à l'unité de chaque article au bout de sa ligne (l'appli l'ajoute, l'IA n'écrit aucun prix)
+  const titre = txt(o && o.titre, 100), description = majPrixUnitaires(affirme(txt(o && o.description, 4000)), l);
   return titre && description ? { titre, description } : simple;
 }
 

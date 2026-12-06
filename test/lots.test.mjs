@@ -424,3 +424,43 @@ test("titre du lot : les raretés d'abord, « jeux N64 » (pas la console), acce
   assert.equal(L.titreLot([g("Wave Race 64", 8), g("1080 Snowboarding", 10), g("Diddy Kong Racing", 12)]), "Lot de 3 jeux Nintendo 64");
   assert.equal(L.nomCourt("The Legend of Zelda: Ocarina of Time"), "Ocarina of Time");
 });
+
+test("prix à l'unité : au bout de chaque ligne d'article de l'annonce du lot", () => {
+  const g = (titre, prixDemande, cote) => ({ titre, prixDemande, plateforme: "Nintendo 64", categorie: "jeux", etat: "bon", contenu: "seul", ...(cote ? { cote: { conseille: cote } } : {}) });
+  const l = [g("Banjo-Kazooie", 20), g("Mario Kart 64", 18.5), g("Mario Kart", null, 12), g("Wave Race 64", null)];
+  const d = L.annonceLotSimple(l, 45).description;
+  assert.match(d, /^- Banjo-Kazooie, loose, bon état : 20 €$/m);
+  assert.match(d, /^- Mario Kart 64, loose, bon état : 18,50 €$/m);
+  assert.match(d, /^- Mario Kart, loose, bon état : 12 €$/m);           // sans prix demandé : le prix conseillé de sa cote
+  assert.match(d, /^- Wave Race 64, loose, bon état$/m);                // sans prix du tout : rien
+  // annonce de l'IA : prix ajoutés, corrigés quand ils changent, retirés quand l'article n'en a plus ; le reste ne bouge pas
+  const ia = "Un lot pour bien démarrer sur N64 !\n- Mario Kart 64 en cartouche seule\n- Banjo-Kazooie, bon état\n- Wave Race 64 : 9 €\n- Un câble offert\nEnvoi soigné.";
+  const a = L.majPrixUnitaires(ia, l);
+  assert.equal(a, "Un lot pour bien démarrer sur N64 !\n- Mario Kart 64 en cartouche seule : 18,50 €\n- Banjo-Kazooie, bon état : 20 €\n- Wave Race 64\n- Un câble offert\nEnvoi soigné.");
+  assert.equal(L.majPrixUnitaires(a, l), a);                            // une seule fois
+  const b = L.majPrixUnitaires(a, [{ ...l[0], prixDemande: 25 }, ...l.slice(1)]);
+  assert.match(b, /- Banjo-Kazooie, bon état : 25 €\n/);
+  assert.equal(L.sansPrixLigne("- Banjo-Kazooie : 20 €"), "- Banjo-Kazooie");
+});
+
+test("prix à l'unité : suivi à l'enregistrement, au changement de prix d'un article et rattrapé pour les anciens lots", async () => {
+  const c = await compte("prix-unitaires@exemple.fr");
+  const a1 = await ajout(c, { titre: "Banjo-Kazooie", plateforme: "Nintendo 64", categorie: "jeux", etat: "bon", contenu: "seul", prixDemande: 20, statut: "en_vente" });
+  const a2 = await ajout(c, { titre: "Mario Kart 64", plateforme: "Nintendo 64", categorie: "jeux", etat: "bon", contenu: "seul", prixDemande: 18, statut: "en_vente" });
+  const lot = (await call("POST", "/api/lots", { articles: [a1.id, a2.id] }, c)).json.objet;
+  assert.match(lot.texteAnnonce, /- Banjo-Kazooie, loose, bon état : 20 €/);
+  // annonce réécrite à la main : le prix à l'unité est ajouté à l'enregistrement
+  let r = await call("PUT", "/api/objets/" + lot.id, { objet: { texteAnnonce: "Deux classiques !\n- Banjo-Kazooie\n- Mario Kart 64\nEnvoi soigné." } }, c);
+  assert.equal(r.json.objet.texteAnnonce, "Deux classiques !\n- Banjo-Kazooie : 20 €\n- Mario Kart 64 : 18 €\nEnvoi soigné.");
+  // le prix d'un article change : l'annonce du lot suit
+  await call("PUT", "/api/objets/" + a1.id, { objet: { prixDemande: 25 } }, c);
+  const objs = (await call("GET", "/api/objets", null, c)).json.objets;
+  assert.match(objs.find((o) => o.id === lot.id).texteAnnonce, /- Banjo-Kazooie : 25 €/);
+  // lot écrit avant : rattrapé au démarrage, une seule fois
+  const row = db.prepare("SELECT data FROM items WHERE id = ?").get(lot.id), d = JSON.parse(row.data);
+  db.prepare("UPDATE items SET data = ? WHERE id = ?").run(JSON.stringify({ ...d, texteAnnonce: "Lot :\n- Banjo-Kazooie, loose\n- Mario Kart 64, loose\nRemise en main propre." }), lot.id);
+  const { rattraperPrixUnitaires } = await import("../server/api.mjs");
+  assert.ok(rattraperPrixUnitaires().some((x) => x.id === lot.id));
+  assert.equal(JSON.parse(db.prepare("SELECT data FROM items WHERE id = ?").get(lot.id).data).texteAnnonce, "Lot :\n- Banjo-Kazooie, loose : 25 €\n- Mario Kart 64, loose : 18 €\nRemise en main propre.");
+  assert.ok(!rattraperPrixUnitaires().some((x) => x.id === lot.id));
+});

@@ -8,6 +8,7 @@ import { handleApi, HttpError, surveillerNeufs, rattraperPrixFerme } from "./api
 import { IaError } from "./ia.mjs";
 import { indiceConnexion } from "./auth.mjs";
 import { rappelsAnnuels } from "./stripe.mjs";
+import { rattraperPrixUnitaires } from "./api.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const SITE = path.resolve(process.env.SITE_DIR || path.join(ROOT, "site"));
@@ -104,5 +105,7 @@ try { rattraperPrixFerme(); } catch (e) { console.error("prix non négociable", 
 const neufs = () => surveillerNeufs().catch((e) => console.error("prix neufs", e.message));
 setTimeout(neufs, 5 * 60_000).unref(); setInterval(neufs, 6 * 3600_000).unref();
 
+// Lots : prix à l'unité de chaque article ajouté au texte de l'annonce des lots écrits avant (une fois).
+try { rattraperPrixUnitaires(); } catch (e) { console.error("prix à l'unité des lots", e.message); }
 server.listen(PORT, HOST, () => console.log(`RetroRevente : http://${HOST}:${PORT} (site : ${SITE})`));
 process.on("unhandledRejection", (e) => console.error("promesse non gérée :", e && e.stack || e));
