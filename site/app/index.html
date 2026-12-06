@@ -1700,6 +1700,7 @@ html.sans-anim .vt-b.pousse{animation:none}
         <header><h3>Prix</h3><button class="btn clair petit" type="button" id="fCote">Trouver le bon prix</button></header>
         <div class="cote" id="fCoteBox" hidden></div>
         <label class="f">Prix affiché sur l'annonce (€)<input type="number" id="f_prixDemande" min="0" step="1" inputmode="decimal"></label>
+        <label class="interrupteur"><input type="checkbox" id="f_prixFerme" role="switch"><span class="piste" aria-hidden="true"></span><span><b>Prix non négociable</b><small>Écrit <b>« Prix ferme, non négociable »</b> dans l'annonce. Dans l'app Mac, chaque offre reçoit une <b>réponse automatique polie</b> et la conversation est rangée à part.</small></span></label>
       </section>
       <section class="carte bloc" data-onglet="annonce">
         <header><h3>L'annonce</h3><span id="fSitesM"></span><button class="btn clair petit" type="button" id="fLotIa" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="i" aria-hidden="true"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg><span class="pc-seul">Rédiger l'annonce du lot</span><span class="mob-seul">Rédiger</span></button></header>
@@ -3073,6 +3074,7 @@ function texteLbc(){var t=$("f_titreAnnonce").value.trim()||[$("f_titre").value.
   if(!d&&estConnecte())d=lignesCnt().concat([ETA[$("f_etat").value]?ETA[$("f_etat").value]+", testé et fonctionnel.":"Testé et fonctionnel.",ligneParticularites(),"Remise en main propre ou envoi."]).filter(Boolean).join("\n");
   if(!d&&estObjet())d=[[$("f_marque").value.trim(),$("f_titre").value.trim()].filter(Boolean).join(" ")+($("f_plateforme").value.trim()?" ("+$("f_plateforme").value.trim().toLowerCase()+")":"")+".",ETA[$("f_etat").value]?ETA[$("f_etat").value]+".":"",ligneParticularites(),"Remise en main propre ou envoi."].filter(Boolean).join("\n");
   if(!d)d=[[$("f_titre").value.trim(),$("f_plateforme").value.trim()].filter(Boolean).join(", ")+".",ETA[$("f_etat").value]?ETA[$("f_etat").value]+".":"",{seul:"Jeu en loose (cartouche ou disque seul).",boite:"En boîte, sans notice.",complet:"Complet en boîte (CIB) : boîte et notice.",boite_vide:contenuBoite()}[$("f_contenu").value]||"",ligneOrigine(),ligneParticularites(),"Remise en main propre ou envoi."].filter(Boolean).join("\n");
+  if($("f_prixFerme").checked&&!/prix (ferme|fixe)|non[ -]n[ée]gociable/i.test(d))d+="\nPrix ferme, non négociable.";
   return t+"\n\n"+d+(px?"\n\nPrix : "+eur(+px):"")}
 function copier(t){if(navigator.clipboard&&navigator.clipboard.writeText)return navigator.clipboard.writeText(t);var a=document.createElement("textarea");a.value=t;a.style.position="fixed";a.style.opacity="0";document.body.appendChild(a);a.select();try{document.execCommand("copy")}finally{a.remove()}return Promise.resolve()}
 /* Le Bon Coin demande les champs un par un : un bouton « copier » par champ, dans son ordre. */
@@ -3095,7 +3097,7 @@ function majLbc(){var c=champsLbc(),fait=0;
 $("lbcEtapes").addEventListener("click",function(e){var b=e.target.closest("[data-lbc]");if(!b)return;var k=b.dataset.lbc,x=champsLbc().filter(function(c){return c.k===k})[0];
   if(k==="photo"){$("fPhotoDl").click();LBC_FAIT.photo=true;majLbc();return}
   copier(x.v).then(function(){LBC_FAIT[k]=true;majLbc();toast(x.l+" copié : colle-le sur Le Bon Coin.","ok")},function(){toast("Copie impossible : sélectionne le texte à la main.","bad")})});
-["f_titre","f_titreAnnonce","f_texteAnnonce","f_prixDemande","f_etat","f_categorie","f_contenu","f_plateforme"].forEach(function(id){$(id).addEventListener("input",function(){LBC_FAIT={};majLbc()});$(id).addEventListener("change",majLbc)});
+["f_titre","f_titreAnnonce","f_texteAnnonce","f_prixDemande","f_prixFerme","f_etat","f_categorie","f_contenu","f_plateforme"].forEach(function(id){$(id).addEventListener("input",function(){LBC_FAIT={};majLbc()});$(id).addEventListener("change",majLbc)});
 /* ===== eBay (même principe : l'annonce au format eBay, un bouton « copier » par champ) ===== */
 var EBAY_ETATS={neuf:"Neuf",tres_bon:"Très bon état",bon:"Bon état",correct:"État acceptable",pieces:"Pour pièces détachées ou ne fonctionne pas"};
 var EBAY_CAT={cartes:"Cartes à collectionner › Pokémon › Cartes à l'unité",films:"DVD, cinéma › DVD, Blu-ray",jeux:"Jeux vidéo et consoles › Jeux vidéo",consoles:"Jeux vidéo et consoles › Consoles",accessoires:"Jeux vidéo et consoles › Accessoires",autres:"celle qu'eBay propose d'après le titre"};
@@ -3116,6 +3118,7 @@ function caracEbay(){var v=function(id){return $(id).value.trim()},l=[];
   return l.filter(function(x){return x[1]}).map(function(x){return x[0]+" : "+x[1]}).join("\n")}
 function descEbay(){return texteLbc().split("\n\n").slice(1).join("\n\n").replace(/\n\nPrix : .*$/,"").replace(/Remise en main propre ou envoi\.?/,"Envoi soigné et rapide, avec suivi.").slice(0,4000)}
 function prixEbay(){var px=+$("f_prixDemande").value;if(!px)return"";px=Math.round(px);var pl=rondEbay(px*.85,true);
+  if($("f_prixFerme").checked)return px+" € en Achat immédiat · prix ferme : offres refusées automatiquement sous "+px+" €";
   return px+" € en Achat immédiat · offres acceptées, refus automatique sous "+Math.min(pl,px)+" €"}
 function champsEbay(){var px=$("f_prixDemande").value;
   return [{k:"titre",l:"Titre",v:titreEbay(),n:"80 caractères max"},{k:"cat",l:"Catégorie",v:ebayCat(),n:"eBay la propose d'après le titre",info:true},
@@ -3130,7 +3133,7 @@ function majEbay(){var c=champsEbay(),fait=0;
 $("ebayEtapes").addEventListener("click",function(e){var b=e.target.closest("[data-ebay]");if(!b)return;var k=b.dataset.ebay,x=champsEbay().filter(function(c){return c.k===k})[0];
   if(k==="photo"){$("fPhotoDl").click();EBAY_FAIT.photo=true;majEbay();return}
   copier(x.copie||x.v).then(function(){EBAY_FAIT[k]=true;majEbay();toast(x.l+" copié"+(k==="carac"?"es":"")+" : colle"+(k==="carac"?"-les":"-le")+" sur eBay.","ok")},function(){toast("Copie impossible : sélectionne le texte à la main.","bad")})});
-["f_titre","f_titreAnnonce","f_texteAnnonce","f_prixDemande","f_etat","f_categorie","f_contenu","f_plateforme","f_region"].forEach(function(id){$(id).addEventListener("input",function(){EBAY_FAIT={};majEbay()});$(id).addEventListener("change",majEbay)});
+["f_titre","f_titreAnnonce","f_texteAnnonce","f_prixDemande","f_prixFerme","f_etat","f_categorie","f_contenu","f_plateforme","f_region"].forEach(function(id){$(id).addEventListener("input",function(){EBAY_FAIT={};majEbay()});$(id).addEventListener("change",majEbay)});
 $("fCopieEbay").onclick=function(){var c=champsEbay(),t=c.filter(function(x){return x.v&&!x.photo}).map(function(x){return x.l+"\n"+x.v}).join("\n\n");
   copier(t).then(function(){toast("Toute l'annonce eBay est copiée.","ok")},function(){toast("Copie impossible : sélectionne le texte à la main.","bad")})};
 function panneauEbay(on){var f=$("ebayFeuille");f.hidden=!on;$("fEbayBt").setAttribute("aria-expanded",String(on));document.body.classList.toggle("panneau-ouvert",on);
@@ -3266,7 +3269,7 @@ function majSites(){var a=$("f_annonce").value.trim(),e=$("f_annonceEbay").value
 /* le jeu change (nom, console, région, contenu) : sa rareté sera estimée à nouveau */
 ["f_titre","f_plateforme","f_region","f_contenu"].forEach(function(id){$(id).addEventListener(id==="f_contenu"?"change":"input",function(e){if(e.isTrusted&&$("f_rareteJeu").value){$("f_rareteJeu").value="";majRarete()}})});
 function ouvrirFiche(o){ED=o;IMG=null;ORIG=null;LBC_FAIT={};EBAY_FAIT={};$("fOrig").hidden=true;PHOTO_CHANGEE=false;IA_FAITE=false;
-  F.forEach(function(k){var el=$("f_"+k);el.value=o&&o[k]!=null?o[k]:""});if(!$("f_origine").value)$("f_origine").value=o&&o.etat==="pieces"?"hs":"origine";if(!$("f_categorie").value)$("f_categorie").value="jeux";modeCarte();majRarete();PARTIC=[];puces();
+  F.forEach(function(k){var el=$("f_"+k);el.value=o&&o[k]!=null?o[k]:""});$("f_prixFerme").checked=!!(o&&o.prixFerme);if(!$("f_origine").value)$("f_origine").value=o&&o.etat==="pieces"?"hs":"origine";if(!$("f_categorie").value)$("f_categorie").value="jeux";modeCarte();majRarete();PARTIC=[];puces();
   if(!o){$("f_categorie").value="jeux";$("f_statut").value="en_vente";$("f_dateMiseEnVente").value=today()}
   $("fTitre").textContent=o?o.titre:"Nouvel article";$("fSuppr").hidden=!o;
   montrerCote(o&&o.cote);setPhoto(null);attente(null);majVente();
@@ -3276,7 +3279,7 @@ function ouvrirFiche(o){ED=o;IMG=null;ORIG=null;LBC_FAIT={};EBAY_FAIT={};$("fOri
 function fermerFiche(){ED=null;montrer("accueil")}
 /* ===== Modifications non enregistrées : alerte en quittant + brouillons (IndexedDB, sur cet appareil) ===== */
 var SNAP=null,CLE="",SORTIE_OK=false,TBR=0;
-function etat(){return JSON.stringify([F.map(function(k){return $("f_"+k).value}),GAL.map(function(g){var d=g.data||(!g.pid&&g.src)||"";return[g.pid||"",d.length,d.slice(-48),g.legende||""]}),DELS.length])}
+function etat(){return JSON.stringify([F.map(function(k){return $("f_"+k).value}),$("f_prixFerme").checked,GAL.map(function(g){var d=g.data||(!g.pid&&g.src)||"";return[g.pid||"",d.length,d.slice(-48),g.legende||""]}),DELS.length])}
 function sale(){return SNAP!==null&&!$("fiche").hidden&&etat()!==SNAP}
 function figer(){SNAP=etat()}
 var BR={db:null,o:function(){return new Promise(function(ok,ko){if(BR.db)return ok(BR.db);if(!window.indexedDB)return ko(new Error("idb"));var r=indexedDB.open("rr-brouillons",1);r.onupgradeneeded=function(){r.result.createObjectStore("b",{keyPath:"k"})};r.onsuccess=function(){BR.db=r.result;ok(BR.db)};r.onerror=function(){ko(r.error)}})},
@@ -3345,7 +3348,7 @@ document.addEventListener("click",function(e){if(!e.target.closest(".nouv"))ferm
 document.addEventListener("keydown",function(e){if(e.key==="Escape"&&!$("ajoutMenu").hidden){fermerAjout();$("bNouveau").focus()}});
 $("bManuel").onclick=function(){if(ME.quota.reste===0){quotaPlein();return}ouvrirFiche(null);$("f_titre").focus()};
 /* Enregistre la fiche. rester : la fiche reste ouverte (départ vers Le Bon Coin) ; renvoie l'article enregistré, ou null. */
-function sauver(rester){var b=$("fSave"),o={};F.forEach(function(k){o[k]=$("f_"+k).value});o.cote=COTE;o.ia=IA_FAITE||(ED&&ED.ia);
+function sauver(rester){var b=$("fSave"),o={};F.forEach(function(k){o[k]=$("f_"+k).value});o.prixFerme=$("f_prixFerme").checked;o.cote=COTE;o.ia=IA_FAITE||(ED&&ED.ia);
   if(!o.titre.trim()){toast("Indique le nom de l'article.","bad");$("f_titre").focus();return Promise.resolve(null)}
   var corps={objet:o},nouveau=!ED,nEf=ED?((parId(ED.id)||ED).lotsAEffacer||[]).length:0;
   busy(b,true,"Enregistrement…");
