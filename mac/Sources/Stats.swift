@@ -42,12 +42,14 @@ extension Article {
 
 /// Ouvre « Mes annonces » de Le Bon Coin (et Seller Hub d'eBay quand un article y est lié) dans une vue web cachée,
 /// sans rien montrer, et y lit les vues et favoris de chaque annonce (extension/stats.js, le même code que l'extension).
-/// Toutes les 2 heures au plus par site, ou à la demande (« Actualiser » dans la fiche). Une page de connexion ou de
+/// Il y lit aussi le titre, le prix et le lien de chaque annonce : RetroRevente aligne le prix demandé sur celui de l'annonce
+/// en ligne et rattache à sa fiche une annonce encore sans lien (Paper Mario sans prix, lot sans vues…).
+/// Toutes les heures au plus par site, ou à la demande (↻ de la liste, ⌘R, « Actualiser » dans la fiche). Une page de connexion ou de
 /// vérification arrête le relevé sans rien demander : il reprendra au prochain passage.
 @MainActor
 final class ReleveStats: NSObject, ObservableObject, WKNavigationDelegate {
     weak var appli: Appli?
-    @Published private(set) var enCours: String? = nil          // site en cours de relevé
+    @Published private(set) var enCours: String? = nil { didSet { majEnCours() } }   // site en cours de relevé
     @Published private(set) var connexion: Set<String> = []       // sites qui demandent de se connecter
     private var vue: WKWebView?
     private var file: [String] = []
@@ -55,18 +57,22 @@ final class ReleveStats: NSObject, ObservableObject, WKNavigationDelegate {
     private var lignes: [String: [String: Any]] = [:]
     private var vus: [String: String] = [:], enAttente: Set<String> = []   // annonces de « Mes annonces » (id → texte) et celles pas encore validées
     private var minuterie: Timer?, veille: Timer?
-    private var essais = 0, precedent = -1
-    static let intervalle: TimeInterval = 2 * 3600
+    private var essais = 0, precedent = -1, complet = false
+    /// Relevé demandé à la main (↻, ⌘R) : un petit bandeau dit ce qui a été relu à la fin.
+    private var manuel = false, bilan = (annonces: 0, liees: 0, prix: 0), bloque: String? = nil
+    static let intervalle: TimeInterval = 3600
+    private func majEnCours() { let v = enCours != nil || !file.isEmpty; if appli?.releveEnCours != v { appli?.releveEnCours = v } }
     static let adresses = ["lbc": "https://www.leboncoin.fr/compte/part/mes-annonces", "ebay": "https://www.ebay.fr/sh/lst/active"]
 
     private func derniere(_ s: String) -> Date { Date(timeIntervalSince1970: UserDefaults.standard.double(forKey: "statsAt_" + s)) }
     private func marquer(_ s: String) { UserDefaults.standard.set(Date().timeIntervalSince1970, forKey: "statsAt_" + s) }
 
-    /// Sites qui ont au moins une annonce en ligne liée.
+    /// Le Bon Coin dès qu'un article est à vendre (une annonce sans lien y est retrouvée par son titre) ; eBay s'il y a une
+    /// annonce eBay liée.
     private func sites(_ articles: [Article]) -> [String] {
         let actifs = articles.filter { ["en_vente", "reserve"].contains($0.statut) }
         let attente = !(appli?.enValidation.isEmpty ?? true)
-        return (attente || actifs.contains { !$0.annonce.isEmpty } ? ["lbc"] : []) + (actifs.contains { !$0.annonceEbay.isEmpty } ? ["ebay"] : [])
+        return (attente || !actifs.isEmpty ? ["lbc"] : []) + (actifs.contains { !$0.annonceEbay.isEmpty } ? ["ebay"] : [])
     }
     /// Après chaque chargement des fiches, et toutes les 15 minutes : relevé des sites dont le dernier date de plus de 2 h.
     func planifier(_ articles: [Article]) {
@@ -85,11 +91,14 @@ final class ReleveStats: NSObject, ObservableObject, WKNavigationDelegate {
         }
         suivant()
     }
-    /// « Actualiser » : tous les sites liés, tout de suite.
-    func releverMaintenant() {
+    /// « Actualiser » : tous les sites, tout de suite. `manuel` : bandeau de bilan à la fin.
+    func releverMaintenant(manuel m: Bool = false) {
         guard let a = appli, ProcessInfo.processInfo.environment["RR_DEMO"] == nil else { return }
         connexion = []
+        if m && !manuel { manuel = true; bilan = (0, 0, 0); bloque = nil }
         for s in sites(a.articles) where !file.contains(s) && enCours != s { file.append(s) }
+        majEnCours()
+        if manuel && file.isEmpty && enCours == nil { manuel = false }
         suivant()
     }
 
@@ -97,7 +106,7 @@ final class ReleveStats: NSObject, ObservableObject, WKNavigationDelegate {
         guard enCours == nil, !file.isEmpty else { return }
         let s = file.removeFirst()
         guard let u = URL(string: ReleveStats.adresses[s] ?? "") else { return suivant() }
-        enCours = s; lignes = [:]; vus = [:]; enAttente = []; pages = []; essais = 0; precedent = -1
+        enCours = s; lignes = [:]; vus = [:]; enAttente = []; pages = []; essais = 0; precedent = -1; complet = false
         if vue == nil {
             let conf = WKWebViewConfiguration()
             conf.websiteDataStore = .default()   // la même session Le Bon Coin / eBay que le reste de l'app
@@ -122,7 +131,8 @@ final class ReleveStats: NSObject, ObservableObject, WKNavigationDelegate {
         let u = v.url, hote = u?.host?.lowercased() ?? "", chemin = u?.path.lowercased() ?? ""
         // Connexion demandée : rien à lire, on le signale dans la fiche et on reprendra plus tard.
         if hote.hasPrefix("auth.") || hote.hasPrefix("signin.") || chemin.contains("login") || chemin.contains("signin") {
-            connexion.insert(s); NSLog("RetroRevente : vues et favoris %@ → connexion demandée", s); fin(); return
+            connexion.insert(s); bloque = "Connecte-toi à \(StatsTexte.noms[s] ?? s) dans l'app pour relire tes annonces."
+            NSLog("RetroRevente : vues et favoris %@ → connexion demandée", s); fin(); return
         }
         lire()
     }
@@ -157,7 +167,10 @@ final class ReleveStats: NSObject, ObservableObject, WKNavigationDelegate {
                 guard let self = self, self.enCours != nil else { return }
                 guard case .success(let x) = r, let t = x as? String, let d = t.data(using: .utf8),
                       let o = try? JSONSerialization.jsonObject(with: d) as? [String: Any] else { return self.encore() }
-                if o["verification"] as? Bool == true { NSLog("RetroRevente : vues et favoris → vérification anti-robot"); return self.fin() }
+                if o["verification"] as? Bool == true {
+                    self.bloque = "\(StatsTexte.noms[self.enCours ?? ""] ?? "Le site") demande une vérification : ouvre « Mes annonces » dans l'app, puis réessaie."
+                    NSLog("RetroRevente : vues et favoris → vérification anti-robot"); return self.fin()
+                }
                 for l in o["annonces"] as? [[String: Any]] ?? [] { if let id = l["id"] as? String { self.lignes[id] = l } }
                 if self.enCours == "lbc" {
                     for (k, v) in o["enLigne"] as? [String: String] ?? [:] { self.vus[k] = v }
@@ -168,6 +181,7 @@ final class ReleveStats: NSObject, ObservableObject, WKNavigationDelegate {
                     if let p = o["suivante"] as? String, !p.isEmpty, self.pages.count < 5, !self.pages.contains(p), let u = URL(string: p) {
                         self.pages.append(p); self.precedent = -1; self.essais = 0; self.vue?.load(URLRequest(url: u)); return
                     }
+                    self.complet = self.pages.count < 5 || (o["suivante"] as? String ?? "").isEmpty
                     return self.fin()
                 }
                 self.precedent = n
@@ -186,7 +200,10 @@ final class ReleveStats: NSObject, ObservableObject, WKNavigationDelegate {
         minuterie?.invalidate(); minuterie = nil
         guard let s = enCours else { return }
         let l = Array(lignes.values)
-        if s == "lbc", !vus.isEmpty { appli?.validerAnnonces(enLigne: vus, attente: enAttente) }
+        if s == "lbc", !vus.isEmpty {
+            appli?.validerAnnonces(enLigne: vus, attente: enAttente)
+            appli?.annoncesRelues(Set(vus.keys), complet: complet)
+        }
         enCours = nil; lignes = [:]; vus = [:]; enAttente = []
         vue?.stopLoading()
         marquer(s)
@@ -194,10 +211,32 @@ final class ReleveStats: NSObject, ObservableObject, WKNavigationDelegate {
         Task { @MainActor in
             if !l.isEmpty {
                 connexion.remove(s)
-                if (try? await API.json("POST", "/api/stats", ["site": s, "annonces": l])) != nil { await appli?.recharger() }
+                bilan.annonces += l.count
+                if let r = try? await API.json("POST", "/api/stats", ["site": s, "annonces": l]) {
+                    let liees = r["liees"] as? [[String: Any]] ?? [], prix = r["prix"] as? [[String: Any]] ?? []
+                    bilan.liees += liees.count; bilan.prix += prix.count
+                    for x in liees { appli?.noter("Annonce retrouvée", "« \(x["titre"] as? String ?? "") » est maintenant liée à son annonce \(StatsTexte.noms[s] ?? s).", symbole: "link", cible: .article, article: x["id"] as? String) }
+                    for x in prix {
+                        let apres = (x["apres"] as? NSNumber)?.doubleValue, avant = (x["avant"] as? NSNumber)?.doubleValue
+                        appli?.noter("Prix mis à jour", "« \(x["titre"] as? String ?? "") » : \(Libelles.prix(apres))" + (avant != nil ? " (avant \(Libelles.prix(avant)))" : "") + ", comme sur \(StatsTexte.noms[s] ?? s).", symbole: "eurosign.circle", cible: .article, article: x["id"] as? String)
+                    }
+                    await appli?.recharger()
+                }
             }
+            if file.isEmpty && manuel { manuel = false; appli?.message = resume() }
             DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in self?.suivant() }
         }
+    }
+}
+
+extension ReleveStats {
+    /// Bilan du relevé demandé à la main, pour le petit bandeau.
+    fileprivate func resume() -> String {
+        if bilan.annonces == 0 { return bloque ?? "Annonces relues : rien de nouveau." }
+        var t = "Annonces relues : \(bilan.annonces) annonce\(bilan.annonces > 1 ? "s" : ""), vues et favoris à jour"
+        if bilan.liees > 0 { t += ", \(bilan.liees) retrouvée\(bilan.liees > 1 ? "s" : "")" }
+        if bilan.prix > 0 { t += ", \(bilan.prix) prix mis à jour" }
+        return t
     }
 }
 
@@ -251,7 +290,7 @@ struct BlocStats: View {
                     Label { Text("Audience des annonces").font(.headline) } icon: { Image(systemName: "chart.line.uptrend.xyaxis").foregroundStyle(Color.rrAccent) }
                     Spacer()
                     if releve.enCours != nil { ProgressView().controlSize(.small) }
-                    Button { releve.releverMaintenant() } label: { Label("Actualiser", systemImage: "arrow.clockwise") }
+                    Button { releve.releverMaintenant(manuel: true) } label: { Label("Actualiser", systemImage: "arrow.clockwise") }
                         .buttonStyle(.borderless).disabled(releve.enCours != nil)
                         .help("Relit les vues et favoris sur Mes annonces, en arrière-plan")
                 }

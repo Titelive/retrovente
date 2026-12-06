@@ -962,6 +962,49 @@ test("vues et favoris : relevé de l'app (cookie) et de l'extension (clé), gard
   assert.equal((await call("POST", "/api/stats", { site: "autre", annonces: [] }, c)).status, 400);
 });
 
+test("relevé de « Mes annonces » : annonce sans lien rattachée par son titre, prix repris de l'annonce en ligne", async () => {
+  const c = await compte("relevetout@retro.fr");
+  const lie = "https://www.leboncoin.fr/ad/jeux_video/2874500001";
+  const a = (await call("POST", "/api/objets", { objet: { titre: "Super Mario RPG", plateforme: "Nintendo Switch", prixDemande: 25, annonce: lie } }, c)).json.objet;
+  const p = (await call("POST", "/api/objets", { objet: { titre: "Paper Mario: La Porte Millénaire", plateforme: "Nintendo Switch" } }, c)).json.objet;
+  const l = (await call("POST", "/api/objets", { objet: { titre: "Lot Nintendo EAD : 2 jeux Nintendo 64", prixDemande: 100 } }, c)).json.objet;
+  const v = (await call("POST", "/api/objets", { objet: { titre: "Banjo-Kazooie", statut: "vendu", prixVente: 30 } }, c)).json.objet;
+  const r = await call("POST", "/api/stats", { site: "lbc", annonces: [
+    { id: "2874500001", vues: 51, favoris: 1, prix: 20, titre: "Super Mario RPG Switch", url: lie },
+    { id: "2874500002", vues: null, favoris: null, prix: 35, titre: "Paper Mario La Porte Millénaire Switch complet", url: "https://www.leboncoin.fr/ad/jeux_video/2874500002" },
+    { id: "2874500003", vues: 12, favoris: 2, prix: 100, titre: "Lot Nintendo EAD : 2 jeux Nintendo 64", url: "https://www.leboncoin.fr/ad/jeux_video/2874500003?xt=1" },
+    { id: "2874500004", vues: 3, favoris: 0, prix: 30, titre: "Banjo-Kazooie", url: "https://www.leboncoin.fr/ad/jeux_video/2874500004" },
+    { id: "2874500005", prix: 10, titre: "Annonce piège", url: "https://evil.example/ad/jeux_video/2874500005" },
+  ] }, c);
+  assert.equal(r.status, 200, JSON.stringify(r.json));
+  assert.deepEqual(r.json.liees.map((x) => x.id).sort(), [p.id, l.id].sort());
+  assert.deepEqual(r.json.prix.map((x) => [x.id, x.avant, x.apres]).sort(), [[a.id, 25, 20], [p.id, null, 35]].sort());
+  const o = Object.fromEntries((await call("GET", "/api/objets", null, c)).json.objets.map((x) => [x.id, x]));
+  assert.equal(o[a.id].prixDemande, 20); assert.equal(o[a.id].stats.lbc.vues, 51);
+  assert.equal(o[p.id].annonce, "https://www.leboncoin.fr/ad/jeux_video/2874500002"); assert.equal(o[p.id].prixDemande, 35);
+  assert.equal(o[l.id].annonce, "https://www.leboncoin.fr/ad/jeux_video/2874500003"); assert.equal(o[l.id].stats.lbc.favoris, 2);
+  assert.equal(o[v.id].annonce || "", ""); assert.equal(o[v.id].prixVente, 30);   // vendu : ni lien ni prix touchés
+  // second relevé identique : rien de nouveau
+  const r2 = await call("POST", "/api/stats", { site: "lbc", annonces: [{ id: "2874500002", prix: 35, titre: "Paper Mario La Porte Millénaire Switch complet", url: "https://www.leboncoin.fr/ad/jeux_video/2874500002" }] }, c);
+  assert.deepEqual([r2.json.liees.length, r2.json.prix.length], [0, 0]);
+});
+
+test("ventes envoyées d'il y a plus de 14 jours : passées en Reçu toutes seules", async () => {
+  const { recuEstime } = await import("../server/api.mjs");
+  const q = new Date("2026-12-06T09:00:00Z"), vieux = "2026-11-01T10:00:00Z";
+  assert.equal(recuEstime({ statut: "envoye", remise: "envoi", dateVente: "2026-11-20", modifie: vieux }, q), true);
+  assert.equal(recuEstime({ statut: "vendu", remise: "", dateVente: "2026-11-10", modifie: vieux }, q), true);
+  assert.equal(recuEstime({ statut: "envoye", remise: "envoi", dateVente: "2026-11-28", modifie: vieux }, q), false);   // trop récent
+  assert.equal(recuEstime({ statut: "vendu", remise: "main_propre", dateVente: "2026-11-01", modifie: vieux }, q), false);
+  assert.equal(recuEstime({ statut: "envoye", remise: "envoi", dateVente: "2026-11-01", modifie: "2026-12-05T20:00:00Z" }, q), false);   // remis à la main hier
+  const c = await compte("recuauto@retro.fr");
+  const a = (await call("POST", "/api/objets", { objet: { titre: "Lylat Wars", statut: "envoye", remise: "envoi", prixVente: 12, dateVente: "2026-10-01" } }, c)).json.objet;
+  assert.equal(a.statut, "envoye");   // modifiée à l'instant : rien
+  db.prepare("UPDATE items SET updated = ? WHERE id = ?").run("2026-10-02T10:00:00.000Z", a.id);
+  const o = (await call("GET", "/api/objets", null, c)).json.objets.find((x) => x.id === a.id);
+  assert.equal(o.statut, "recu"); assert.equal(o.recuAuto, true); assert.equal(o.prixVente, 12);
+});
+
 test("rareté vraisemblable : boîte seule, jeu récent, petit prix ; les anciennes raretés sont recalculées", async () => {
   const { rareteVraisemblable, RARETE_V } = await import("../server/ia.mjs");
   // GTA VI sur PS5, boîte seule à 12 € : jamais « très rare »

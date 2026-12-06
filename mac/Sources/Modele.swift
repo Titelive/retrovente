@@ -407,6 +407,8 @@ final class Appli: ObservableObject {
     @Published var etat: Etat = .chargement { didSet { if etat != oldValue { fenetre?.majActualisation() } } }
     /// Actualisations visibles en cours (bouton ↻, ⌘R, premier chargement) : la barre et les boutons s'animent.
     @Published var actualise = 0 { didSet { fenetre?.majActualisation() } }
+    /// Relecture de « Mes annonces » / Seller Hub en cours, en arrière-plan : le bouton ↻ continue de tourner.
+    @Published var releveEnCours = false { didSet { fenetre?.majActualisation() } }
     @Published var profil = Profil()
     @Published var articles: [Article] = [] { didSet { index = Dictionary(articles.enumerated().map { ($1.id, $0) }, uniquingKeysWith: { a, _ in a }) } }
     private(set) var index: [String: Int] = [:]   // id → position : parId en temps constant (appelé des centaines de fois par rendu)
@@ -454,6 +456,7 @@ final class Appli: ObservableObject {
     }
     let verif = VerifAnnonces()
     let releve = ReleveStats()                 // vues et favoris des annonces, relevés en arrière-plan
+    let mails = LectureMails()                 // e-mails de vente Le Bon Coin / eBay (app Mail), avec ton accord
     @Published var gestion: GestionAnnonce? = nil {
         didSet { if gestion == nil, oldValue != nil { fenetre?.finCoulisses() } }
     }
@@ -517,6 +520,40 @@ final class Appli: ObservableObject {
             message = n == 0 ? "Articles à jour" : "Articles à jour : \(n) article\(n > 1 ? "s" : "")"
         }
     }
+    /// ↻ et ⌘R : tout est relu. Les fiches et le compte sur RetroRevente, puis, en arrière-plan, « Mes annonces » de
+    /// Le Bon Coin et Seller Hub d'eBay (vues, favoris, prix, annonces encore sans lien), les annonces liées absentes de
+    /// « Mes annonces » (vendues, expirées ?) et la messagerie.
+    func toutActualiser() async {
+        if ProcessInfo.processInfo.environment["RR_DEMO"] == nil {
+            releve.appli = self; verif.appli = self
+            releve.releverMaintenant(manuel: true)
+            messagerie.recharger()
+            mails.appli = self; mails.lire()
+        }
+        await recharger(anime: true, confirme: true)
+        try? await chargerProfil()
+    }
+    /// La messagerie Le Bon Coin relue en arrière-plan toutes les 10 minutes (même app en fond, onglet Messages fermé) :
+    /// nouveaux messages notifiés et statuts des ventes mis à jour tout seuls (Ventes.swift).
+    private func veilleMessagerie() {
+        guard ProcessInfo.processInfo.environment["RR_DEMO"] == nil, Appli.minuterieMessagerie == nil else { return }
+        Appli.minuterieMessagerie = Timer.scheduledTimer(withTimeInterval: 600, repeats: true) { [weak self] _ in
+            Task { @MainActor in
+                guard let s = self, s.etat == .connecte, !s.messagesOuvert else { return }
+                s.messagerie.recharger()
+            }
+        }
+    }
+    private static var minuterieMessagerie: Timer?
+    /// « Mes annonces » relue : une annonce liée qui y figure est en ligne ; une annonce liée qui n'y figure plus (liste lue
+    /// en entier) est revérifiée tout de suite sur sa page.
+    func annoncesRelues(_ ids: Set<String>, complet: Bool) {
+        for a in articles where !a.annonce.isEmpty && ["en_vente", "reserve"].contains(a.statut) {
+            let ad = a.annonce.split(separator: "/").last.map(String.init) ?? ""
+            if ids.contains(ad) { if annoncesMortes[a.id] != nil { annoncesMortes[a.id] = nil } }
+            else if complet { verif.appli = self; verif.verifierMaintenant(a) }
+        }
+    }
     private func lireArticles() async -> Bool {
         do {
             let j = try await API.json("GET", "/api/objets")
@@ -525,6 +562,8 @@ final class Appli: ObservableObject {
             dernierChargement = Date()
             verif.appli = self; verif.planifier(articles)
             releve.appli = self; releve.planifier(articles)
+            veilleMessagerie()
+            mails.appli = self; mails.demarrer()
             return true
         } catch { signaler(error); return false }
     }

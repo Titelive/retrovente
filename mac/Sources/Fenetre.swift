@@ -304,7 +304,7 @@ final class Fenetre: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDeleg
         // RetroRevente qui travaille (ouverture, ↻, ⌘R) : trait bleu qui glisse et ↻ qui tourne.
         let actualise = !web && (modele.actualise > 0 || modele.etat == .chargement)
         chargement.indetermine = actualise
-        recharger?.tourne = web ? lbc.isLoading : actualise
+        recharger?.tourne = web ? lbc.isLoading : actualise || modele.releveEnCours   // relecture des annonces en fond : ↻ seul
     }
     func majActualisation() { majBarre() }
 
@@ -336,7 +336,7 @@ final class Fenetre: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDeleg
     @objc func allerAnnonces(_ s: Any?) { aller(.annonces) }
     @objc func precedente(_ s: Any?) { if visible == .lbc { lbc.goBack() } }
     @objc func suivante(_ s: Any?) { if visible == .lbc { lbc.goForward() } }
-    @objc func rechargerPage(_ s: Any?) { if visible == .lbc { lbc.reload() } else { Task { await modele.recharger(anime: true, confirme: true) } } }
+    @objc func rechargerPage(_ s: Any?) { if visible == .lbc { lbc.reload() } else { Task { await modele.toutActualiser() } } }
     @objc func nouvelArticle(_ s: Any?) { aller(.appli); if modele.etat == .connecte { modele.nouveauOuvert = true } }
     @objc func basculerBarre(_ s: Any?) { aller(.appli); modele.barreCachee.toggle() }
     @objc func chercherArticle(_ s: Any?) { aller(.appli); modele.selection = nil; modele.focusRecherche += 1 }

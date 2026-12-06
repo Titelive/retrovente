@@ -252,8 +252,8 @@ struct Grille: View {
                 if !(filtre == nil || filtre == "en_vente") || appli.articles.filter({ appli.libre($0) && $0.statut != "retire" }).count < 2 {
                     Button { appli.commencerChoix() } label: { Label("Composer un lot", systemImage: "shippingbox") }.boutonVerre().disabled(appli.choix != nil)
                 }
-                Button { Task { await appli.recharger(anime: true, confirme: true) } } label: { BoutonActualiser(actif: appli.actualise > 0) }
-                    .boutonVerre().help(appli.actualise > 0 ? "Actualisation en cours…" : "Actualiser (⌘R)")
+                Button { Task { await appli.toutActualiser() } } label: { BoutonActualiser(actif: appli.actualise > 0 || appli.releveEnCours) }
+                    .boutonVerre().help(appli.actualise > 0 ? "Actualisation en cours…" : appli.releveEnCours ? "Relecture de tes annonces Le Bon Coin et eBay…" : "Tout actualiser : articles, vues, favoris, prix, statuts et messages (⌘R)")
                 Button { appli.nouveauOuvert = true } label: { Label("Nouvel article", systemImage: "plus") }.boutonVerre(principal: true).keyboardShortcut("n").help("Nouvel article (⌘N)")
             }
             ScrollView {

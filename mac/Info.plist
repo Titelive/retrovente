@@ -15,6 +15,7 @@
 	<key>LSApplicationCategoryType</key><string>public.app-category.productivity</string>
 	<key>LSMinimumSystemVersion</key><string>13.0</string>
 	<key>NSHighResolutionCapable</key><true/>
+	<key>NSAppleEventsUsageDescription</key><string>RetroRevente lit dans Mail les e-mails de Le Bon Coin et d'eBay (objet et début du message) pour passer tout seul tes articles en Réservé ou Vendu. Rien ne quitte ton Mac.</string>
 	<key>NSPhotoLibraryUsageDescription</key><string>RetroRevente retire de Photos les photos que tu as ajoutées à tes articles, une fois envoyées (elles restent 30 jours dans « Supprimés récemment »).</string>
 	<key>NSPrincipalClass</key><string>NSApplication</string>
 	<key>NSHumanReadableCopyright</key><string>© RetroRevente</string>
