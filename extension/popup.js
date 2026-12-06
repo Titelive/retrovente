@@ -3,10 +3,10 @@ var MAC = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
 function statut(t, mauvais) { var s = $("s"); s.hidden = !t; s.textContent = t || ""; s.className = "s" + (mauvais ? " mal" : ""); }
 function el(tag, cls, txt) { var x = document.createElement(tag); if (cls) x.className = cls; if (txt != null) x.textContent = txt; return x; }
 
-// Logo en ligne : l'éclair prend la couleur de la formule, comme sur le site.
+// Logo en ligne : l'étiquette RETRO prend la couleur de la formule, comme sur le site.
 fetch("img/logo-nuit.svg").then(function (r) { return r.text(); }).then(function (t) {
   var d = new DOMParser().parseFromString(t, "image/svg+xml").documentElement; if (!d || d.nodeName !== "svg") return;
-  [].forEach.call(d.querySelectorAll("path"), function (p) { var f = (p.getAttribute("fill") || "").toUpperCase(); if (f === "#D4F57A") { p.removeAttribute("fill"); p.setAttribute("class", "eclair"); } else if (f === "#FFFFFF") p.setAttribute("fill", "currentColor"); });
+  [].forEach.call(d.querySelectorAll("path, rect"), function (p) { var f = (p.getAttribute("fill") || "").toUpperCase(); if (f === "#D4F57A" && p.nodeName === "rect") { p.removeAttribute("fill"); p.setAttribute("class", "eclair"); } else if (f === "#FFFFFF") p.setAttribute("fill", "currentColor"); });
   d.setAttribute("role", "img"); d.setAttribute("aria-label", "RetroRevente"); d.removeAttribute("width"); d.removeAttribute("height");
   $("logo").replaceChildren(document.importNode(d, true));
 }).catch(function () {});
