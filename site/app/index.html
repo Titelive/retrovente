@@ -1451,8 +1451,7 @@ html.sans-anim .vt-b.pousse{animation:none}
 }
 
 /* ===== Modernisation de l'espace (déc. 2026) ===== */
-#accueil{position:relative;isolation:isolate}
-#accueil::before{content:"";position:absolute;inset:-40px -10vw auto;height:340px;z-index:-1;pointer-events:none;background:radial-gradient(40% 70% at 12% 0,rgba(var(--anis-rgb),.35),transparent 70%),radial-gradient(35% 60% at 88% 10%,rgba(196,168,255,.25),transparent 70%),radial-gradient(30% 50% at 55% 0,rgba(255,210,63,.18),transparent 70%)}
+#app-rr::before{content:"";position:fixed;inset:0 0 auto;height:420px;z-index:-1;pointer-events:none;background:radial-gradient(40% 70% at 12% 0,rgba(var(--anis-rgb),.35),transparent 70%),radial-gradient(35% 60% at 88% 10%,rgba(196,168,255,.25),transparent 70%),radial-gradient(30% 50% at 55% 0,rgba(255,210,63,.18),transparent 70%)}
 .chiffres>div{position:relative;overflow:hidden;isolation:isolate;padding-right:64px}
 .chiffres .ch-i{position:absolute;right:16px;top:16px;width:40px;height:40px;border-radius:12px;display:grid;place-items:center;color:#12150C}
 .chiffres .ch-i svg{width:21px;height:21px}
@@ -1480,6 +1479,16 @@ html.sans-anim .vt-b.pousse{animation:none}
 h2 .pro-bientot{margin-left:8px}
 #compte .offre>.pro-bientot{align-self:flex-start;margin-bottom:-4px}
 #compte .offre .btn.bientot{background:transparent;color:var(--encre);box-shadow:inset 0 0 0 1.5px var(--trait);cursor:default}
+
+/* En-tête unique et compact : pas de fil d'Ariane ni de formule en double (déc. 2026) */
+.sous-barre{display:none!important}
+.quota-tete{display:inline-flex;margin-top:10px;background:var(--carte);color:var(--encre);box-shadow:inset 0 0 0 1px var(--trait)}
+.quota-tete b{color:var(--encre)}.quota-tete.vide{display:none}
+.quota-tete.plein{box-shadow:inset 0 0 0 1.5px #E0663A}
+#app-rr #nav{position:sticky;top:0;z-index:50;background:transparent;box-shadow:none;padding-top:10px;border:0}
+#app-rr #nav::before,#app-rr #nav::after{display:none}
+#app-rr #nav>.wrap{height:62px;width:min(1320px,100% - 32px);padding:0 10px 0 20px;border-radius:999px;background:rgba(11,13,7,.86);backdrop-filter:blur(18px) saturate(1.5);-webkit-backdrop-filter:blur(18px) saturate(1.5);box-shadow:inset 0 0 0 1px rgba(240,248,214,.1),0 18px 40px -22px rgba(0,0,0,.65)}
+@media(max-width:1180px){#app-rr #nav>.wrap{padding:0 8px 0 16px}#app-rr #nav.ouvert>.wrap{border-radius:var(--r-l) var(--r-l) 0 0}}
 </style>
 
 </head>
@@ -1516,7 +1525,6 @@ h2 .pro-bientot{margin-left:8px}
 </header>
 <div class="sous-barre"><div class="wrap">
   <nav aria-label="Fil d'Ariane"><ol class="fil" id="fil"><li><a href="/">Accueil</a></li><li aria-current="page">Mes articles</li></ol></nav>
-  <span class="pill" id="quota" hidden></span>
 </div></div>
 
 <!-- ========== Connexion ========== -->
@@ -1546,7 +1554,7 @@ h2 .pro-bientot{margin-left:8px}
 <!-- ========== Mes jeux ========== -->
 <main class="app wrap vue" id="accueil" hidden>
   <div class="tete">
-    <div><p class="pixel">Mes articles</p><h1 style="margin-top:8px" aria-label="Qu'est-ce qu'on vend aujourd'hui ?"><span class="m" aria-hidden="true" style="--k:0">Qu'est-ce</span> <span class="m" aria-hidden="true" style="--k:1">qu'on</span> <span class="m" aria-hidden="true" style="--k:2">vend</span> <span class="m" aria-hidden="true" style="--k:3">aujourd'hui ?</span></h1></div>
+    <div><p class="pixel">Mes articles</p><h1 style="margin-top:8px" aria-label="Qu'est-ce qu'on vend aujourd'hui ?"><span class="m" aria-hidden="true" style="--k:0">Qu'est-ce</span> <span class="m" aria-hidden="true" style="--k:1">qu'on</span> <span class="m" aria-hidden="true" style="--k:2">vend</span> <span class="m" aria-hidden="true" style="--k:3">aujourd'hui ?</span></h1><span class="pill quota-tete" id="quota" hidden></span></div>
     <div class="ajout">
       <button class="btn mob" type="button" id="bCam"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg> Prendre en photo</button>
       <label class="btn" for="photoIn" id="lPhotoIn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg> <span class="pc-seul">Ajouter en photo</span><span class="mob-seul">Galerie</span></label>
@@ -2133,7 +2141,7 @@ function charger(depuisAdresse){var objets=api("GET","/api/objets");objets.catch
   if(q.has("compte")){compte()}else if(q.has("trophees")){trophees()}else montrer("accueil")})
   .catch(function(e){if(e.status===401)auth();else toast(e.message||"Le serveur ne répond pas.","bad")})}
 function entete(){var q=ME.quota,p=$("quota");$("bLbc").hidden=!ME.lbc;if(ME.lbc)$("bLbc").href=ME.lbc;if(window.rrMoi)window.rrMoi(ME);else document.addEventListener("DOMContentLoaded",function(){window.rrMoi&&window.rrMoi(ME)});
-  p.innerHTML=q.max==null?"<b>Illimité</b> · "+ME.formule.nom:"<b>"+q.utilise+" / "+q.max+"</b> articles ce mois";p.classList.toggle("plein",q.max!=null&&q.reste===0);iaNote();pubs()}
+  p.innerHTML=q.max==null?"":"<b>"+q.utilise+" / "+q.max+"</b> articles ce mois";p.classList.toggle("vide",q.max==null);p.classList.toggle("plein",q.max!=null&&q.reste===0);iaNote();pubs()}
 function renvoyerVerif(b){if(b)busy(b,true);api("POST","/api/verifier/renvoyer").then(function(j){toast(j.deja?"Ton adresse est déjà confirmée.":"Lien envoyé : regarde ta boîte mail (et les indésirables).","ok")}).catch(function(e){toast(e.message,"bad")}).then(function(){if(b)busy(b,false)})}
 $("dIaRenv").onclick=function(){renvoyerVerif(this)};
 $("dIaFormules").onclick=function(){$("dIa").close();if(!$("fiche").hidden&&typeof sale==="function"&&sale()){toast("Enregistre d'abord ta fiche, puis va dans Mon compte.","bad");return}compte()};
