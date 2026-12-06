@@ -814,6 +814,7 @@
     ".ia{display:flex;flex-direction:column;gap:7px;background:var(--nuit);color:#fff;border-radius:18px;padding:12px;--papier:rgba(255,255,255,.06);--trait:rgba(255,255,255,.14);--gris:#B8B8B0;--encre:#fff}" +
     ".ia-t{display:flex;align-items:center;justify-content:space-between;gap:8px}.ia-t b{font:700 14px/1.2 var(--titre);display:flex;gap:6px;align-items:center}.etoile{color:var(--anis)}" +
     ".ia-attente{margin:8px 0 6px;padding:12px 14px;border-radius:14px;background:rgba(255,122,69,.16);color:inherit;font:600 14px/1.45 var(--texte)}" +
+    ".ia-profil{margin:0;font-size:12.5px;line-height:1.45;border-radius:10px;padding:7px 9px;background:rgba(191,232,200,.12);color:#CBEBD3}.ia-profil p{margin:0}.ia-profil b{font-weight:700}.ia-profil.faible{background:rgba(255,196,0,.14);color:#FFD66B}.ia-profil.douteux{background:rgba(255,122,69,.16);color:#FF9A70}.ia-profil-v{margin-top:3px!important}" +
     ".ia-verif{margin:0;font-size:12.5px;line-height:1.4;border-radius:10px;padding:7px 9px}.ia-verif.ok{background:rgba(255,122,69,.12);color:#FF7A45}.ia-verif.doute{background:rgba(255,196,0,.14);color:#FFD66B}" +
     ".ia-offre{margin:0;font-size:12.5px;line-height:1.4;border-radius:10px;padding:7px 9px;background:rgba(255,255,255,.07);color:#E2E8E6}.ia-offre.basse{background:rgba(246,196,185,.14);color:#F6D3CB}.ia-offre.ok{background:rgba(191,232,200,.12);color:#CBEBD3}.ia-offre b{font-weight:700}" +
     ".ia .mini{color:#fff}.ia .mini:hover:not(:disabled){background:var(--anis);border-color:var(--anis);color:var(--nuit)}.mini:disabled{opacity:.55;cursor:default}.ia-r{margin:0;font-size:12.5px;color:#B8B8B0}.ia-r.charge{animation:pulse 1.2s ease-in-out infinite}@keyframes pulse{50%{opacity:.45}}" +
@@ -1237,6 +1238,49 @@
     }
     return "";
   }
+  // Profil de l'acheteur : note, nombre d'évaluations et date d'inscription (encadré de l'annonce et « À propos de cet
+  // acheteur »), et la règle du vendeur : aucune note ou inscription très récente = profil douteux ; moins de 4,5/5 ou
+  // moins de 5 évaluations = profil trop faible. Même lecture que le serveur (profilAcheteur, jugerAcheteur dans ia.mjs).
+  var MOIS_PROFIL = ["janv", "fevr", "mars", "avr", "mai", "juin", "juil", "aout", "sept", "oct", "nov", "dec"];
+  function profilDe(c, maintenant) {
+    c = String(c || ""); maintenant = maintenant || new Date();
+    var i = c.indexOf("[Conversation]"), enc = i >= 0 ? c.slice(0, i) : "", apropos = (/[àa] propos de cet acheteur([\s\S]{0,300})/i.exec(c) || [])[1] || "";
+    var zone = enc + "\n" + apropos, encLisible = enc.replace(/\[Annonce concernée\]/, "").trim().length >= 10;
+    if (!encLisible && !apropos) return null;
+    var p = { note: null, avis: null, inscription: "", moisInscrit: null, transactions: null };
+    var n = /^\s*[★*]?\s*([0-5](?:[.,]\d{1,2})?)\s*\(\s*(\d{1,6})\s*\)\s*$/m.exec(zone);
+    if (n) { p.note = Number(n[1].replace(",", ".")); p.avis = Number(n[2]); }
+    else {
+      var a = /\b([1-9]\d{0,5}) (?:avis|évaluations?|evaluations?)\b/i.exec(zone), s5 = /\b([0-5](?:[.,]\d)?)\s*\/\s*5\b/.exec(zone);
+      if (a) p.avis = Number(a[1]);
+      if (s5) p.note = Number(s5[1].replace(",", "."));
+      if (/pas encore d'avis|aucun avis|aucune [ée]valuation|\b0 avis\b/i.test(zone)) { p.avis = 0; p.note = null; }
+      else if (p.avis == null && p.note == null && encLisible && apropos) p.avis = 0;
+    }
+    var t = /\b(\d{1,6}) transactions?\b/i.exec(zone); if (t) p.transactions = Number(t[1]);
+    var m = /membre depuis\s+([^\n]{1,40})/i.exec(zone);
+    if (m) {
+      var brut = m[1].trim().replace(/[.\s]+$/, ""), sa = brut.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+      p.inscription = brut.replace(/^le\s+/i, "");
+      var ma = /(?:(\d{1,2})\s+)?(janv|fevr|mars|avr|mai|juin|juil|aout|sept|oct|nov|dec)\w*\.?\s+(\d{4})/.exec(sa), rel = /(\d+)\s*(jours?|semaines?|mois|ans?)/.exec(sa);
+      if (ma) p.moisInscrit = (maintenant.getFullYear() - Number(ma[3])) * 12 + (maintenant.getMonth() - MOIS_PROFIL.indexOf(ma[2])) - (ma[1] && Number(ma[1]) > maintenant.getDate() ? 1 : 0);
+      else if (/aujourd|hier/.test(sa)) p.moisInscrit = 0;
+      else if (rel) p.moisInscrit = /jour|semaine/.test(rel[2]) ? 0 : /mois/.test(rel[2]) ? Number(rel[1]) : Number(rel[1]) * 12;
+      if (p.moisInscrit != null) p.moisInscrit = Math.max(0, p.moisInscrit);
+    }
+    p.verdict = jugerProfil(p);
+    return p;
+  }
+  function jugerProfil(p) {
+    if (!p) return null;
+    var recent = p.moisInscrit != null && p.moisInscrit < 3, virg = function (x) { return String(x).replace(".", ","); };
+    if (p.avis === 0 || (p.note == null && p.avis == null)) return { niveau: "douteux", raison: "aucune_note", texte: recent ? "Profil douteux : aucune note et inscrit depuis " + p.inscription : "Profil douteux : aucune note" };
+    if (recent) return { niveau: "douteux", raison: "recent", texte: "Profil douteux : inscrit très récemment (" + p.inscription + ")" };
+    if (p.note != null && p.note < 4.5) return { niveau: "faible", raison: "note_basse", texte: "Note trop basse : " + virg(p.note) + "/5 (moins de 4,5)" };
+    if (p.avis != null && p.avis < 5) return { niveau: "faible", raison: "peu_avis", texte: "Trop peu d'évaluations : " + p.avis + " (moins de 5)" };
+    return null;
+  }
+  function profilLu() { try { return profilDe(texteConversation()); } catch (e) { return null; } }
   function personnaliser(t, nom) {
     // Pseudo déjà en tête (« Bonjour Mick.8, … ») : on n'en remet pas un second.
     if (!nom || /^Bonjour\s+\p{Lu}\p{Ll}/u.test(t) || t.slice(0, 20 + nom.length).indexOf(nom) >= 0) return t;
@@ -1550,7 +1594,7 @@
       var c = etat.choisie || {}, lot = lotLu() || (c.lot && choixAJour() ? { n: c.n, prix: c.prix } : null);
       var r = await rrDemander({ type: "reponse", annonce: c.lot ? "" : (c.id || ""), conversation: texteConversation(), lot: lot, offre: offreOfficielle(), acheteur: acheteurLu(), consigne: consigne || "", precedentes: consigne ? precedentes : [], mesMessages: mesMessages(), suite: !!consigne && dernierEstMoi(), dernierMoi: !consigne && dernierEstMoi(), refuserSansAvis: etat.refuserSansAvis !== false });
       if (!etat.ia || etat.ia.cle !== cle || idConversation() !== idDepart) { rafraichirIA(); return; }   // autre conversation entre-temps : réponse jetée
-      etat.ia = { cle: cle, resume: r.resume, reponses: r.reponses || [], consigne: consigne || "", offre: r.offre || null, version: r.version || null, sansAvis: !!(r.acheteur && r.acheteur.sansAvis) };
+      etat.ia = { cle: cle, resume: r.resume, reponses: r.reponses || [], consigne: consigne || "", offre: r.offre || null, version: r.version || null, sansAvis: !!(r.acheteur && (r.acheteur.sansAvis || r.acheteur.decliner)), profil: (r.acheteur && r.acheteur.profil) || profilLu() };
       if (consigne) etat.brouillonIA = "";
     } catch (e) {
       if (etat.ia && etat.ia.cle === cle && idConversation() === idDepart) etat.ia = { cle: cle, erreur: e.message, status: e.status };
@@ -1597,11 +1641,14 @@
     else if (i.resume) z.appendChild(el("p", { class: "ia-r", texte: i.resume }));
     // Langue ou compatibilité : ce qui a été vérifié, ou un rappel de vérifier avant d'envoyer.
     if (i.version && i.version.texte) z.appendChild(el("p", { class: "ia-verif " + (i.version.verifie ? "ok" : "doute"), texte: (i.version.verifie ? "✓ " : "⚠ ") + i.version.texte }));
-    // Acheteur sans avis : ta règle s'applique, désactivable d'un clic (l'IA repropose alors des réponses normales).
+    // Profil de l'acheteur : note, évaluations, inscription ; en couleur quand ta règle propose de décliner.
+    var pf = i.profil || profilLu();
+    if (pf) z.appendChild(lignePanneauProfil(pf));
+    // Profil douteux ou trop faible : ta règle s'applique, désactivable d'un clic (l'IA repropose alors des réponses normales).
     if (i.sansAvis) {
       z.appendChild(el("div", { class: "ia-nego" }, [el("button", { class: "pastille nego", type: "button", role: "switch", "aria-checked": String(etat.refuserSansAvis !== false), onclick: function () {
         etat.refuserSansAvis = etat.refuserSansAvis === false; try { RR.storage.local.set({ refuserSansAvis: etat.refuserSansAvis }); } catch (e) {} proposerIA(true);
-      } }, [etat.refuserSansAvis !== false ? "✓ " : "+ ", "Refuser les acheteurs sans avis"])]));
+      } }, [etat.refuserSansAvis !== false ? "✓ " : "+ ", "Décliner les profils douteux"])]));
     }
     var qui = acheteurLu(), choisie = etat.choisie || {};
     // Réponses qui tiennent le prix : on peut y ajouter « Pas de négociation possible… » d'un clic.
@@ -1623,6 +1670,17 @@
       ]));
     });
     z.appendChild(parlerIA());
+  }
+  // « ★ 4,8/5 · 46 évaluations · Membre depuis janvier 2019 », puis la raison du refus s'il y en a une.
+  function lignePanneauProfil(p) {
+    var v = p.verdict || jugerProfil(p), morceaux = [];
+    morceaux.push(el("b", { texte: p.note != null ? "★ " + String(p.note).replace(".", ",") + "/5" : "Aucune note" }));
+    if (p.avis != null) morceaux.push(" · ", el("b", { texte: p.avis + (p.avis > 1 ? " évaluations" : " évaluation") }));
+    if (p.inscription) morceaux.push(" · Membre depuis ", el("b", { texte: p.inscription }));
+    if (p.transactions != null) morceaux.push(" · " + p.transactions + (p.transactions > 1 ? " transactions" : " transaction"));
+    var l = el("div", { class: "ia-profil" + (v ? " " + v.niveau : "") }, [el("p", {}, morceaux)]);
+    if (v) l.appendChild(el("p", { class: "ia-profil-v" }, [el("b", { texte: v.texte }), " : je te propose de décliner poliment."]));
+    return l;
   }
   var TIENT_PRIX = { ferme: 1, couper_court: 1 };
   // « … je préfère le garder à 330 € 🙂 » → « … je préfère le garder à 330 €. Pas de négociation possible, les jeux sont dans la fourchette basse du marché 🙂 »
@@ -2072,7 +2130,7 @@
         .filter(function (t) { return t && !FICHE.test(t) && norm(t) !== norm(acheteurLu()); })
         .map(function (t) { return { cote: "lui", texte: t, meta: "" }; });
     }
-    return { cle: idConversation(), acheteur: acheteurLu(), annonce: enc, dernierMoi: dernierEstMoi(), bloque: bloque,
+    return { cle: idConversation(), acheteur: acheteurLu(), annonce: enc, dernierMoi: dernierEstMoi(), bloque: bloque, profil: profilLu(),
              messages: out.map(function (m) { return { cote: m.cote, texte: m.texte.slice(0, 3000), meta: m.meta }; }).slice(-400) };
   }
   // Historique complet : Le Bon Coin ne charge que les derniers messages, les plus anciens arrivent en remontant le fil.
