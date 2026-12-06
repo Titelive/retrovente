@@ -35,7 +35,7 @@
     else { var hd = d.querySelector(".ed-menu .wrap, .barre .wrap"); if (hd) { var dern = hd.querySelector(":scope > .btn"); dern ? hd.insertBefore(tb, dern) : hd.appendChild(tb); } }
 
     /* recherche ⌘K (site public ; l'appli a sa propre recherche) */
-    if (!d.getElementById("app-rr") && !/^\/app\//.test(location.pathname)) rrRecherche(tb);
+    rrRecherche(tb);
 
     /* menu : burger, fond au défilement, page courante */
     var nav = d.getElementById("nav");
@@ -235,7 +235,7 @@
     bt.innerHTML = loupe + '<span>Rechercher</span><kbd>' + raccourci + '</kbd>';
     if (apres && apres.parentNode) apres.parentNode.insertBefore(bt, apres);
     var dlg = d.createElement("div"); dlg.className = "cmdk"; dlg.hidden = true;
-    dlg.innerHTML = '<div class="cmdk-fond" data-ferme></div><div class="cmdk-boite" role="dialog" aria-modal="true" aria-label="Rechercher sur le site"><label class="cmdk-champ">' + loupe + '<input type="search" placeholder="Rechercher une page, une question, un tarif…" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="true" aria-controls="cmdkListe" aria-autocomplete="list"><kbd>Échap</kbd></label><ul class="cmdk-liste" id="cmdkListe" role="listbox"></ul><p class="cmdk-pied"><span><kbd>↑</kbd><kbd>↓</kbd> naviguer</span><span><kbd>Entrée</kbd> ouvrir</span><span><kbd>' + raccourci + '</kbd> ouvrir ou fermer</span></p></div>';
+    dlg.innerHTML = '<div class="cmdk-fond" data-ferme></div><div class="cmdk-boite" role="dialog" aria-modal="true" aria-label="Rechercher sur le site"><label class="cmdk-champ">' + loupe + '<input type="search" placeholder="' + (d.getElementById("app-rr") ? "Rechercher un article, une rubrique…" : "Rechercher une page, une question, un tarif…") + '" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="true" aria-controls="cmdkListe" aria-autocomplete="list"><kbd>Échap</kbd></label><ul class="cmdk-liste" id="cmdkListe" role="listbox"></ul><p class="cmdk-pied"><span><kbd>↑</kbd><kbd>↓</kbd> naviguer</span><span><kbd>Entrée</kbd> ouvrir</span><span><kbd>' + raccourci + '</kbd> ouvrir ou fermer</span></p></div>';
     d.body.appendChild(dlg);
     var champ = dlg.querySelector("input"), liste = dlg.querySelector("ul"), sel = 0, res = [], dernier = null;
     var norm = function (t) { return String(t || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, ""); };
@@ -243,6 +243,8 @@
     function index() {
       var L = [], vus = {};
       function aj(t, g, type, f, mots) { t = (t || "").replace(/\s+/g, " ").trim(); if (!t || vus[t + g]) return; vus[t + g] = 1; L.push({ t: t, g: g, type: type, f: f, n: norm(t + " " + (mots || "")) }); }
+      if (window.rrRechercheExtra) try { window.rrRechercheExtra().forEach(function (x) { aj(x.t, x.g, x.type || "page", x.f, x.mots); }); } catch (e) {}
+      if (d.getElementById("app-rr")) return L;
       d.querySelectorAll("main section[id], main section[aria-labelledby]").forEach(function (s) { var h = s.querySelector("h2"); if (h) aj(h.textContent, "Sur cette page", "section", function () { s.scrollIntoView({ behavior: calme ? "auto" : "smooth" }); }, (s.querySelector(".pixel") || {}).textContent); });
       d.querySelectorAll("main details > summary").forEach(function (q) { aj(q.textContent, "Questions fréquentes", "question", function () { var de = q.parentNode; de.open = true; de.scrollIntoView({ behavior: calme ? "auto" : "smooth", block: "center" }); q.focus({ preventScroll: true }); }, q.nextElementSibling && q.nextElementSibling.textContent); });
       d.querySelectorAll(".liste-g a, article.ed h2").forEach(function (a) { if (a.href) aj(a.querySelector("b") ? a.querySelector("b").textContent : a.textContent, "Guides", "page", function () { location.href = a.href; }); else aj(a.textContent, "Sur cette page", "section", function () { a.scrollIntoView({ behavior: calme ? "auto" : "smooth" }); }); });
@@ -267,7 +269,7 @@
       marque();
     }
     function marque() { liste.querySelectorAll("li[data-i]").forEach(function (li) { var on = +li.dataset.i === sel; li.setAttribute("aria-selected", String(on)); if (on) { li.scrollIntoView({ block: "nearest" }); champ.setAttribute("aria-activedescendant", li.id); } }); }
-    function ouvre() { if (!dlg.hidden) { champ.focus(); champ.select(); return; } dernier = d.activeElement; dlg.hidden = false; html.classList.add("cmdk-ouvert"); champ.value = ""; sel = 0; rendu(); requestAnimationFrame(function () { dlg.classList.add("on"); champ.focus(); }); }
+    function ouvre() { if (!dlg.hidden) { champ.focus(); champ.select(); return; } TOUT = null; dernier = d.activeElement; dlg.hidden = false; html.classList.add("cmdk-ouvert"); champ.value = ""; sel = 0; rendu(); requestAnimationFrame(function () { dlg.classList.add("on"); champ.focus(); }); }
     function ferme() { if (dlg.hidden) return; dlg.classList.remove("on"); html.classList.remove("cmdk-ouvert"); setTimeout(function () { dlg.hidden = true; }, calme ? 0 : 200); if (dernier && dernier.focus) dernier.focus(); }
     function va(i) { var e = res[i]; if (!e) return; ferme(); setTimeout(e.f, 30); }
     window.rrRecherche = ouvre;
