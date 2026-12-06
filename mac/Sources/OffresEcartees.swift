@@ -72,7 +72,7 @@ extension Messagerie {
                     }
                 }
                 cachees.append(c)
-            } else if let aps = mem[c.cle], aps.contains(where: { !$0.isEmpty && (ap.hasPrefix(String($0.prefix(24))) || $0.hasPrefix(String(ap.prefix(24)))) }) {
+            } else if let aps = mem[c.cle], !ap.isEmpty, aps.contains(where: { !$0.isEmpty && (ap.hasPrefix(String($0.prefix(24))) || (ap.count >= 12 && $0.hasPrefix(String(ap.prefix(24))))) }) {
                 cachees.append(c)   // notre réponse automatique est le dernier message : toujours écartée
             } else {
                 mem[c.cle] = nil    // l'acheteur a écrit autre chose : la conversation revient
