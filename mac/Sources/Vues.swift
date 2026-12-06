@@ -900,6 +900,11 @@ struct Fiche: View {
                     Spacer(minLength: 0)
                     resultatPrix
                 }
+                if !article.vendu {
+                    Toggle(isOn: $article.prixFerme) {
+                        Text("**Prix non négociable** : « Prix ferme, non négociable » dans l'annonce, et chaque offre reçoit une **réponse automatique polie**.")
+                    }.toggleStyle(.switch).tint(Color.rrAccent)
+                }
             }
             bloc("Annonce Le Bon Coin", "text.alignleft") {
                 HStack(spacing: 8) {

@@ -832,6 +832,11 @@ Réponds uniquement par un objet JSON, sans aucun texte avant ni après : ${cart
 // Prix ronds : multiples de 5, de 10 à partir de 100 € (vers le haut pour un plancher, au plus proche sinon).
 export const rond = (x, haut = false) => { if (x == null || !isFinite(x)) return null; const pas = x >= 100 ? 10 : 5; return Math.max(pas, (haut ? Math.ceil : Math.round)(x / pas) * pas); };
 // Toujours au moins un smiley dans une réponse aux acheteurs.
+// Une phrase par ligne, comme Titelive écrit à ses acheteurs (« Bonjour Kevin ! 😊 » / « Merci… » / « Belle journée à vous 🙂 »).
+// Coupe après . ! ? … (et l'émoji qui suit) quand une nouvelle phrase commence par une majuscule.
+export function uneLigneParPhrase(t) {
+  return String(t || "").replace(/(?<!\b(?:M|Mme|Mlle|Mr|Dr|St))([.!?…]+(?:\s*(?:\p{Extended_Pictographic}|\uFE0F|\u200D)+)?)[ \t\u00a0]+(?=[«"(]?\p{Lu})/gu, "$1\n").replace(/[ \t]+\n/g, "\n");
+}
 export const smiley = (t) => (!t || /\p{Extended_Pictographic}/u.test(t) ? t : t.replace(/\s*[.!]?\s*$/, (f) => (f.trim() === "!" ? " ! 🙂" : " 🙂")));
 // Contenu d'un lot vu dans la messagerie (« Conker's Bad Fur Day Nintendo 64 PAL EUR loose », …) : on retrouve chaque
 // jeu parmi les annonces du vendeur (mots du titre en commun) pour donner au modèle son prix, son état et son contenu.
@@ -1058,7 +1063,7 @@ export async function repondre(conversation, a = {}, autres = [], contexte = {})
   // Offre déjà refusée (« Offre refusée », « Vous avez refusé l'offre de 360 € ») : elle n'est plus en cours.
   const refusee = offreRefusee(conversation);
   const montantOffre = refusee ? null : contexte && prix(contexte.offre) != null ? prix(contexte.offre) : vueOffre;
-  const pv = normaliserProfil(contexte && contexte.profil), part = partPlancher(pv), ferme = pv.prix === "ferme";
+  const pv = normaliserProfil(contexte && contexte.profil), part = partPlancher(pv), ferme = pv.prix === "ferme" || !!(a && a.prixFerme);
   const ana = analyseOffre(contexte && contexte.lot ? contexte.lot.prix : a.prix, montantOffre, part, ferme);
   const lot = contexte && contexte.lot && prix(contexte.lot.prix) != null ? `L'acheteur négocie un LOT de ${Math.min(20, Number(contexte.lot.n) || 2)} articles au prix total de ${prix(contexte.lot.prix)} € (${ferme ? "le vendeur ne marchande pas : le prix du lot tient" : `prix plancher du lot : ${ana && ana.insultante ? ana.contre : rond(prix(contexte.lot.prix) * part, true)} €`}). Un « lot de N articles » Le Bon Coin regroupe N ANNONCES, et une annonce peut contenir plusieurs jeux : ne corrige jamais l'acheteur sur le nombre de jeux.` : "";
   // Vente déjà conclue (« Vendu ! », offre acceptée, paiement fait) : plus de négociation, on confirme l'envoi ou la remise.
@@ -1239,6 +1244,7 @@ LE VENDEUR A ÉCRIT LE DERNIER MESSAGE : il a déjà répondu à la dernière qu
   if (ferme && !consigne && l.some((r) => r.approche !== "contre_offre")) l.splice(0, l.length, ...l.filter((r) => r.approche !== "contre_offre"));
   // Langue ou version : jamais une réponse qui affirme sans fait vérifié, ni qui contredit le fait.
   if (version) l.splice(0, l.length, ...reponsesVersion(l, version, objet));
+  l.forEach((r) => { r.texte = uneLigneParPhrase(r.texte); if (r.gras) r.gras = r.gras.filter((g) => r.texte.includes(g)); });
   let resume = phrase(o.resume, 260);
   if (apresMoi && (!resume || /pas (encore )?pr[ée]cis[ée]|s'int[ée]resse [àa] (votre|ton) annonce/i.test(resume))) resume = "Tu as déjà répondu à son dernier message : voici de quoi relancer si besoin.";
   if (/texte (fourni|transmis)|conversation (fournie|transmise)|je ne (vois|trouve)|aucun message de l.acheteur|en-t[êe]tes? de la messagerie|mes consignes|page (fournie|transmise)/i.test(resume)) resume = "Pas de message de l'acheteur lisible ici : voici de quoi lancer l'échange.";

@@ -1240,7 +1240,8 @@
   function personnaliser(t, nom) {
     // Pseudo déjà en tête (« Bonjour Mick.8, … ») : on n'en remet pas un second.
     if (!nom || /^Bonjour\s+\p{Lu}\p{Ll}/u.test(t) || t.slice(0, 20 + nom.length).indexOf(nom) >= 0) return t;
-    return t.replace(/^Bonjour\s*([,!]?)\s*/u, function (x, p, i, tout) { var suite = tout.slice(x.length); return "Bonjour " + nom + (p === "!" ? " ! " : /^\p{L}/u.test(suite) ? ", " : " "); });
+    // Une phrase par ligne : le retour à la ligne après « Bonjour ! » est gardé.
+    return t.replace(/^Bonjour[ \t]*([,!]?)[ \t]*/u, function (x, p, i, tout) { var suite = tout.slice(x.length); return "Bonjour " + nom + (/^\n/.test(suite) ? (p === "!" ? " !" : "") : p === "!" ? " ! " : /^\p{L}/u.test(suite) ? ", " : " "); });
   }
   /* Vente conclue sur Le Bon Coin (« Vendu ! », offre acceptée, paiement fait) : les annonces de RetroRevente qu'elle concerne.
      Un « Lot de 2 articles » Le Bon Coin = 2 annonces, dont chacune peut être un lot RetroRevente de plusieurs jeux. */
