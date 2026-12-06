@@ -454,6 +454,7 @@ final class Appli: ObservableObject {
     }
     let verif = VerifAnnonces()
     let releve = ReleveStats()                 // vues et favoris des annonces, relevés en arrière-plan
+    let mails = LectureMails()                 // e-mails de vente Le Bon Coin / eBay (app Mail), avec ton accord
     @Published var gestion: GestionAnnonce? = nil {
         didSet { if gestion == nil, oldValue != nil { fenetre?.finCoulisses() } }
     }
@@ -525,6 +526,7 @@ final class Appli: ObservableObject {
             releve.appli = self; verif.appli = self
             releve.releverMaintenant(manuel: true)
             messagerie.recharger()
+            mails.appli = self; mails.lire()
         }
         await recharger(anime: true, confirme: true)
         try? await chargerProfil()
@@ -559,6 +561,7 @@ final class Appli: ObservableObject {
             verif.appli = self; verif.planifier(articles)
             releve.appli = self; releve.planifier(articles)
             veilleMessagerie()
+            mails.appli = self; mails.demarrer()
             return true
         } catch { signaler(error); return false }
     }

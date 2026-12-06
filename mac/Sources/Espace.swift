@@ -437,6 +437,7 @@ struct MonCompte: View {
                         Text(branche ? LocalizedStringKey("**Branché** : remplissage du dépôt et réponses IA aux acheteurs actifs.") : "Pas encore branché.").font(.callout)
                         Button(branche ? "Rebrancher" : "Brancher maintenant") { Task { await appli.brancherLeBonCoin(force: true); info = "Le Bon Coin est branché." } }.boutonVerre()
                     }
+                    carte("E-mails de vente", "envelope.badge") { CarteMails(appli: appli) }
                     carte("App Photos", "photo.on.rectangle.angled") {
                         Toggle("Retirer de Photos les photos d'un article, une fois son annonce publiée", isOn: $retirerDePhotos)
                         Text("Seulement **à la fin, une fois l'annonce publiée** sur Le Bon Coin. macOS te demande de confirmer, et la photo reste **30 jours** dans « Supprimés récemment ».")
