@@ -922,7 +922,7 @@ struct EcranChargement: View {
             let t: Double = ctx.date.timeIntervalSinceReferenceDate
             let souffle: Double = sin(t * 2 * Double.pi / 1.6)
             VStack(spacing: 18) {
-                // Seule l'étiquette bouge : elle se balance au bout de sa ficelle, le carré reste immobile.
+                // L'étiquette se balance au bout de sa ficelle.
                 IconeEtiquette(balancement: reduireMouvement ? 0 : 12 * souffle)
                     .frame(width: 72, height: 72)
                     .shadow(color: Color.rrAccent.opacity(0.3), radius: 14)
