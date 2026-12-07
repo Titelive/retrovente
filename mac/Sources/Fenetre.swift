@@ -141,7 +141,6 @@ final class Fenetre: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDeleg
                 guard let self = self else { return }
                 switch demo {
                 case "deposer": self.allerSurLeSite(.deposer)
-                case "messages": self.aller(.messages)
                 case "annonces": self.aller(.annonces)
                 case "compte-lbc": self.afficherCompte(nil)
                 default: break
@@ -227,9 +226,7 @@ final class Fenetre: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDeleg
 
     func aller(_ r: Rubrique) {
         montrerFenetre()
-        // Messages : la messagerie native ; Le Bon Coin reste caché en fond.
-        if r == .messages, modele.etat == .connecte { modele.messagesOuvert = true; montrer(.appli); return }
-        modele.messagesOuvert = false
+        // Plus d'onglet Messages : chaque conversation vit dans la fiche de son article (MessagesFiche.swift).
         if r == .appli { montrer(.appli); return }
         // Déposer : dans l'app, on choisit l'article ; Le Bon Coin travaille en coulisses, sans jamais s'afficher.
         if r == .deposer, modele.etat == .connecte { montrer(.appli); modele.selection = nil; modele.choixDepot = true; return }
@@ -238,7 +235,6 @@ final class Fenetre: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDeleg
     /// Le Bon Coin à l'écran (Messages, Mes annonces, ou le dépôt quand la personne le demande).
     func allerSurLeSite(_ r: Rubrique) {
         montrerFenetre()
-        modele.messagesOuvert = false
         // Déjà sur la bonne page Le Bon Coin : on la montre sans la recharger (un dépôt en cours n'est pas perdu).
         if !lbcCharge || Rubrique.de(lbc.url) != r { lbc.load(URLRequest(url: r.adresse)); lbcCharge = true }
         montrer(.lbc)
@@ -294,7 +290,7 @@ final class Fenetre: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDeleg
     }
 
     private func majBarre() {
-        let rubrique: Rubrique? = visible == .appli ? (modele.messagesOuvert ? .messages : .appli) : Rubrique.de(lbc.url)
+        let rubrique: Rubrique? = visible == .appli ? .appli : Rubrique.de(lbc.url)
         for (r, b) in onglets { b.actif = r == rubrique }
         let web = visible == .lbc
         precedent?.disponible = web && lbc.canGoBack
@@ -332,7 +328,6 @@ final class Fenetre: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDeleg
 
     @objc func allerAppli(_ s: Any?) { aller(.appli) }
     @objc func allerDeposer(_ s: Any?) { aller(.deposer) }
-    @objc func allerMessages(_ s: Any?) { aller(.messages) }
     @objc func allerAnnonces(_ s: Any?) { aller(.annonces) }
     @objc func precedente(_ s: Any?) { if visible == .lbc { lbc.goBack() } }
     @objc func suivante(_ s: Any?) { if visible == .lbc { lbc.goForward() } }
@@ -342,7 +337,7 @@ final class Fenetre: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDeleg
     /// ⌘↩ : enregistre la fiche ouverte, depuis n'importe quel champ (comme le bouton « Enregistrer »).
     @objc func enregistrerFiche(_ s: Any?) { if ficheAuPremierPlan { modele.enregistrerFiche += 1 } }
     private var ficheAuPremierPlan: Bool {
-        visible == .appli && modele.etat == .connecte && modele.selection != nil && !modele.messagesOuvert
+        visible == .appli && modele.etat == .connecte && modele.selection != nil
             && fenetre.attachedSheet == nil && fenetre.isKeyWindow
     }
     @objc func validateMenuItem(_ i: NSMenuItem) -> Bool {
@@ -452,11 +447,12 @@ final class Fenetre: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDeleg
             guard let m = self?.modele, m.barreCachee, self?.visible == .appli else { return }
             withAnimation(.easeOut(duration: 0.2)) { m.barreSurvol = true }
         }
+        // « Messages » n'a plus d'onglet : les conversations sont dans la fiche de chaque article.
         // « Mes annonces » n'a plus d'onglet : RetroRevente montre déjà les annonces en ligne, leurs vues, favoris et statuts.
         // La page Le Bon Coin reste accessible depuis une fiche (« Retrouver dans Mes annonces ») quand une annonce a disparu.
         // « Déposer » non plus : le dépôt part de l'article (bouton « Déposer sur Le Bon Coin » de la fiche, menu de la liste).
         // Le choix de l'article reste au menu Aller › Déposer une annonce (⌘2).
-        let boutons = Rubrique.allCases.filter { $0 != .annonces && $0 != .deposer }.map { r -> Bouton in
+        let boutons = Rubrique.allCases.filter { $0 != .annonces && $0 != .deposer && $0 != .messages }.map { r -> Bouton in
             let b = Bouton(symbole: r.symbole, titre: r.titre, aide: r.aide + " (⌘\(r.rawValue + 1))") { [weak self] in self?.aller(r) }
             onglets[r] = b; return b
         }
