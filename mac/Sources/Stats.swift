@@ -295,31 +295,37 @@ struct BlocStats: View {
                         .help("Relit les vues et favoris sur Mes annonces, en arrière-plan")
                 }
                 ForEach(sites, id: \.self) { s in ligne(s) }
-            }.padding(18).frame(maxWidth: .infinity, alignment: .leading).verre(RoundedRectangle(cornerRadius: 22))
+            }.padding(14).frame(maxWidth: .infinity, alignment: .leading).verre(RoundedRectangle(cornerRadius: 20))
         }
     }
+    /// Une ligne si la place le permet, sinon le relevé passe dessous (jamais de chiffres coupés lettre par lettre).
     @ViewBuilder private func ligne(_ s: String) -> some View {
+        ViewThatFits(in: .horizontal) { ligne(s, large: true); ligne(s, large: false) }
+    }
+    @ViewBuilder private func ligne(_ s: String, large: Bool) -> some View {
         let couleur = Color(nsColor: NSColor(hex: s == "lbc" ? 0xEC5A13 : 0x0064D2))
         HStack(alignment: .firstTextBaseline, spacing: 14) {
             Text(s == "lbc" ? "LBC" : "eBay").font(.system(size: 10, weight: .heavy)).foregroundStyle(.white)
                 .padding(.horizontal, 7).padding(.vertical, 4).background(couleur, in: RoundedRectangle(cornerRadius: 6))
             if let x = article.stats[s] {
-                chiffre(x.vues, "vue", "eye", x.semaine?.vues)
-                chiffre(x.favoris, s == "ebay" ? "observateur" : "favori", "heart", x.semaine?.favoris)
-                Spacer()
-                Text("Relevé " + StatsTexte.depuis(x.date)).font(.caption).foregroundStyle(.secondary)
+                chiffre(x.vues, "vue", "eye", x.semaine?.vues).fixedSize()
+                chiffre(x.favoris, s == "ebay" ? "observateur" : "favori", "heart", x.semaine?.favoris).fixedSize()
+                if large {
+                    Spacer()
+                    Text("Relevé " + StatsTexte.depuis(x.date)).font(.caption).foregroundStyle(Color.rrDoux).fixedSize()
+                }
             } else if releve.connexion.contains(s) {
-                Text("**Connecte-toi à \(StatsTexte.noms[s] ?? s)** dans l'app pour relever les vues.").font(.callout).foregroundStyle(.secondary)
+                Text("**Connecte-toi à \(StatsTexte.noms[s] ?? s)** dans l'app pour relever les vues.").font(.callout).foregroundStyle(Color.rrDoux)
             } else {
-                Text(releve.enCours == s ? "Relevé en cours…" : "Pas encore relevé.").font(.callout).foregroundStyle(.secondary)
+                Text(releve.enCours == s ? "Relevé en cours…" : "Pas encore relevé.").font(.callout).foregroundStyle(Color.rrDoux)
             }
         }
     }
     @ViewBuilder private func chiffre(_ n: Int?, _ mot: String, _ icone: String, _ gain: Int?) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 5) {
-            Image(systemName: icone).font(.system(size: 12, weight: .bold)).foregroundStyle(.secondary)
+            Image(systemName: icone).font(.system(size: 12, weight: .bold)).foregroundStyle(Color.rrDoux)
             Text(n.map { StatsTexte.nombre($0) } ?? "—").font(.title3.weight(.heavy).monospacedDigit())
-            Text(mot + ((n ?? 0) > 1 ? "s" : "")).font(.callout).foregroundStyle(.secondary)
+            Text(mot + ((n ?? 0) > 1 ? "s" : "")).font(.callout).foregroundStyle(Color.rrDoux)
             if let g = gain, g > 0 { Text("+\(StatsTexte.nombre(g)) en 7 j").font(.caption.weight(.bold)).foregroundStyle(Libelles.couleursStatut("en_vente").texte) }
         }
     }

@@ -604,18 +604,27 @@ struct Fiche: View {
                     .boutonVerre(principal: true).keyboardShortcut("s").disabled(enCours || !aEnregistrer)
                     .help(aEnregistrer ? "Enregistrer les modifications (⌘↩ ou ⌘S, depuis n'importe quel champ)" : "Tout est déjà enregistré : modifie un champ pour réactiver le bouton")
             }
-            ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
-                    if article.annonceMorte(appli) { bandeauAnnonceMorte }
-                    HStack(alignment: .top, spacing: 24) {
-                        galerie.frame(minWidth: 220, idealWidth: 340, maxWidth: 340)
-                            .overlay(RoundedRectangle(cornerRadius: 22).stroke(Color.rrAccent, lineWidth: cibleGalerie ? 3 : 0))
-                            .onDrop(of: [.image, .fileURL], isTargeted: $cibleGalerie) { p in deposerPhotos(p) }
-                        champs.frame(minWidth: 380, maxWidth: .infinity)
-                    }
-                }.padding(24)
+            // Tout sur un seul écran, sans défiler : trois colonnes côte à côte, chacune à sa hauteur.
+            // Photos à gauche, la fiche au milieu, les messages des acheteurs à droite (conversation sur toute la hauteur).
+            // Une colonne ne défile d'elle-même que si la fenêtre est vraiment trop petite.
+            HStack(alignment: .top, spacing: 18) {
+                ScrollView(showsIndicators: false) {
+                    galerie
+                        .overlay(RoundedRectangle(cornerRadius: 22).stroke(Color.rrAccent, lineWidth: cibleGalerie ? 3 : 0))
+                        .onDrop(of: [.image, .fileURL], isTargeted: $cibleGalerie) { p in deposerPhotos(p) }
+                }
+                .frame(width: 260)
+                // Large : deux sous-colonnes ; plus étroit : une seule. Et si la fenêtre est trop basse, la colonne défile.
+                ViewThatFits(in: .vertical) {
+                    ViewThatFits(in: .horizontal) { champs(deux: true, etire: true); champs(deux: false, etire: true) }
+                    ScrollView { ViewThatFits(in: .horizontal) { champs(deux: true, etire: false); champs(deux: false, etire: false) } }
+                }
+                .frame(minWidth: 460, maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                // Messages des acheteurs : la colonne n'existe que si l'article a des messages ou une annonce en ligne.
+                MessagesFiche(appli: appli, m: appli.messagerie, article: article)
             }
-            .frame(minHeight: 0, maxHeight: .infinity)
+            .padding(.horizontal, 24).padding(.top, 6).padding(.bottom, 18)
+            .frame(minHeight: 0, maxHeight: .infinity, alignment: .top)
         }
         .frame(minWidth: 0, minHeight: 0, alignment: .top)
         .clipped()
@@ -865,12 +874,46 @@ struct Fiche: View {
         photo = n.photos.first { $0.id == p.id } ?? n.photos.first
     }
 
-    private var champs: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            // Le statut d'abord (tout en haut), le prix plus bas, juste avant l'annonce (après la cote qui aide à le fixer).
-            ParcoursStatut(statut: $article.statut, enValidation: appli.enAttente(article), aPublier: appli.aPublier(article))
-            // Les conversations des acheteurs sur cette annonce, juste sous le statut (MessagesFiche.swift).
-            MessagesFiche(appli: appli, m: appli.messagerie, article: article)
+    /// Colonne du milieu, serrée pour tenir sur un écran : le statut en une ligne, puis deux colonnes (l'article,
+    /// le prix et l'audience à gauche ; la cote et les notes à droite), et l'annonce qui prend toute la place qui reste.
+    /// `etire` : l'annonce s'étire jusqu'en bas (sinon, fenêtre trop petite, la colonne défile).
+    private func champs(deux: Bool, etire: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            if article.annonceMorte(appli) { bandeauAnnonceMorte }
+            ParcoursStatut(statut: $article.statut, enValidation: appli.enAttente(article), aPublier: appli.aPublier(article), compact: true)
+            if deux {
+                HStack(alignment: .top, spacing: 12) {
+                    VStack(spacing: 12) {
+                        blocArticle
+                        blocPrix
+                        BlocStats(appli: appli, releve: appli.releve, article: article)
+                    }.frame(minWidth: 430, maxWidth: .infinity)
+                    VStack(spacing: 12) {
+                        BlocCote(appli: appli, article: $article, original: $original, compact: true)
+                        blocNotes
+                    }.frame(minWidth: 400, maxWidth: .infinity)
+                }
+            } else {
+                blocArticle
+                blocPrix
+                BlocCote(appli: appli, article: $article, original: $original, compact: true)
+                BlocStats(appli: appli, releve: appli.releve, article: article)
+            }
+            blocAnnonce(etire: etire)
+            if !deux { blocNotes }
+        }
+        .textFieldStyle(.roundedBorder)
+        .frame(maxHeight: etire ? .infinity : nil, alignment: .top)
+    }
+
+    private var blocNotes: some View {
+        bloc("Notes", "note.text") {
+            TextEditor(text: $article.notes).font(.body).frame(minHeight: 44, maxHeight: 90).scrollContentBackground(.hidden)
+                .padding(6).background(Color.rrAccent.opacity(0.07), in: RoundedRectangle(cornerRadius: 8))
+        }
+    }
+
+    private var blocArticle: some View {
             bloc("Article", "gamecontroller") {
                 champ("Titre") { TextField("Nom du jeu, de la console…", text: $article.titre) }
                 HStack {
@@ -902,8 +945,9 @@ struct Fiche: View {
                     }
                 }
             }
-            BlocCote(appli: appli, article: $article, original: $original)
-            BlocStats(appli: appli, releve: appli.releve, article: article)
+    }
+
+    private var blocPrix: some View {
             bloc("Prix", "eurosign") {
                 HStack(alignment: .bottom, spacing: 14) {
                     champ("Prix demandé") { prix($article.prixDemande) }
@@ -928,7 +972,10 @@ struct Fiche: View {
                     }.toggleStyle(.switch).tint(Color.rrAccent)
                 }
             }
-            bloc("Annonce Le Bon Coin", "text.alignleft") {
+    }
+
+    private func blocAnnonce(etire: Bool) -> some View {
+            bloc("Annonce Le Bon Coin", "text.alignleft", etire: etire) {
                 HStack(spacing: 8) {
                     if redaction {
                         ProgressView().controlSize(.small)
@@ -941,24 +988,22 @@ struct Fiche: View {
                     .buttonStyle(.borderedProminent).pilule().tint(.rrAccent).foregroundStyle(.white)
                     .disabled(redaction || article.estLot).help("Titre et texte de l'annonce rédigés par l'IA RetroRevente, qui regarde chaque photo")
                 }
-                champ("Titre de l'annonce") { TextField("Repris du titre si vide", text: $article.titreAnnonce) }
+                HStack(spacing: 10) {
+                    champ("Titre de l'annonce") { TextField("Repris du titre si vide", text: $article.titreAnnonce) }
+                    champ("Lien de l'annonce") { TextField("https://www.leboncoin.fr/…", text: $article.annonce) }
+                }
                 champ("Texte de l'annonce") {
-                    TextEditor(text: $article.texteAnnonce).font(.body).frame(minHeight: 120).scrollContentBackground(.hidden)
+                    TextEditor(text: $article.texteAnnonce).font(.body).frame(minHeight: 110, maxHeight: etire ? .infinity : 220).scrollContentBackground(.hidden)
                         .padding(6).background(Color.rrAccent.opacity(0.07), in: RoundedRectangle(cornerRadius: 8))
                 }
-                champ("Lien de l'annonce") { TextField("https://www.leboncoin.fr/…", text: $article.annonce) }
+                .frame(maxHeight: etire ? .infinity : nil)
             }
-            bloc("Notes", "note.text") {
-                TextEditor(text: $article.notes).font(.body).frame(minHeight: 60).scrollContentBackground(.hidden)
-                    .padding(6).background(Color.rrAccent.opacity(0.07), in: RoundedRectangle(cornerRadius: 8))
-            }
-        }.textFieldStyle(.roundedBorder)
     }
-    private func bloc<C: View>(_ titre: String, _ symbole: String, @ViewBuilder _ c: () -> C) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
+    private func bloc<C: View>(_ titre: String, _ symbole: String, etire: Bool = false, @ViewBuilder _ c: () -> C) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
             Label { Text(titre).font(.headline) } icon: { Image(systemName: symbole).foregroundStyle(Color.rrAccent) }
             c()
-        }.padding(18).frame(maxWidth: .infinity, alignment: .leading).verre(RoundedRectangle(cornerRadius: 22))
+        }.padding(14).frame(maxWidth: .infinity, maxHeight: etire ? .infinity : nil, alignment: .topLeading).verre(RoundedRectangle(cornerRadius: 20))
     }
     private func champ<C: View>(_ nom: String, @ViewBuilder _ c: () -> C) -> some View {
         VStack(alignment: .leading, spacing: 5) { Text(nom).font(.caption.weight(.semibold)).foregroundStyle(Color.rrDoux); c() }
@@ -980,6 +1025,7 @@ struct Fiche: View {
                 Text(Libelles.prix(p)).font(.system(size: 26, weight: .heavy, design: .rounded)).foregroundStyle(Color.rrAccent)
                 Text("Prix demandé").font(.caption.weight(.semibold)).foregroundStyle(Color.rrDoux)
             }
+            .fixedSize()
             .padding(.horizontal, 14).padding(.vertical, 8).background(Color.rrAccent.opacity(0.12), in: RoundedRectangle(cornerRadius: 14))
         }
     }
@@ -1173,27 +1219,67 @@ struct ParcoursStatut: View {
     @Binding var statut: String
     var enValidation = false
     var aPublier = false
+    /// Fiche sur un seul écran : tout tient sur une ligne (statut, étapes plus petites, bouton Retirer).
+    var compact = false
     private let etapes = ["en_vente", "reserve", "vendu", "envoye", "recu"]
     private var rang: Int? { etapes.firstIndex(of: statut) }
 
     var body: some View {
+        if compact { ligne } else { complet }
+    }
+
+    private var titre: String { enValidation ? "En validation" : aPublier ? "À publier" : Libelles.statut(statut) }
+    private var aide: LocalizedStringKey {
+        enValidation ? "Déposée : Le Bon Coin **doit encore la valider** avant qu'elle soit en ligne."
+            : aPublier ? "**Pas encore en ligne** : dépose-la sur Le Bon Coin et clique sur « Publier » pour la mettre en vente."
+            : LocalizedStringKey(Libelles.aideStatut(statut))
+    }
+    private var boutonRetirer: some View {
+        Button { choisir(statut == "retire" ? "en_vente" : "retire") } label: {
+            Label(statut == "retire" ? "Remettre en vente" : "Retirer", systemImage: statut == "retire" ? "arrow.uturn.backward" : "archivebox")
+        }.boutonVerre().help(statut == "retire" ? "Remettre l'article en vente" : "Plus en vente : l'article reste dans ta liste")
+    }
+
+    private var ligne: some View {
         let cs = Libelles.couleursStatut(statut)
-        VStack(alignment: .leading, spacing: 16) {
+        return HStack(spacing: 14) {
+            Image(systemName: enValidation ? "hourglass" : aPublier ? "paperplane" : Libelles.symboleStatut(statut)).font(.system(size: 17, weight: .bold))
+                .foregroundStyle(enValidation ? Color.orange : aPublier ? Color.rrDoux : cs.texte)
+                .frame(width: 38, height: 38).background(enValidation ? Color.orange.opacity(0.15) : aPublier ? Color.rrTrait : cs.fond, in: RoundedRectangle(cornerRadius: 11))
+            Text(titre).font(.system(size: 18, weight: .heavy, design: .rounded)).lineLimit(1).fixedSize()
+                .help(Libelles.aideStatut(statut))
+            HStack(alignment: .top, spacing: 0) {
+                ForEach(Array(etapes.enumerated()), id: \.offset) { i, e in
+                    if i > 0 {
+                        Capsule().fill(rang.map { i <= $0 } == true ? Color.rrAccent : Color.rrTrait)
+                            .frame(height: 3).padding(.top, 17).frame(maxWidth: .infinity)
+                    }
+                    etape(e, i, taille: 36).frame(minWidth: 64)
+                }
+            }
+            .opacity(statut == "retire" ? 0.45 : 1)
+            .frame(maxWidth: .infinity)
+            Button { choisir(statut == "retire" ? "en_vente" : "retire") } label: {
+                Image(systemName: statut == "retire" ? "arrow.uturn.backward" : "archivebox").font(.system(size: 14, weight: .bold)).frame(width: 18, height: 18)
+            }.boutonVerre().help(statut == "retire" ? "Remettre l'article en vente" : "Retirer : plus en vente, l'article reste dans ta liste")
+        }
+        .padding(.horizontal, 14).padding(.vertical, 10).frame(maxWidth: .infinity, alignment: .leading).verre(RoundedRectangle(cornerRadius: 20))
+        .animation(.spring(response: 0.35, dampingFraction: 0.8), value: statut)
+    }
+
+    private var complet: some View {
+        let cs = Libelles.couleursStatut(statut)
+        return VStack(alignment: .leading, spacing: 16) {
             HStack(spacing: 14) {
                 Image(systemName: enValidation ? "hourglass" : aPublier ? "paperplane" : Libelles.symboleStatut(statut)).font(.system(size: 22, weight: .bold))
                     .foregroundStyle(enValidation ? Color.orange : aPublier ? Color.rrDoux : cs.texte)
                     .frame(width: 50, height: 50).background(enValidation ? Color.orange.opacity(0.15) : aPublier ? Color.rrTrait : cs.fond, in: RoundedRectangle(cornerRadius: 14))
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(enValidation ? "En validation" : aPublier ? "À publier" : Libelles.statut(statut)).font(.system(size: 24, weight: .heavy, design: .rounded))
-                    Text(enValidation ? "Déposée : Le Bon Coin **doit encore la valider** avant qu'elle soit en ligne."
-                         : aPublier ? "**Pas encore en ligne** : dépose-la sur Le Bon Coin et clique sur « Publier » pour la mettre en vente."
-                         : LocalizedStringKey(Libelles.aideStatut(statut)))
-                        .font(.callout).foregroundStyle(Color.rrDoux)
+                    Text(titre).font(.system(size: 24, weight: .heavy, design: .rounded))
+                    Text(aide).font(.callout).foregroundStyle(Color.rrDoux)
                 }
                 Spacer(minLength: 0)
-                Button { choisir(statut == "retire" ? "en_vente" : "retire") } label: {
-                    Label(statut == "retire" ? "Remettre en vente" : "Retirer", systemImage: statut == "retire" ? "arrow.uturn.backward" : "archivebox")
-                }.boutonVerre().help(statut == "retire" ? "Remettre l'article en vente" : "Plus en vente : l'article reste dans ta liste")
+                boutonRetirer
             }
             HStack(alignment: .top, spacing: 0) {
                 ForEach(Array(etapes.enumerated()), id: \.offset) { i, e in
@@ -1211,19 +1297,20 @@ struct ParcoursStatut: View {
         .animation(.spring(response: 0.35, dampingFraction: 0.8), value: statut)
     }
 
-    private func etape(_ e: String, _ i: Int) -> some View {
+    private func etape(_ e: String, _ i: Int, taille: CGFloat = 56) -> some View {
         let fait = rang.map { i < $0 } ?? false, actuel = rang == i && !(aPublier && i == 0)
+        let petit = taille < 56
         return Button { choisir(e) } label: {
-            VStack(spacing: 6) {
+            VStack(spacing: petit ? 3 : 6) {
                 // Le halo de l'étape actuelle tient DANS le cadre (56 pt) : rien ne déborde sur le libellé ni sur le bord de la carte.
                 ZStack {
                     if actuel { Circle().fill(Color.rrAccent.opacity(0.22)) }
-                    Circle().fill(actuel || fait ? Color.rrAccent : Color.rrTrait).padding(actuel ? 5 : 6)
-                    Image(systemName: fait ? "checkmark" : Libelles.symboleStatut(e)).font(.system(size: actuel ? 18 : 16, weight: .bold))
+                    Circle().fill(actuel || fait ? Color.rrAccent : Color.rrTrait).padding(actuel ? (petit ? 3 : 5) : (petit ? 4 : 6))
+                    Image(systemName: fait ? "checkmark" : Libelles.symboleStatut(e)).font(.system(size: petit ? (actuel ? 13 : 12) : (actuel ? 18 : 16), weight: .bold))
                         .foregroundStyle(actuel || fait ? Color.white : Color.rrDoux)
                 }
-                .frame(width: 56, height: 56)
-                Text(Libelles.statut(e)).font(.caption.weight(actuel ? .heavy : .semibold)).foregroundStyle(actuel ? Color.primary : Color.rrDoux).fixedSize()
+                .frame(width: taille, height: taille)
+                Text(Libelles.statut(e)).font((petit ? Font.caption2 : Font.caption).weight(actuel ? .heavy : .semibold)).foregroundStyle(actuel ? Color.primary : Color.rrDoux).fixedSize()
             }.contentShape(Rectangle())
         }.buttonStyle(.plain).help(Libelles.aideStatut(e))
     }

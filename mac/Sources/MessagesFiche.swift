@@ -164,6 +164,7 @@ struct MessagesFiche: View {
     @State private var consigne = ""
     @State private var aSupprimer: ConversationLbc? = nil
     @State private var aBloquer: ConversationLbc? = nil
+    @State private var autoFait = false   // la conversation la plus récente s'ouvre seule, une fois par fiche
     @Environment(\.accessibilityReduceMotion) private var sansMouvement
 
     private var liste: [ConversationLbc] { m.conversationsDe(article.id) }
@@ -172,10 +173,12 @@ struct MessagesFiche: View {
     private var nonLus: Int { liste.filter(\.nonLu).count }
 
     var body: some View {
+        // Colonne de droite de la fiche, sur toute la hauteur : rien du tout si l'article n'a ni message ni annonce en ligne.
         Group {
-            if !liste.isEmpty || !ecartees.isEmpty { bloc }
+            if !liste.isEmpty || !ecartees.isEmpty { bloc.frame(maxHeight: .infinity, alignment: .top) }
             else if article.publiee && !article.vendu { attente }
         }
+        .frame(minWidth: 360, idealWidth: 460, maxWidth: 520, alignment: .top)
         .onAppear { ouvrirDemandee() }
         .onChange(of: appli.conversationAOuvrir) { _ in ouvrirDemandee() }
         .onChange(of: m.rattachees) { _ in ouvrirDemandee() }
@@ -193,9 +196,14 @@ struct MessagesFiche: View {
     }
 
     /// Clic sur une alerte ou une notification : la conversation s'ouvre dès qu'elle est là.
+    /// Sinon, à l'ouverture de la fiche, la conversation non lue (ou la plus récente) s'affiche d'elle-même.
     private func ouvrirDemandee() {
-        guard let cle = appli.conversationAOuvrir, let c = liste.first(where: { $0.cle == cle }) else { return }
-        appli.conversationAOuvrir = nil
+        if let cle = appli.conversationAOuvrir, let c = liste.first(where: { $0.cle == cle }) {
+            appli.conversationAOuvrir = nil; autoFait = true
+            ouvrir(c); return
+        }
+        guard !autoFait, appli.conversationAOuvrir == nil, ouverte == nil, let c = liste.first(where: \.nonLu) ?? liste.first else { return }
+        autoFait = true
         ouvrir(c)
     }
     private func ouvrir(_ c: ConversationLbc) {
@@ -239,31 +247,40 @@ struct MessagesFiche: View {
                 Text("**\(ecartees.count) offre\(ecartees.count > 1 ? "s" : "") écartée\(ecartees.count > 1 ? "s" : "")** : réponse automatique envoyée. Elles sont dans le menu **…** ci-dessus.")
                     .font(.callout).foregroundStyle(Color.rrDoux)
             }
-            VStack(spacing: 6) {
-                ForEach(liste) { c in ligne(c, avis: avis[c.cle]) }
+            // Beaucoup d'acheteurs : la liste défile dans un cadre, la conversation garde la place.
+            if liste.count > 4 {
+                ScrollView { VStack(spacing: 6) { ForEach(liste) { c in ligne(c, avis: avis[c.cle]) } } }.frame(maxHeight: 250)
+            } else {
+                VStack(spacing: 6) { ForEach(liste) { c in ligne(c, avis: avis[c.cle]) } }
             }
             if let c = ouverte {
-                conversation(c).transition(.opacity.combined(with: .move(edge: .top)))
+                conversation(c).transition(.opacity).frame(maxHeight: .infinity)
+            } else if !liste.isEmpty {
+                VStack(spacing: 10) {
+                    Image(systemName: "bubble.left.and.bubble.right.fill").font(.system(size: 34)).foregroundStyle(Color.rrAccent)
+                    Text("**Choisis un acheteur** : la conversation s'affiche ici, avec les **réponses de l'IA**.")
+                        .font(.callout).foregroundStyle(Color.rrDoux).multilineTextAlignment(.center)
+                }
+                .padding(20).frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
-        .padding(18).frame(maxWidth: .infinity, alignment: .leading)
-        .verre(RoundedRectangle(cornerRadius: 22))
-        .overlay(RoundedRectangle(cornerRadius: 22).strokeBorder(Color.rrAccent.opacity(nonLus > 0 ? 0.8 : 0), lineWidth: 2))
+        .padding(14).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .verre(RoundedRectangle(cornerRadius: 20))
+        .overlay(RoundedRectangle(cornerRadius: 20).strokeBorder(Color.rrAccent.opacity(nonLus > 0 ? 0.8 : 0), lineWidth: 2))
         .animation(sansMouvement ? nil : .spring(response: 0.35, dampingFraction: 0.85), value: m.ouverte)
     }
 
     /// Annonce en ligne, pas encore de message : une ligne, pour dire qu'on veille.
     private var attente: some View {
-        HStack(spacing: 10) {
-            Image(systemName: "bubble.left.and.bubble.right").foregroundStyle(Color.rrAccent)
+        VStack(alignment: .leading, spacing: 10) {
+            Label { Text("Messages").font(.headline) } icon: { Image(systemName: "bubble.left.and.bubble.right").foregroundStyle(Color.rrAccent) }
             Text(m.etat == .connexion ? "Le Bon Coin te demande de **te connecter** pour lire tes messages."
                  : "**Pas encore de message** sur cette annonce. Tu seras **prévenu tout de suite** au premier message ou à la première offre.")
-                .font(.callout).foregroundStyle(Color.rrDoux)
-            Spacer(minLength: 0)
+                .font(.callout).foregroundStyle(Color.rrDoux).fixedSize(horizontal: false, vertical: true)
             if m.etat == .connexion { Button("Se connecter") { appli.fenetre?.allerSurLeSite(.messages) }.boutonVerre(principal: true) }
         }
-        .padding(.horizontal, 16).padding(.vertical, 12)
-        .verre(RoundedRectangle(cornerRadius: 18))
+        .padding(14).frame(maxWidth: .infinity, alignment: .leading)
+        .verre(RoundedRectangle(cornerRadius: 20))
     }
 
     private var connexion: some View {
@@ -342,7 +359,7 @@ struct MessagesFiche: View {
                     .padding(.horizontal, 16).padding(.vertical, 14)
                     .animation(sansMouvement ? nil : .spring(response: 0.35, dampingFraction: 0.85), value: m.fil.messages.count)
                 }
-                .frame(height: 340)
+                .frame(minHeight: 160, maxHeight: .infinity)
                 .onChange(of: m.fil.messages.count) { _ in if let d = m.fil.messages.last { withAnimation { p.scrollTo(d.id, anchor: .bottom) } } }
                 .onAppear { if let d = m.fil.messages.last { p.scrollTo(d.id, anchor: .bottom) } }
             }
@@ -499,7 +516,7 @@ struct MessagesFiche: View {
                                     Text(r.titre.isEmpty ? "Réponse" : r.titre).font(.caption.weight(.heavy)).foregroundStyle(choisie ? Color.white : Color.rrAccent)
                                     Text(Messagerie.enGras(r.texte, nom: acheteurOuvert)).font(.caption).foregroundStyle(choisie ? Color.white.opacity(0.92) : Color.rrDoux).lineLimit(4).multilineTextAlignment(.leading)
                                 }
-                                .frame(width: 230, alignment: .leading).padding(12)
+                                .frame(width: 190, alignment: .leading).padding(10)
                                 .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(choisie ? AnyShapeStyle(Color.rrAccent) : AnyShapeStyle(Color.rrCarte)))
                                 .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(choisie ? Color.clear : Color.rrTrait))
                             }.buttonStyle(.plain).help("Placer cette réponse dans le message (tu peux la modifier)")
