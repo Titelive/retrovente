@@ -127,13 +127,13 @@ struct ReglagesOffres: View {
         VStack(alignment: .leading, spacing: 10) {
             Label { Text("Offres trop basses").font(.headline) } icon: { Image(systemName: "hand.raised.slash").foregroundStyle(Color.rrAccent) }
             Toggle(isOn: $actif) {
-                Text("**Réponse automatique** aux offres trop basses et aux articles en **prix non négociable**, et conversation **rangée à part** dans Messages.")
+                Text("**Réponse automatique** aux offres trop basses et aux articles en **prix non négociable**, et conversation **rangée à part** dans la fiche de l'article.")
             }.toggleStyle(.switch).tint(Color.rrAccent)
             if actif {
                 Stepper(value: $seuil, in: 1...50) {
                     Text("Offre trop basse : plus de **\(seuil) %** sous le prix affiché")
                 }
-                Text("Elles restent sur Le Bon Coin, et dans **Messages › … › Offres écartées**.").font(.callout).foregroundStyle(Color.rrDoux)
+                Text("Elles restent sur Le Bon Coin, et dans la **fiche de l'article** (« Offres écartées »).").font(.callout).foregroundStyle(Color.rrDoux)
             }
         }
         .padding(18).frame(maxWidth: .infinity, alignment: .leading).verre(RoundedRectangle(cornerRadius: 22))

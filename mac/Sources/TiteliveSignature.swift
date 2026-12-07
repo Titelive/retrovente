@@ -183,7 +183,7 @@ private struct SignatureAppIcon: View {
                 .frame(width: 44, height: 44)
                 .blur(radius: 6)
                 .opacity(hovering ? 0.6 : 0.35)
-            // RetroRevente : le carré reste en place, seule l'étiquette se balance au survol.
+            // RetroRevente : l'étiquette seule se balance au survol.
             IconeEtiquette(balancement: hovering && !reduceMotion ? 16 : 0)
                 .frame(width: 26, height: 26)
         }

@@ -314,7 +314,10 @@ struct BlocCote: View {
     @ObservedObject var appli: Appli
     @Binding var article: Article
     @Binding var original: Article?
+    /// Fiche sur un seul écran : résumé sur 3 lignes et 3 relevés, le reste dans une bulle « Tous les relevés ».
+    var compact = false
     @State private var enCours = false
+    @State private var tousReleves = false
     var body: some View {
         carte("Cote", "chart.line.uptrend.xyaxis") {
             if let c = article.cote {
@@ -323,16 +326,14 @@ struct BlocCote: View {
                     valeur("Vente rapide", c.rapide)
                     valeur("Fourchette", nil, texte: [c.bas, c.haut].compactMap { $0 }.map { Libelles.prix($0) }.joined(separator: " – "))
                 }
-                if !c.resume.isEmpty { Text(c.resume).font(.callout).foregroundStyle(Color.rrDoux) }
-                ForEach(c.releves, id: \.self) { r in
-                    Button { if let u = URL(string: r.url) { NSWorkspace.shared.open(u) } } label: {
-                        HStack {
-                            Text(r.site).font(.caption.weight(.bold)).foregroundStyle(Color.rrAccent).frame(width: 90, alignment: .leading)
-                            Text(r.titre).font(.caption).lineLimit(1)
-                            Spacer()
-                            Text(Libelles.prix(r.prix)).font(.caption.weight(.semibold).monospacedDigit())
+                if !c.resume.isEmpty { Text(c.resume).font(.callout).foregroundStyle(Color.rrDoux).lineLimit(compact ? 3 : nil).help(c.resume) }
+                ForEach(compact ? Array(c.releves.prefix(3)) : c.releves, id: \.self) { r in releve(r) }
+                if compact, c.releves.count > 3 {
+                    Button("Tous les relevés (\(c.releves.count))") { tousReleves = true }.buttonStyle(.link).font(.caption.weight(.semibold))
+                        .popover(isPresented: $tousReleves, arrowEdge: .bottom) {
+                            ScrollView { VStack(alignment: .leading, spacing: 6) { ForEach(c.releves, id: \.self) { r in releve(r) } }.padding(16) }
+                                .frame(width: 520).frame(maxHeight: 420)
                         }
-                    }.buttonStyle(.plain)
                 }
                 HStack {
                     if let p = c.conseille, p != article.prixDemande {
@@ -347,6 +348,16 @@ struct BlocCote: View {
                 bouton("Estimer la cote")
             }
         }
+    }
+    private func releve(_ r: Cote.Releve) -> some View {
+        Button { if let u = URL(string: r.url) { NSWorkspace.shared.open(u) } } label: {
+            HStack {
+                Text(r.site).font(.caption.weight(.bold)).foregroundStyle(Color.rrAccent).frame(width: 90, alignment: .leading)
+                Text(r.titre).font(.caption).lineLimit(1)
+                Spacer()
+                Text(Libelles.prix(r.prix)).font(.caption.weight(.semibold).monospacedDigit())
+            }
+        }.buttonStyle(.plain)
     }
     private func bouton(_ t: String) -> some View {
         Button {

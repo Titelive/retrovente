@@ -64,7 +64,7 @@ jobs:
         continue-on-error: true
         run: |
           APP=mac/build/RetroRevente.app
-          for demo in appli articles sombre tous sansbarre fiche fichelot depot adresse choixdepot messages gestion nouveau trophees bilan compte deposer; do
+          for demo in appli articles sombre tous sansbarre fiche fichelot depot adresse choixdepot messages alerte gestion nouveau trophees bilan compte deposer; do
             # « sombre » : Mes articles en mode sombre (choix mémorisé de l'app), puis retour à l'apparence automatique.
             if [ $demo = sombre ]; then defaults write fr.retrorevente.mac apparence sombre; else defaults delete fr.retrorevente.mac apparence 2>/dev/null || true; fi
             case $demo in trophees|bilan|compte|tous) open --env RR_DEMO=articles --env RR_DEMO_PAGE=$demo "$APP" ;; sansbarre) open --env RR_DEMO=articles --env RR_DEMO_BARRE=cachee "$APP" ;; sombre) open --env RR_DEMO=articles "$APP" ;; *) open --env RR_DEMO=$demo "$APP" ;; esac
