@@ -30,7 +30,7 @@ cp extension/manifest.json extension/commun.js extension/lbc.js extension/stats.
 cp -R extension/img extension/icones extension/polices "$APP/Contents/Resources/extension/"
 cp mac/pont.js mac/cookies.js mac/bloqueur.json "$APP/Contents/Resources/"
 
-# Icône de l'app : jeu d'images macOS prêt (marges macOS 26, petites tailles simplifiées).
+# Icône de l'app : jeu d'images macOS prêt (marges macOS 26). Toutes les tailles sont réduites depuis l'image 1024 : une petite taille d'une autre forme fait enfermer l'icône par macOS dans un cadre gris.
 SET="$SORTIE/AppIcon.iconset"; rm -rf "$SET"; cp -R mac/AppIcon.iconset "$SET"
 iconutil -c icns "$SET" -o "$APP/Contents/Resources/AppIcon.icns"
 rm -rf "$SET"
