@@ -512,7 +512,7 @@ struct Fiche: View {
 
     /// Titre et texte de l'annonce par l'IA. Sans `forcer`, seulement si l'annonce est vide (et pas pour un lot, refait par le serveur).
     private func rediger(forcer: Bool) async {
-        guard !redaction, !article.estLot, !article.titre.isEmpty else { return }
+        guard !redaction, !article.estLot, !article.titre.isEmpty, ProcessInfo.processInfo.environment["RR_DEMO"] == nil else { return }   // démo : pas de réseau
         guard forcer || article.texteAnnonce.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
         redaction = true; defer { redaction = false }
         let avant = article
