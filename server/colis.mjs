@@ -31,6 +31,20 @@ export function devinerTransporteur(n) {
   return "";
 }
 
+/** Transporteur d'après son nom lu sur Le Bon Coin ou eBay (« Mondial Relay », « COLISSIMO », « Shop2Shop by Chronopost »…). */
+export function transporteurDuTexte(t) {
+  const s = String(t ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ");
+  if (/mondial ?relay/.test(s)) return "mondial_relay";
+  if (/relais ?colis/.test(s)) return "relais_colis";
+  if (/chrono|shop ?2 ?shop/.test(s)) return "chronopost";
+  if (/lettre (suivie|verte suivie)/.test(s)) return "lettre_suivie";
+  if (/colissimo|la ?poste/.test(s)) return "colissimo";
+  if (/\bdpd\b/.test(s)) return "dpd";
+  if (/\bups\b/.test(s)) return "ups";
+  if (/\bgls\b/.test(s)) return "gls";
+  return "";
+}
+
 export const nomTransporteur = (id) => (PAR.get(id) || [, ""])[1];
 export const lienSuivi = (id, n) => { const t = PAR.get(id); n = numeroSuivi(n); return t && t[2] && n ? t[2](n) : ""; };
 export const suiviAuto = (id) => !!(PAR.get(id) || [])[3] && !!process.env.LAPOSTE_API_KEY;
