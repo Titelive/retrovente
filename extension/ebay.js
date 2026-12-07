@@ -923,12 +923,12 @@
     }
     dessinerDepot();
   }
-  /* Étapes entre la recherche et le formulaire, cliquées toutes seules : « Continuer sans correspondance » (aucun
+  /* Étapes entre la recherche et le formulaire, cliquées toutes seules : « Continuer sans objet correspondant » (aucun
      produit du catalogue choisi : le titre reste le nôtre), puis « Continuer la mise en vente » une fois l'état coché.
      Jamais « Mettre en vente » : la publication reste à la personne. Une fois par article et par bouton. */
   var SUIVANT = [
     { cle: "suite", re: /^continuer la mise en vente$|^continuer$|^suivant$|^continue( to listing)?$|^next$/, pret: function (a) { return depot.lignes.etat || !a.ebay.etat || !document.querySelector("input[type=radio]"); } },
-    { cle: "sans", re: /continuer sans (correspondance|selectionner|choisir|produit)|je ne trouve pas|aucune correspondance|ne figure pas|continue without/, pret: function () { return true; } }];
+    { cle: "sans", re: /continuer sans (objet|correspondance|selectionner|choisir|produit)|je ne trouve pas|aucune correspondance|ne figure pas|continue without/, pret: function () { return true; } }];
   var minuterieAvancer = null;
   function avancer(a) {
     if (minuterieAvancer) return;   // un essai déjà prévu
