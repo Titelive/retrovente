@@ -907,6 +907,12 @@ struct Fiche: View {
             bloc("Prix", "eurosign") {
                 HStack(alignment: .bottom, spacing: 14) {
                     champ("Prix demandé") { prix($article.prixDemande) }
+                        // l'annonce suit le prix tout de suite (phrase du lot, prix cité d'un article seul)
+                        .onChange(of: article.prixDemande) { [ancien = article.prixDemande] nouveau in
+                            let somme = article.estLot ? appli.membres(article).compactMap(\.valeur).reduce(0, +) : nil
+                            let t = Article.avecNouveauPrix(article.texteAnnonce, ancien: ancien, nouveau: nouveau, sommeLot: article.estLot ? (somme ?? 0) : nil)
+                            if t != article.texteAnnonce { article.texteAnnonce = t }
+                        }
                     champ("Prix d'achat") { prix($article.prixAchat) }
                     if article.vendu {
                         champ("Vendu à") { prix($article.prixVente) }

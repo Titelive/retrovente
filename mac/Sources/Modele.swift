@@ -9,6 +9,25 @@ import SwiftUI
 struct Photo: Identifiable, Hashable { let id: String; var legende: String }
 
 extension Article {
+    /// Prix demandé changé : l'annonce suit tout de suite, comme sur le serveur (lots.mjs).
+    /// Lot : la phrase « Vendus séparément, ils valent environ S : le lot est à P. » reprend le prix du lot et la somme
+    /// des articles à l'unité (retirée si le lot n'est plus moins cher). Article seul : l'ancien prix cité (« 20 € »)
+    /// devient le nouveau, les autres montants ne bougent pas.
+    static func avecNouveauPrix(_ texte: String, ancien: Double?, nouveau: Double?, sommeLot: Double?) -> String {
+        guard !texte.isEmpty else { return texte }
+        let euros: (Double) -> String = { x in x == x.rounded() ? String(Int(x)) : String(format: "%.2f", x).replacingOccurrences(of: ".", with: ",") }
+        if let somme = sommeLot {
+            guard somme > 0, let r = texte.range(of: "Vendus séparément, ils valent environ [^\n]*? : le lot est à [^\n]*?€\\.", options: .regularExpression) else { return texte }
+            let ph = (nouveau.map { $0 > 0 && $0 < somme } ?? false) ? "Vendus séparément, ils valent environ \(euros(somme.rounded())) € : le lot est à \(euros(nouveau!)) €." : ""
+            var t = texte.replacingCharacters(in: r, with: ph)
+            t = t.replacingOccurrences(of: "\n{3,}", with: "\n\n", options: .regularExpression)
+            return t.trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+        guard let a = ancien, let n = nouveau, a > 0, n > 0, a != n else { return texte }
+        let motif = a == a.rounded() ? "\(Int(a))(?:[,.]00?)?" : "\(Int(a))[,.]" + String(String(format: "%.2f", a).suffix(2)).replacingOccurrences(of: "0$", with: "", options: .regularExpression) + "0?"
+        guard let re = try? NSRegularExpression(pattern: "(^|[^\\d,.])" + motif + "(?=\\s?€)") else { return texte }
+        return re.stringByReplacingMatches(in: texte, range: NSRange(texte.startIndex..., in: texte), withTemplate: "$1" + NSRegularExpression.escapedTemplate(for: euros(n)))
+    }
     /// Prix non négociable : « Prix ferme, non négociable. » toujours écrit dans le texte de l'annonce (avant la liste
     /// des photos), une seule fois. Interrupteur coupé : la phrase ajoutée par l'app est retirée. Même règle que le serveur.
     static let phrasePrixFerme = "Prix ferme, non négociable."

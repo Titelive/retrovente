@@ -14,7 +14,7 @@ import { infosFilm, formatFilm, formatCourt, editionTexte } from "./films.mjs";
 import { typeConnecte, batterieTexte, phraseConnecte, fourniTexte } from "./connectes.mjs";
 import * as stripe from "./stripe.mjs";
 import { IDS_TRANSPORTEURS, numeroSuivi, devinerTransporteur, suiviAuto, etatLaPoste } from "./colis.mjs";
-import { coteLot, repartir, resumeLot, annonceLotSimple, majPhrasePrix, majPrixUnitaires, sansPrixLigne, suggestionsLocales, rondLot, valeurArticle, MIN_LOT, MAX_LOT } from "./lots.mjs";
+import { coteLot, repartir, resumeLot, annonceLotSimple, majPhrasePrix, majPrixUnitaires, majPrixCite, sansPrixLigne, suggestionsLocales, rondLot, valeurArticle, MIN_LOT, MAX_LOT } from "./lots.mjs";
 import { normaliserProfil, lireProfil } from "./profil.mjs";
 import { SITES_STATS, idAnnonce, lignesStats, majStats, garderStats, associerAnnonces } from "./stats.mjs";
 
@@ -384,6 +384,8 @@ function modifierObjet(uid, avant, b) {
     const t = majPrixUnitaires(majPhrasePrix(it.texteAnnonce, coteLot(membres).somme, it.prixDemande), membres);
     if (t !== it.texteAnnonce) { if (it.annonceGeneree === it.texteAnnonce) it.annonceGeneree = t; it.texteAnnonce = t; }
   }
+  // Article seul : le prix cité dans l'annonce suit le nouveau prix demandé.
+  else if (it.texteAnnonce && avant.prixDemande !== it.prixDemande) it.texteAnnonce = majPrixCite(it.texteAnnonce, avant.prixDemande, it.prixDemande);
   db.prepare("UPDATE items SET data = ?, updated = ? WHERE id = ? AND user_id = ?").run(JSON.stringify(it), now(), avant.id, uid);
   let lots = [];
   if (estLot(it)) lots = tx(() => suivreLot(uid, { ...it, id: avant.id }, avant));
@@ -452,16 +454,17 @@ function recomposer(uid, lot, ids, theme, ratio, anciens = lot.articles.map((id)
     ...(titreAuto ? { titre: neuf.titre } : {}),
     ...(annonceAuto ? { texteAnnonce: neuf.description, annonceGeneree: neuf.description, titreAnnonce: lot.titreAnnonce === auto.titre || !lot.titreAnnonce || formatAppli(lot.titreAnnonce, lot.texteAnnonce) ? neuf.titre : lot.titreAnnonce } : {}),
     // annonce réécrite (IA ou à la main) : elle reste, mais le prix à l'unité de chaque article suit
-    ...(!annonceAuto ? prixUnitairesAJour(lot, nouveaux) : {}),
+    ...(!annonceAuto ? prixUnitairesAJour(lot, nouveaux, prixDemande) : {}),
     _annonceAJour: annonceAuto, _ratio: ratio,
   };
 }
 /** Les lignes « - … » d'une annonce au format de l'appli (une par article), sans leur prix à l'unité, dans l'ordre alphabétique. */
 const lignesArticles = (t) => String(t || "").split("\n").filter((x) => /^- /.test(x)).map(sansPrixLigne).sort();
-/** Prix à l'unité remis à jour dans l'annonce du lot ({} si rien ne change). L'annonce générée suit si c'était la même. */
-function prixUnitairesAJour(lot, membres) {
+/** Prix à l'unité et phrase « Vendus séparément, ils valent environ S : le lot est à P. » remis à jour dans l'annonce
+    du lot ({} si rien ne change). L'annonce générée suit si c'était la même. */
+function prixUnitairesAJour(lot, membres, prixDemande = lot.prixDemande) {
   if (!lot.texteAnnonce) return {};
-  const t = majPrixUnitaires(lot.texteAnnonce, membres);
+  const t = majPrixUnitaires(majPhrasePrix(lot.texteAnnonce, coteLot(membres).somme, prixDemande), membres);
   return t === lot.texteAnnonce ? {} : { texteAnnonce: t, ...(lot.annonceGeneree === lot.texteAnnonce ? { annonceGeneree: t } : {}) };
 }
 /* Remet d'aplomb un lot en vente dont la composition a été abîmée par une ancienne version (article supprimé resté

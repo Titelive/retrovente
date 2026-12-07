@@ -3048,7 +3048,24 @@ function coteNeuf(c){var n=c&&c.neuf,rv=ED&&ED.neufRevenu;if(rv&&n&&!n.alerte)re
     '<div class="rangee"><button class="btn clair petit" type="button" data-px="'+n.max+'">Afficher '+eur(n.max)+'</button></div></div>';
   return '<p class="rl-m">🏷️ <b>Neuf en ce moment :</b> '+eur(n.prix)+ou+pr+'. Ton prix d\'occasion reste <b>nettement en dessous</b> : c\'est un bon moment pour vendre.</p>'}
 $("fCote").onclick=estimer;
-$("fCoteBox").addEventListener("click",function(e){var b=e.target.closest("[data-px]");if(b){$("f_prixDemande").value=b.dataset.px;toast("Prix : "+eur(+b.dataset.px)+".","ok")}});
+/* Prix demandé changé : l'annonce suit tout de suite (même règle que le serveur, lots.mjs, et l'app Mac).
+   Lot : la phrase « Vendus séparément, ils valent environ S : le lot est à P. » reprend le prix du lot et la somme des
+   articles (à chaque frappe). Article seul : l'ancien prix cité (« 20 € ») devient le nouveau, une fois le prix validé. */
+function chiffresPx(x){return x===Math.round(x)?String(x):x.toFixed(2).replace(".",",")}
+function prixCite(t,a,n){if(!t||!(a>0)||!(n>0)||a===n)return t;var m=a===Math.round(a)?a+"(?:[,.]00?)?":Math.trunc(a)+"[,.]"+a.toFixed(2).slice(-2).replace(/0$/,"")+"0?";
+  return t.replace(new RegExp("(^|[^\\d,.])"+m+"(?=\\s?€)","g"),function(x,av){return av+chiffresPx(n)})}
+function phraseLot(t,somme,n){var re=/Vendus séparément, ils valent environ [^\n]*? : le lot est à [^\n]*?€\./;if(!t||!(somme>0)||!re.test(t))return t;
+  var ph=n>0&&n<somme?"Vendus séparément, ils valent environ "+chiffresPx(Math.round(somme))+" € : le lot est à "+chiffresPx(n)+" €.":"";return t.replace(re,ph).replace(/\n{3,}/g,"\n\n").trim()}
+function prixSuitAnnonce(e){var el=$("f_prixDemande"),cle=ED&&ED.id||"",n=el.value===""?null:+el.value,lot=!!(ED&&Array.isArray(ED.articles));
+  if(lot&&e&&e.type==="change")return;if(!lot&&e&&e.type==="input")return;
+  var a=el.dataset.pour===cle&&el.dataset.px!==undefined?(el.dataset.px===""?null:+el.dataset.px):(ED&&ED.prixDemande!=null?+ED.prixDemande:null);
+  el.dataset.pour=cle;if(n!=null)el.dataset.px=String(n);if(n==null||a===n)return;
+  var tx=$("f_texteAnnonce"),t=tx.value,r;
+  if(lot){var s=ED.articles.map(parId).filter(Boolean).reduce(function(x,o){var v=o.prixDemande!=null?+o.prixDemande:o.cote&&o.cote.conseille!=null?+o.cote.conseille:0;return x+(v||0)},0);r=phraseLot(t,s,n)}
+  else r=prixCite(t,a,n);
+  if(r!==t){tx.value=r;tx.dispatchEvent(new Event("input",{bubbles:true}))}}
+$("f_prixDemande").addEventListener("input",prixSuitAnnonce);$("f_prixDemande").addEventListener("change",prixSuitAnnonce);
+$("fCoteBox").addEventListener("click",function(e){var b=e.target.closest("[data-px]");if(b){$("f_prixDemande").value=b.dataset.px;prixSuitAnnonce();toast("Prix : "+eur(+b.dataset.px)+".","ok")}});
 
 
 
@@ -3356,7 +3373,7 @@ function majSites(){var a=$("f_annonce").value.trim(),e=$("f_annonceEbay").value
 ["f_annonce","f_annonceEbay"].forEach(function(id){$(id).addEventListener("input",majSites)});
 /* le jeu change (nom, console, région, contenu) : sa rareté sera estimée à nouveau */
 ["f_titre","f_plateforme","f_region","f_contenu"].forEach(function(id){$(id).addEventListener(id==="f_contenu"?"change":"input",function(e){if(e.isTrusted&&$("f_rareteJeu").value){$("f_rareteJeu").value="";majRarete()}})});
-function ouvrirFiche(o){ED=o;IMG=null;ORIG=null;LBC_FAIT={};EBAY_FAIT={};$("fOrig").hidden=true;PHOTO_CHANGEE=false;IA_FAITE=false;
+function ouvrirFiche(o){ED=o;delete $("f_prixDemande").dataset.pour;IMG=null;ORIG=null;LBC_FAIT={};EBAY_FAIT={};$("fOrig").hidden=true;PHOTO_CHANGEE=false;IA_FAITE=false;
   F.forEach(function(k){var el=$("f_"+k);el.value=o&&o[k]!=null?o[k]:""});$("f_prixFerme").checked=!!(o&&o.prixFerme);if(!$("f_origine").value)$("f_origine").value=o&&o.etat==="pieces"?"hs":"origine";if(!$("f_categorie").value)$("f_categorie").value="jeux";modeCarte();majRarete();PARTIC=[];puces();
   if(!o){$("f_categorie").value="jeux";$("f_statut").value="en_vente";$("f_dateMiseEnVente").value=today()}
   $("fTitre").textContent=o?o.titre:"Nouvel article";$("fSuppr").hidden=!o;

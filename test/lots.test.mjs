@@ -464,3 +464,24 @@ test("prix à l'unité : suivi à l'enregistrement, au changement de prix d'un a
   assert.equal(JSON.parse(db.prepare("SELECT data FROM items WHERE id = ?").get(lot.id).data).texteAnnonce, "Lot :\n- Banjo-Kazooie, loose : 25 €\n- Mario Kart 64, loose : 18 €\nRemise en main propre.");
   assert.ok(!rattraperPrixUnitaires().some((x) => x.id === lot.id));
 });
+
+test("prix cité dans l'annonce : suit le prix demandé (article seul et phrase du lot)", async () => {
+  assert.equal(L.majPrixCite("Mario 64, 20 €. Port 5 €. 120 € neuf. 20€ ferme. 20,00 €", 20, 25), "Mario 64, 25 €. Port 5 €. 120 € neuf. 25€ ferme. 25 €");
+  assert.equal(L.majPrixCite("Prix : 19,50 € ou 19,5 €", 19.5, 18), "Prix : 18 € ou 18 €");
+  assert.equal(L.majPrixCite("Prix : 20 €", 20, null), "Prix : 20 €");
+  const c = await compte("prix-cite@exemple.fr");
+  const seul = await ajout(c, { titre: "Perfect Dark", plateforme: "Nintendo 64", prixDemande: 20, statut: "en_vente", texteAnnonce: "Perfect Dark, loose. 20 € ferme, port 5 €." });
+  let r = await call("PUT", "/api/objets/" + seul.id, { objet: { prixDemande: 25 } }, c);
+  assert.equal(r.json.objet.texteAnnonce, "Perfect Dark, loose. 25 € ferme, port 5 €.");
+  // lot : le prix d'un article change, la phrase « valent environ … : le lot est à … » suit aussi dans une annonce réécrite
+  const a1 = await ajout(c, { titre: "Banjo-Kazooie", plateforme: "Nintendo 64", categorie: "jeux", prixDemande: 18, statut: "en_vente" });
+  const a2 = await ajout(c, { titre: "Banjo-Tooie", plateforme: "Nintendo 64", categorie: "jeux", prixDemande: 50, statut: "en_vente" });
+  const lot = (await call("POST", "/api/lots", { articles: [a1.id, a2.id] }, c)).json.objet;
+  r = await call("PUT", "/api/objets/" + lot.id, { objet: { prixDemande: 50, texteAnnonce: "Les deux Banjo !\n- Banjo-Kazooie\n- Banjo-Tooie\nVendus séparément, ils valent environ 68 € : le lot est à 64 €." } }, c);
+  assert.match(r.json.objet.texteAnnonce, /ils valent environ 68 € : le lot est à 50 €\./);
+  await call("PUT", "/api/objets/" + a1.id, { objet: { prixDemande: 22 } }, c);
+  const l = (await call("GET", "/api/objets", null, c)).json.objets.find((o) => o.id === lot.id);
+  assert.match(l.texteAnnonce, /- Banjo-Kazooie : 22 €/);
+  assert.match(l.texteAnnonce, /ils valent environ 72 € : le lot est à \d+ €\./);
+  assert.ok(l.texteAnnonce.includes(`le lot est à ${l.prixDemande} €.`));
+});

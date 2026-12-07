@@ -205,6 +205,17 @@ export function majPhrasePrix(texte, somme, prixLot) {
   return t.replace(PHRASE_PRIX, ph).replace(/\n{3,}/g, "\n\n").trim();
 }
 
+/** Article seul : le prix cité dans l'annonce (« 20 € », « 20€ », « 20,00 € ») suit le prix demandé quand il change.
+    Seul l'ancien prix exact est remplacé : les autres montants du texte ne bougent pas. Même règle dans l'app Mac
+    (Article.avecPrixCite) et sur le site (prixCite). */
+export function majPrixCite(texte, ancien, nouveau) {
+  const t = String(texte || ""), a = num(ancien), n = num(nouveau);
+  if (!t || a == null || n == null || a === n || a <= 0 || n <= 0) return t;
+  const chiffres = (x) => (Number.isInteger(x) ? String(x) : x.toFixed(2).replace(".", ","));
+  const motif = Number.isInteger(a) ? `${a}(?:[,.]00?)?` : `${Math.trunc(a)}[,.]${chiffres(a).split(",")[1].replace(/0$/, "")}0?`;
+  return t.replace(new RegExp(`(^|[^\\d,.])${motif}(?=\\s?€)`, "g"), (m, avant) => avant + chiffres(n));
+}
+
 /** Annonce du lot sans l'IA : liste des articles, valeur à l'unité, un seul envoi. Sert aussi de secours à l'IA. */
 /** « Les raretés du lot : Paper Mario, Conker's Bad Fur Day et Banjo-Tooie, avec l'Expansion Pak. » (2 vedettes au moins) */
 function raretes(l) {
