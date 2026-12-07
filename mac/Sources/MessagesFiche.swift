@@ -178,7 +178,7 @@ struct MessagesFiche: View {
             if !liste.isEmpty || !ecartees.isEmpty { bloc.frame(maxHeight: .infinity, alignment: .top) }
             else if article.publiee && !article.vendu { attente }
         }
-        .frame(minWidth: 380, idealWidth: 460, maxWidth: 520, alignment: .top)
+        .frame(minWidth: 360, idealWidth: 460, maxWidth: 520, alignment: .top)
         .onAppear { ouvrirDemandee() }
         .onChange(of: appli.conversationAOuvrir) { _ in ouvrirDemandee() }
         .onChange(of: m.rattachees) { _ in ouvrirDemandee() }
@@ -516,7 +516,7 @@ struct MessagesFiche: View {
                                     Text(r.titre.isEmpty ? "Réponse" : r.titre).font(.caption.weight(.heavy)).foregroundStyle(choisie ? Color.white : Color.rrAccent)
                                     Text(Messagerie.enGras(r.texte, nom: acheteurOuvert)).font(.caption).foregroundStyle(choisie ? Color.white.opacity(0.92) : Color.rrDoux).lineLimit(4).multilineTextAlignment(.leading)
                                 }
-                                .frame(width: 230, alignment: .leading).padding(12)
+                                .frame(width: 190, alignment: .leading).padding(10)
                                 .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(choisie ? AnyShapeStyle(Color.rrAccent) : AnyShapeStyle(Color.rrCarte)))
                                 .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(choisie ? Color.clear : Color.rrTrait))
                             }.buttonStyle(.plain).help("Placer cette réponse dans le message (tu peux la modifier)")
