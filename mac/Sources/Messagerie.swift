@@ -115,6 +115,8 @@ final class Messagerie: NSObject, ObservableObject, WKNavigationDelegate {
     var fileAuto: [(ConversationLbc, String)] = []
     var autoEnCours = false
     @Published var suppression: String? = nil
+    /// Conversation → article (ou lot) dont elle parle : la fiche montre ses conversations, la carte sa pastille.
+    @Published var rattachees: [String: String] = [:]
 
     weak var fenetre: Fenetre?
     private var vue: WKWebView?
@@ -126,7 +128,7 @@ final class Messagerie: NSObject, ObservableObject, WKNavigationDelegate {
     private var garde: Task<Void, Never>? = nil
     private var derniereErreur = ""
 
-    /// À l'ouverture de l'onglet Messages : la messagerie se charge en fond (une fois), puis se relit régulièrement.
+    /// Dès la connexion : la messagerie se charge en fond (une fois), puis se relit toutes les 30 s (nouveaux messages et offres).
     func demarrer(_ f: Fenetre) {
         fenetre = f
         guard ProcessInfo.processInfo.environment["RR_DEMO"] == nil else { return }
@@ -144,18 +146,19 @@ final class Messagerie: NSObject, ObservableObject, WKNavigationDelegate {
     func demo() {
         etat = .pret
         conversations = [
-            ConversationLbc(["cle": "c1", "lignes": ["Garnier", "Lot Nintendo 64 : 2 jeux", "Bonjour, je peux passer ce soir ?", "14:32"], "nonLu": true]),
-            ConversationLbc(["cle": "c2", "lignes": ["EM54Retro", "Super Mario 64", "Merci, bien reçu !", "hier"]]),
-            ConversationLbc(["cle": "c3", "lignes": ["Evelyne", "Dracaufeu holo 4/102", "Vous feriez 150 € ?", "lun."]]),
+            ConversationLbc(["cle": "c1", "lignes": ["Super Mario 64", "Garnier - 14:32", "D'accord pour 40 €. Je peux passer ce soir ?"], "nonLu": true]),
+            ConversationLbc(["cle": "c2", "lignes": ["Super Mario 64", "EM54Retro - hier", "Voici l'offre de EM54Retro : 38 €"]]),
+            ConversationLbc(["cle": "c3", "lignes": ["Dracaufeu holo 4/102", "Evelyne - lun.", "Vous feriez 150 € ?"]]),
         ]
+        if let a = fenetre?.modele { rattacher(a) }
         ouverte = "c1"
-        fil = FilLbc(["cle": "c1", "acheteur": "Garnier", "annonce": ["Lot Nintendo 64 : 2 jeux", "75 €"], "messages": [
+        fil = FilLbc(["cle": "c1", "acheteur": "Garnier", "annonce": ["Super Mario 64", "45 €"], "messages": [
             ["cote": "centre", "texte": "Aujourd'hui"],
-            ["cote": "lui", "texte": "Bonjour, votre lot est toujours disponible ? Vous feriez 60 € ?", "meta": "14:28"],
-            ["cote": "moi", "texte": "Bonjour Garnier ! Oui, il est disponible 🙂 Je peux le laisser à 70 €.", "meta": "14:30 · Lu"],
-            ["cote": "lui", "texte": "D'accord pour 70 €. Je peux passer ce soir ?", "meta": "14:32"],
+            ["cote": "lui", "texte": "Bonjour, il est toujours disponible ? Vous feriez 35 € ?", "meta": "14:28"],
+            ["cote": "moi", "texte": "Bonjour Garnier ! Oui, il est disponible 🙂 Je peux le laisser à 40 €.", "meta": "14:30 · Lu"],
+            ["cote": "lui", "texte": "D'accord pour 40 €. Je peux passer ce soir ?", "meta": "14:32"],
         ]])
-        resume = "Garnier accepte 70 € et propose de passer ce soir."
+        resume = "Garnier accepte 40 € et propose de passer ce soir."
         reponses = [
             ReponseIA(approche: "accepter", titre: "Confirmer le rendez-vous", texte: "Parfait, ce soir ça me va ! À partir de 18 h, je vous envoie l'adresse 🙂"),
             ReponseIA(approche: "ferme", titre: "Proposer l'envoi", texte: "Super ! Si c'est plus simple, je peux aussi l'envoyer avec le paiement sécurisé 🙂"),
@@ -228,6 +231,7 @@ final class Messagerie: NSObject, ObservableObject, WKNavigationDelegate {
         let l = (r["conversations"] as? [[String: Any]]).map { $0.map(ConversationLbc.init).filter { !$0.horsAnnonce && !masquees.contains($0.cle) } } ?? conversations
         let marquee = marquerNonLus(l)
         if marquee != conversations { withAnimation(.easeOut(duration: 0.25)) { conversations = marquee } }
+        if let a = fenetre?.modele { rattacher(a) }
         // ventes conclues, offres acceptées ou expirées : statuts mis à jour tout seuls (Ventes.swift)
         if !l.isEmpty { fenetre?.modele.signauxMessagerie(l) }
         if !l.isEmpty {
@@ -364,18 +368,49 @@ final class Messagerie: NSObject, ObservableObject, WKNavigationDelegate {
         NSApp.dockTile.badgeLabel = n > 0 ? "\(n)" : nil
         return out
     }
+    /// Nouveau message ou nouvelle offre : impossible à rater. Grande alerte en haut de l'app (elle reste jusqu'à ton clic)
+    /// avec un son, notification du Mac et icône du Dock qui rebondit si l'app est en fond. Rien si la conversation est
+    /// déjà ouverte sous tes yeux, dans la fiche.
     private func notifier(_ c: ConversationLbc) {
-        let titre = c.acheteur.isEmpty ? "Nouveau message" : "Message de \(c.acheteur)"
+        let modele = fenetre?.modele
+        let article = modele.flatMap { articleDe(c, $0) }
+        let offre = AvisOffre.montant(c.apercu)
+        let qui = c.acheteur.isEmpty ? "" : c.acheteur
+        let titre = offre.map { "Nouvelle offre : " + Libelles.prix($0) + (qui.isEmpty ? "" : " de \(qui)") } ?? (qui.isEmpty ? "Nouveau message" : "Message de \(qui)")
         let corps = c.apercu.isEmpty ? c.nom : "\(c.nom) : \(c.apercu)"
-        fenetre?.modele.noter(titre, corps, symbole: "bubble.left.and.bubble.right", cible: .messages)
-        guard !(NSApp.isActive && fenetre?.modele.messagesOuvert == true) else { return }
+        modele?.noter(titre, corps, symbole: offre == nil ? "bubble.left.and.bubble.right.fill" : "tag.fill", cible: .messages, article: article?.id, conversation: c.cle)
+        if NSApp.isActive, ouverte == c.cle, article != nil, modele?.selection == article?.id { return }
+        modele?.alerter(AlerteMessage(cle: c.cle, acheteur: qui, annonce: article?.titre ?? c.nom, texte: c.apercu, image: c.image, offre: offre, article: article?.id))
+        if NSApp.isActive { NSSound(named: offre == nil ? "Glass" : "Hero")?.play(); return }
+        NSApp.requestUserAttention(.criticalRequest)   // l'icône rebondit jusqu'au retour dans l'app
         let centre = UNUserNotificationCenter.current()
         centre.requestAuthorization(options: [.alert, .sound, .badge]) { ok, _ in
             guard ok else { return }
             let n = UNMutableNotificationContent()
             n.title = String(titre.prefix(80)); n.body = String(corps.prefix(200)); n.sound = .default
-            centre.add(UNNotificationRequest(identifier: "rr-msg-\(Date().timeIntervalSince1970)", content: n, trigger: nil))
+            n.userInfo = ["conversation": c.cle, "article": article?.id ?? ""]
+            centre.add(UNNotificationRequest(identifier: "rr-msg-\(c.cle)", content: n, trigger: nil))
         }
+    }
+
+    /// L'article (ou le lot) dont parle une conversation : le titre de l'annonce d'abord parmi ce qui est en vente,
+    /// puis parmi ce qui est vendu (questions sur l'envoi), enfin le début du titre (titres coupés par Le Bon Coin).
+    func articleDe(_ c: ConversationLbc, _ appli: Appli) -> Article? {
+        appli.articlePour(c.nom) ?? appli.articlePour(c.nom, statuts: ["vendu", "envoye", "recu"]) ?? AvisOffre.article(c, appli)
+    }
+    func rattacher(_ appli: Appli) {
+        var r: [String: String] = [:]
+        for c in conversations + ecartees { if let a = articleDe(c, appli) { r[c.cle] = a.id } }
+        if r != rattachees { rattachees = r }
+    }
+    func conversationsDe(_ id: String) -> [ConversationLbc] { conversations.filter { rattachees[$0.cle] == id } }
+    func ecarteesDe(_ id: String) -> [ConversationLbc] { ecartees.filter { rattachees[$0.cle] == id } }
+    func nonLusDe(_ id: String) -> Int { conversations.reduce(0) { $0 + (rattachees[$1.cle] == id && $1.nonLu ? 1 : 0) } }
+
+    /// Fiche fermée : plus de conversation ouverte (ni relecture du fil, ni réponses de l'IA en fond).
+    func fermerConversation() {
+        jetonOuverture += 1; jetonIA += 1
+        ouverte = nil; fil = FilLbc(); filCharge = false; reponses = []; resume = ""; iaErreur = ""; iaCharge = false; brouillon = ""; avis = ""
     }
     private func marquerLue(_ c: ConversationLbc) {
         vus[c.cle] = signature(c)
@@ -510,440 +545,6 @@ final class Messagerie: NSObject, ObservableObject, WKNavigationDelegate {
         if let f = r["fil"] as? [String: Any] { fil = purger(FilLbc(f)) }
         avis = (r["incertain"] as? Bool) == true ? "Message parti ? Je ne vois pas encore la confirmation du Bon Coin : vérifie dans un instant." : ""
         await lire()
-    }
-}
-
-// MARK: Vues
-
-struct MessagesVue: View {
-    @ObservedObject var appli: Appli
-    @ObservedObject var m: Messagerie
-    @State private var consigne = ""
-    @State private var survol: String? = nil
-    @State private var aSupprimer: ConversationLbc? = nil
-    @State private var aBloquer: ConversationLbc? = nil
-    @State private var ouverts: Set<String> = []   // groupes d'une même annonce dépliés
-    @Environment(\.accessibilityReduceMotion) private var sansMouvement
-
-    var body: some View {
-        HStack(spacing: 0) {
-            liste.frame(width: 330)
-            detail.frame(maxWidth: .infinity, maxHeight: .infinity)
-        }
-        .background(Color.rrFond.ignoresSafeArea())
-        .onAppear { if let f = appli.fenetre { m.demarrer(f) } }
-        .onDisappear { m.arreter() }
-        .confirmationBrocante("Supprimer la conversation avec \(aSupprimer.map { $0.acheteur.isEmpty ? $0.nom : $0.acheteur } ?? "") ?",
-                              isPresented: Binding(get: { aSupprimer != nil }, set: { if !$0 { aSupprimer = nil } }), symbole: "trash.fill",
-                              message: Text("**Supprimée** sur Le Bon Coin, elle **ne pourra pas être récupérée**. **Masquée**, elle reste sur Le Bon Coin et tu peux la faire réapparaître."),
-                              choix: aSupprimer.map { c in [ChoixConfirmation(titre: "Supprimer sur Le Bon Coin", destructif: true) { Task { await m.supprimer(c) } },
-                                                         ChoixConfirmation(titre: "Seulement la masquer ici") { m.masquer(c) }] } ?? [])
-        .confirmationBrocante("Bloquer \(aBloquer.map { $0.acheteur.isEmpty ? $0.nom : $0.acheteur } ?? "") ?",
-                              isPresented: Binding(get: { aBloquer != nil }, set: { if !$0 { aBloquer = nil } }), symbole: "hand.raised.fill",
-                              message: Text("Cette personne **ne pourra plus t'écrire** ni t'envoyer d'offre. Tu pourras la **débloquer** plus tard sur Le Bon Coin."),
-                              choix: aBloquer.map { c in [ChoixConfirmation(titre: "Bloquer sur Le Bon Coin", destructif: true) { Task { await m.bloquer(c) } }] } ?? [])
-    }
-
-    // MARK: Liste des conversations
-
-    private var nonLus: Int { m.conversations.filter(\.nonLu).count }
-
-    private var liste: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text("Messages").font(.system(size: 28, weight: .heavy, design: .rounded))
-                if nonLus > 0 {
-                    Text("\(nonLus)").font(.caption.weight(.heavy).monospacedDigit()).foregroundStyle(.white)
-                        .padding(.horizontal, 7).padding(.vertical, 2).background(Color.rrAccent, in: Capsule())
-                        .transition(.scale.combined(with: .opacity))
-                }
-                Spacer()
-                Menu {
-                    Button("Relire la messagerie") { m.recharger() }
-                    if !m.masquees.isEmpty { Button("Réafficher les conversations masquées (\(m.masquees.count))") { m.toutAfficher() } }
-                    if !m.ecartees.isEmpty {
-                        Menu("Offres écartées (\(m.ecartees.count))") {
-                            ForEach(m.ecartees) { c in
-                                Button("\(c.acheteur.isEmpty ? c.nom : c.acheteur) · \(c.apercu.isEmpty ? c.nom : c.apercu)") { m.reafficher(c) }
-                            }
-                        }
-                    }
-                    Divider()
-                    Button("Ouvrir sur Le Bon Coin") { appli.fenetre?.allerSurLeSite(.messages) }
-                } label: { Image(systemName: "ellipsis.circle").font(.title3) } primaryAction: { m.recharger() }
-                .menuStyle(.borderlessButton).fixedSize().help("Relire (clic) · plus d'options (flèche)")
-            }
-            .padding(.horizontal, 20).padding(.top, 18).padding(.bottom, 12)
-            .animation(.spring(response: 0.3, dampingFraction: 0.8), value: nonLus)
-            switch m.etat {
-            case .veille, .chargement where m.conversations.isEmpty:
-                etatVide(symbole: nil, texte: "Je lis ta messagerie Le Bon Coin…")
-            case .connexion:
-                VStack(spacing: 12) {
-                    Image(systemName: "person.crop.circle.badge.exclamationmark").font(.system(size: 38)).foregroundStyle(Color.rrAccent)
-                    Text("Le Bon Coin te demande de **te connecter**.").multilineTextAlignment(.center)
-                    Button("Ouvrir Le Bon Coin") { appli.fenetre?.allerSurLeSite(.messages) }.boutonVerre(principal: true)
-                }.padding(24).frame(maxWidth: .infinity, maxHeight: .infinity)
-            case .erreur(let t):
-                VStack(spacing: 12) { Text(t).multilineTextAlignment(.center).foregroundStyle(.secondary); Button("Réessayer") { m.recharger() }.boutonVerre() }
-                    .padding(24).frame(maxWidth: .infinity, maxHeight: .infinity)
-            default:
-                if m.conversations.isEmpty {
-                    etatVide(symbole: "tray", texte: "Aucune conversation pour l'instant.")
-                } else {
-                    ScrollView {
-                        // Plusieurs acheteurs sur la même annonce : une seule ligne dépliable, avec l'avis sur chaque offre.
-                        let avis = AvisOffre.pour(m.conversations, appli: appli)
-                        LazyVStack(spacing: 6) {
-                            ForEach(GroupeConversations.ranger(m.conversations)) { g in
-                                if g.conversations.count == 1, let c = g.conversations.first {
-                                    ligne(c, avis: avis[c.cle]).transition(.asymmetric(insertion: .move(edge: .top).combined(with: .opacity), removal: .move(edge: .leading).combined(with: .opacity)))
-                                } else {
-                                    enteteGroupe(g, avis: avis)
-                                    if ouverts.contains(g.id) || g.conversations.contains(where: { $0.cle == m.ouverte }) {
-                                        ForEach(g.conversations) { c in ligne(c, avis: avis[c.cle]).padding(.leading, 18) }
-                                    }
-                                }
-                            }
-                        }.padding(.horizontal, 12).padding(.bottom, 14)
-                    }
-                }
-            }
-        }
-        .background(Color.rrSurface)
-        .overlay(alignment: .trailing) { Rectangle().fill(Color.primary.opacity(0.06)).frame(width: 1) }
-    }
-
-    private func etatVide(symbole: String?, texte: String) -> some View {
-        VStack(spacing: 12) {
-            if let s = symbole { Image(systemName: s).font(.system(size: 34, weight: .light)).foregroundStyle(.secondary) } else { ProgressView() }
-            Text(texte).foregroundStyle(.secondary)
-        }.frame(maxWidth: .infinity, maxHeight: .infinity)
-    }
-
-    private func vignette(_ url: String, taille: CGFloat, rayon: CGFloat) -> some View {
-        AsyncImage(url: URL(string: url)) { i in i.resizable().scaledToFill() } placeholder: {
-            LinearGradient(colors: [Color.rrAccent.opacity(0.35), Color.rrAccent.opacity(0.12)], startPoint: .topLeading, endPoint: .bottomTrailing)
-                .overlay(Image(systemName: "tag.fill").foregroundStyle(Color.rrAccent))
-        }
-        .frame(width: taille, height: taille).clipShape(RoundedRectangle(cornerRadius: rayon, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: rayon, style: .continuous).stroke(Color.primary.opacity(0.08)))
-    }
-
-    /// En-tête d'un groupe : l'annonce, le nombre de conversations et d'offres, la meilleure offre.
-    private func enteteGroupe(_ g: GroupeConversations, avis: [String: AvisOffre]) -> some View {
-        let offres = g.conversations.compactMap { avis[$0.cle]?.enAttente == true ? avis[$0.cle]?.offre : nil }
-        let ouvert = ouverts.contains(g.id), nonLus = g.conversations.filter(\.nonLu).count
-        return Button { withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) { if ouvert { ouverts.remove(g.id) } else { ouverts.insert(g.id) } } } label: {
-            HStack(alignment: .center, spacing: 12) {
-                ZStack {
-                    vignette(g.conversations[0].image, taille: 46, rayon: 12).offset(x: 5, y: -5).opacity(0.55)
-                    vignette(g.conversations[0].image, taille: 50, rayon: 13).shadow(color: .black.opacity(0.18), radius: 4, y: 2)
-                }
-                .frame(width: 56, height: 56)
-                .overlay(alignment: .topTrailing) {
-                    if nonLus > 0 {
-                        Text("\(nonLus)").font(.system(size: 10, weight: .heavy)).foregroundStyle(.white).frame(minWidth: 18, minHeight: 18)
-                            .background(Circle().fill(Color.rrAccent)).overlay(Circle().stroke(Color.rrFond, lineWidth: 2)).offset(x: 6, y: -6)
-                    }
-                }
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(g.id).font(.system(size: 13, weight: .heavy, design: .rounded)).lineLimit(1)
-                    Text(LocalizedStringKey("**\(g.conversations.count) acheteurs**" + (offres.isEmpty ? "" : " · \(offres.count) offre\(offres.count > 1 ? "s" : "") · meilleure **\(Libelles.prix(offres.max()))**")))
-                        .font(.caption).foregroundStyle(.secondary).lineLimit(1)
-                    if let a = g.conversations.compactMap({ avis[$0.cle] }).first(where: { $0.conseil == .accepter || $0.conseil == .contre }) {
-                        Text(a.resumeGroupe).font(.caption.weight(.semibold)).foregroundStyle(a.couleur).lineLimit(1)
-                    }
-                }
-                Spacer(minLength: 4)
-                Image(systemName: "chevron.right").font(.caption.weight(.bold)).foregroundStyle(.secondary).rotationEffect(.degrees(ouvert ? 90 : 0))
-            }
-            .padding(.horizontal, 10).padding(.vertical, 9).contentShape(Rectangle())
-            .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Color.rrAccent.opacity(ouvert ? 0.1 : 0.05)))
-            .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(Color.rrAccent.opacity(0.25)))
-        }
-        .buttonStyle(.plain)
-        .help(ouvert ? "Replier" : "Voir les \(g.conversations.count) conversations")
-    }
-
-    private func ligne(_ c: ConversationLbc, avis: AvisOffre? = nil) -> some View {
-        let active = m.ouverte == c.cle, survole = survol == c.cle
-        return Button { Task { await m.ouvrir(c) } } label: {
-            HStack(alignment: .center, spacing: 12) {
-                vignette(c.image, taille: 52, rayon: 13)
-                    .shadow(color: .black.opacity(0.18), radius: 4, y: 2)
-                    .overlay(alignment: .topTrailing) {
-                        if c.nonLu {
-                            Circle().fill(Color.rrAccent).frame(width: 12, height: 12)
-                                .overlay(Circle().stroke(Color.rrFond, lineWidth: 2)).offset(x: 4, y: -4)
-                                .transition(.scale)
-                        }
-                    }
-                VStack(alignment: .leading, spacing: 3) {
-                    HStack(alignment: .firstTextBaseline, spacing: 6) {
-                        Text(c.acheteur.isEmpty ? c.nom : c.acheteur).font(.system(size: 13.5, weight: c.nonLu ? .heavy : .semibold, design: .rounded)).lineLimit(1)
-                        if m.bloques.contains(c.cle) {
-                            Label("Bloqué", systemImage: "nosign").labelStyle(.titleAndIcon).font(.caption2.weight(.bold)).foregroundStyle(.red)
-                                .padding(.horizontal, 6).padding(.vertical, 2).background(Color.red.opacity(0.1), in: Capsule())
-                        }
-                        Spacer(minLength: 4)
-                        Text(c.date).font(.caption2.weight(c.nonLu ? .bold : .regular)).foregroundStyle(c.nonLu ? Color.rrAccent : .secondary).lineLimit(1)
-                    }
-                    if !c.acheteur.isEmpty {
-                        Text(c.nom).font(.caption.weight(.semibold)).foregroundStyle(Color.rrAccent.opacity(0.9)).lineLimit(1)
-                    }
-                    Text(c.apercu.isEmpty ? (c.details.last ?? "") : c.apercu).font(.caption)
-                        .foregroundStyle(c.nonLu ? .primary : .secondary).lineLimit(1)
-                    // Avis sur l'offre : accepter, contre-proposition ou refuser (rien ne part sans ton clic).
-                    if let a = avis, a.enAttente {
-                        Label(a.titre, systemImage: a.symbole).font(.caption2.weight(.heavy)).foregroundStyle(a.couleur)
-                            .padding(.horizontal, 7).padding(.vertical, 3).background(a.couleur.opacity(0.12), in: Capsule())
-                            .help(a.raison)
-                    }
-                }
-            }
-            .padding(.horizontal, 10).padding(.vertical, 9).contentShape(Rectangle())
-            .background {
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .fill(active ? Color.rrAccent.opacity(0.18) : survole ? Color.primary.opacity(0.06) : .clear)
-            }
-            .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(active ? Color.rrAccent.opacity(0.7) : .clear, lineWidth: 1.5))
-            .opacity(m.suppression == c.cle ? 0.4 : 1)
-        }
-        .buttonStyle(.plain)
-        .onHover { h in withAnimation(.easeOut(duration: 0.12)) { survol = h ? c.cle : (survol == c.cle ? nil : survol) } }
-        .contextMenu {
-            Button("Masquer cette conversation") { m.masquer(c) }
-            Button("Bloquer cet utilisateur…", role: .destructive) { aBloquer = c }
-            Button("Supprimer…", role: .destructive) { aSupprimer = c }
-        }
-    }
-
-    // MARK: Conversation
-
-    private var acheteurOuvert: String { m.fil.acheteur.isEmpty ? (conversationOuverte?.acheteur ?? "") : m.fil.acheteur }
-    private var conversationOuverte: ConversationLbc? { m.conversations.first { $0.cle == m.ouverte } }
-
-    @ViewBuilder private var detail: some View {
-        if m.ouverte == nil {
-            VStack(spacing: 14) {
-                ZStack {
-                    Circle().fill(Color.rrAccent.opacity(0.14)).frame(width: 110, height: 110)
-                    Image(systemName: "bubble.left.and.bubble.right.fill").font(.system(size: 44)).foregroundStyle(Color.rrAccent)
-                }
-                Text("Choisis une conversation").font(.title2.weight(.heavy))
-                Text("L'IA lit le dernier message et te **propose des réponses**.\n**Rien ne part sans ton clic.**").multilineTextAlignment(.center).foregroundStyle(.secondary)
-            }.frame(maxWidth: .infinity, maxHeight: .infinity)
-        } else {
-            VStack(spacing: 0) {
-                entete
-                ScrollViewReader { p in
-                    ScrollView {
-                        LazyVStack(alignment: .leading, spacing: 6) {
-                            if m.filCharge { ProgressView().frame(maxWidth: .infinity).padding() }
-                            ForEach(Array(m.fil.messages.enumerated()), id: \.element.id) { i, msg in
-                                element(msg, precedent: i > 0 ? m.fil.messages[i - 1] : nil).id(msg.id)
-                                    .transition(sansMouvement ? .opacity : .move(edge: .bottom).combined(with: .opacity))
-                            }
-                        }
-                        .padding(.horizontal, 22).padding(.vertical, 18)
-                        .animation(sansMouvement ? nil : .spring(response: 0.35, dampingFraction: 0.85), value: m.fil.messages.count)
-                    }
-                    .onChange(of: m.fil.messages.count) { _ in if let d = m.fil.messages.last { withAnimation { p.scrollTo(d.id, anchor: .bottom) } } }
-                    .onAppear { if let d = m.fil.messages.last { p.scrollTo(d.id, anchor: .bottom) } }
-                }
-                .background(
-                    LinearGradient(colors: [Color.rrAccent.opacity(0.04), .clear], startPoint: .top, endPoint: .bottom)
-                )
-                if m.ouverteBloquee {
-                    HStack(spacing: 10) {
-                        Image(systemName: "nosign").font(.title3).foregroundStyle(.red)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("Utilisateur bloqué").font(.headline)
-                            Text("Le Bon Coin **ne vous laisse plus vous écrire**. Si tu changes d'avis, tu peux **débloquer ce compte** sur le site.").font(.callout).foregroundStyle(.secondary)
-                        }
-                        Spacer()
-                    }
-                    .padding(16).background(Color.red.opacity(0.07))
-                    .overlay(alignment: .top) { Rectangle().fill(Color.primary.opacity(0.06)).frame(height: 1) }
-                } else {
-                    redaction
-                }
-            }
-        }
-    }
-
-    private var entete: some View {
-        let c = conversationOuverte
-        let nom = m.fil.acheteur.isEmpty ? (c?.acheteur.isEmpty == false ? c!.acheteur : "Conversation") : m.fil.acheteur
-        let prix = m.fil.annonce.first { $0.range(of: #"\d\s?€"#, options: .regularExpression) != nil }
-        return HStack(spacing: 14) {
-            vignette(c?.image ?? "", taille: 48, rayon: 12).shadow(color: .black.opacity(0.2), radius: 5, y: 2)
-            VStack(alignment: .leading, spacing: 3) {
-                Text(nom).font(.system(size: 18, weight: .heavy, design: .rounded)).lineLimit(1)
-                Text(c?.nom ?? m.fil.annonce.first ?? "").font(.callout).foregroundStyle(.secondary).lineLimit(1)
-            }
-            Spacer()
-            if let p = prix {
-                Text(p).font(.callout.weight(.heavy).monospacedDigit()).foregroundStyle(.white)
-                    .padding(.horizontal, 12).padding(.vertical, 6).background(Color.rrAccent, in: Capsule())
-            }
-            if let c = c {
-                Menu {
-                    Button("Masquer cette conversation") { m.masquer(c) }
-                    Button("Bloquer cet utilisateur…", role: .destructive) { aBloquer = c }
-                    Button("Supprimer…", role: .destructive) { aSupprimer = c }
-                } label: { Image(systemName: "ellipsis.circle").font(.title3) }
-                .menuStyle(.borderlessButton).fixedSize()
-            }
-        }
-        .padding(.horizontal, 22).padding(.vertical, 14)
-        .background(Color.rrFond)
-        .overlay(alignment: .bottom) { Rectangle().fill(Color.primary.opacity(0.06)).frame(height: 1) }
-    }
-
-    @ViewBuilder private func element(_ msg: MessageLbc, precedent: MessageLbc?) -> some View {
-        switch msg.genre {
-        case .heure:
-            Text(msg.texte).font(.caption2.weight(.semibold)).foregroundStyle(.secondary)
-                .padding(.horizontal, 10).padding(.vertical, 3).background(Color.primary.opacity(0.06), in: Capsule())
-                .frame(maxWidth: .infinity).padding(.vertical, 6)
-        case .auto:
-            carteLbc(msg).frame(maxWidth: .infinity).padding(.vertical, 6)
-        case .message:
-            if msg.cote == "centre" {
-                Text(msg.texte).font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.center).frame(maxWidth: .infinity).padding(.vertical, 4)
-            } else {
-                bulle(msg, suite: precedent?.genre == .message && precedent?.cote == msg.cote)
-            }
-        }
-    }
-
-    private func bulle(_ msg: MessageLbc, suite: Bool) -> some View {
-        let moi = msg.cote == "moi"
-        let initiale = String((m.fil.acheteur.isEmpty ? (conversationOuverte?.acheteur ?? "?") : m.fil.acheteur).prefix(1)).uppercased()
-        return HStack(alignment: .bottom, spacing: 8) {
-            if moi { Spacer(minLength: 90) }
-            else {
-                Circle().fill(Color.secondary.opacity(suite ? 0 : 0.22)).frame(width: 28, height: 28)
-                    .overlay(Text(suite ? "" : initiale).font(.caption.weight(.heavy)).foregroundStyle(.primary))
-            }
-            VStack(alignment: moi ? .trailing : .leading, spacing: 3) {
-                Text(msg.texte).textSelection(.enabled).font(.system(size: 13.5))
-                    .padding(.horizontal, 14).padding(.vertical, 9)
-                    .foregroundStyle(moi ? Color.white : Color.primary)
-                    .background {
-                        if moi {
-                            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                                .fill(Color.rrAccent)
-                                .shadow(color: Color.rrAccent.opacity(0.25), radius: 6, y: 2)
-                        } else {
-                            RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color.rrCarte)
-                                .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(Color.primary.opacity(0.07)))
-                                .shadow(color: .black.opacity(0.08), radius: 4, y: 1)
-                        }
-                    }
-                if !msg.meta.isEmpty { Text(msg.meta).font(.caption2).foregroundStyle(.secondary).padding(.horizontal, 6) }
-            }
-            if !moi { Spacer(minLength: 90) }
-        }
-        .padding(.top, suite ? 0 : 6)
-    }
-
-    /// Message automatique Le Bon Coin (offre, vente, envoi…) : une carte à part, avec son icône et sa couleur.
-    private func carteLbc(_ msg: MessageLbc) -> some View {
-        let t = msg.titreAuto.lowercased()
-        let (icone, teinte): (String, Color) =
-            t.contains("refus") || t.contains("expir") ? ("xmark.circle.fill", .red)
-            : t.contains("offre") && t.contains("accept") ? ("checkmark.seal.fill", .green)
-            : t.contains("offre") ? ("tag.fill", .blue)
-            : t.contains("vendu") || t.contains("paiement") ? ("eurosign.circle.fill", .green)
-            : t.contains("colis") || t.contains("commande") || t.contains("envoi") ? ("shippingbox.fill", .orange)
-            : ("info.circle.fill", Color.rrAccent)
-        return HStack(alignment: .top, spacing: 12) {
-            Image(systemName: icone).font(.system(size: 22)).foregroundStyle(teinte)
-                .frame(width: 40, height: 40).background(teinte.opacity(0.15), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
-            VStack(alignment: .leading, spacing: 4) {
-                HStack {
-                    Text(msg.titreAuto).font(.callout.weight(.heavy))
-                    Spacer(minLength: 8)
-                    Text("Le Bon Coin").font(.caption2.weight(.bold)).foregroundStyle(.secondary)
-                }
-                if !msg.corpsAuto.isEmpty { Text(msg.corpsAuto).font(.callout).foregroundStyle(.secondary).textSelection(.enabled) }
-                if !msg.meta.isEmpty { Text(msg.meta).font(.caption2).foregroundStyle(.tertiary) }
-            }
-        }
-        .padding(14).frame(maxWidth: 520, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Color.rrCarte))
-        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(teinte.opacity(0.35), lineWidth: 1))
-        .overlay(alignment: .leading) { RoundedRectangle(cornerRadius: 2).fill(teinte).frame(width: 4).padding(.vertical, 12) }
-    }
-
-    // MARK: Réponse
-
-    private var peutEnvoyer: Bool { !m.envoi && !m.brouillon.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
-
-    private var redaction: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 8) {
-                Image(systemName: "sparkles").foregroundStyle(Color.rrAccent)
-                Text("L'IA te propose").font(.callout.weight(.heavy))
-                if m.iaCharge { ProgressView().controlSize(.small) }
-                Spacer()
-                Button { Task { await m.proposer() } } label: { Label("Autres idées", systemImage: "arrow.triangle.2.circlepath") }
-                    .buttonStyle(.borderless).foregroundStyle(Color.rrAccent).disabled(m.iaCharge)
-            }
-            if !m.iaErreur.isEmpty { Text(m.iaErreur).font(.callout).foregroundStyle(.orange) }
-            else if m.fil.dernierMoi && m.reponses.isEmpty && !m.iaCharge { Text("Tu as **répondu en dernier** : je te proposerai une réponse **dès que l'acheteur écrit**.").font(.callout).foregroundStyle(.secondary) }
-            else if !m.resume.isEmpty { Text(Messagerie.enGras(m.resume, nom: acheteurOuvert)).font(.callout).foregroundStyle(.secondary).lineLimit(2) }
-            if !m.reponses.isEmpty {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(alignment: .top, spacing: 10) {
-                        ForEach(m.reponses) { r in
-                            let choisie = m.brouillon == r.texte
-                            Button { withAnimation(.easeOut(duration: 0.15)) { m.brouillon = r.texte } } label: {
-                                VStack(alignment: .leading, spacing: 5) {
-                                    Text(r.titre.isEmpty ? "Réponse" : r.titre).font(.caption.weight(.heavy)).foregroundStyle(choisie ? Color.white : Color.rrAccent)
-                                    Text(Messagerie.enGras(r.texte, nom: acheteurOuvert)).font(.caption).foregroundStyle(choisie ? Color.white.opacity(0.9) : .secondary).lineLimit(4).multilineTextAlignment(.leading)
-                                }
-                                .frame(width: 240, alignment: .leading).padding(12)
-                                .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(choisie ? AnyShapeStyle(Color.rrAccent) : AnyShapeStyle(Color.rrCarte)))
-                                .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(Color.primary.opacity(choisie ? 0 : 0.08)))
-                            }.buttonStyle(.plain).help("Placer cette réponse dans le message (tu peux la modifier)")
-                        }
-                    }.padding(.vertical, 2)
-                }
-            }
-            HStack(spacing: 8) {
-                Image(systemName: "wand.and.stars").foregroundStyle(.secondary)
-                TextField("Dis à l'IA quoi répondre (ex. « propose 40 € »)", text: $consigne).textFieldStyle(.plain)
-                    .onSubmit { let c = consigne; consigne = ""; Task { await m.proposer(c) } }
-            }
-            .padding(.horizontal, 12).padding(.vertical, 8)
-            .background(Color.primary.opacity(0.05), in: Capsule())
-            HStack(alignment: .bottom, spacing: 10) {
-                TextEditor(text: $m.brouillon).font(.system(size: 13.5)).frame(minHeight: 44, maxHeight: 130).scrollContentBackground(.hidden)
-                    .padding(.horizontal, 10).padding(.vertical, 8)
-                    .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color.primary.opacity(0.05)))
-                    .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(peutEnvoyer ? Color.rrAccent.opacity(0.6) : Color.primary.opacity(0.08)))
-                Button { Task { await m.envoyer() } } label: {
-                    ZStack {
-                        Circle().fill(peutEnvoyer ? Color.rrAccent : Color.primary.opacity(0.1)).frame(width: 42, height: 42)
-                            .shadow(color: Color.rrAccent.opacity(peutEnvoyer ? 0.4 : 0), radius: 8, y: 2)
-                        if m.envoi { ProgressView().controlSize(.small) }
-                        else { Image(systemName: "paperplane.fill").font(.system(size: 16, weight: .bold)).foregroundStyle(peutEnvoyer ? Color.white : .secondary) }
-                    }
-                }
-                .buttonStyle(.plain).keyboardShortcut(.return, modifiers: .command)
-                .disabled(!peutEnvoyer)
-                .help("Envoie ce message à l'acheteur sur Le Bon Coin (⌘↩)")
-                .scaleEffect(peutEnvoyer ? 1 : 0.92).animation(.spring(response: 0.3, dampingFraction: 0.6), value: peutEnvoyer)
-            }
-            if !m.avis.isEmpty { Text(m.avis).font(.callout).foregroundStyle(.orange) }
-        }
-        .padding(18)
-        .background(Color.rrFond)
-        .overlay(alignment: .top) { Rectangle().fill(Color.primary.opacity(0.06)).frame(height: 1) }
     }
 }
 

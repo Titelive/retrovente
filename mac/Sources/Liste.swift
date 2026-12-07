@@ -418,6 +418,7 @@ struct CarteArticle: View {
             .overlay(alignment: .topLeading) { etiquetteHaut.padding(10) }
             .overlay(alignment: .topTrailing) { coinHaut.padding(10) }
             .overlay(alignment: .bottomLeading) { Sites(article: article, appli: appli).padding(10) }
+            .overlay(alignment: .bottomTrailing) { PastilleMessages(m: appli.messagerie, id: article.id).padding(10) }
             .overlay(alignment: .bottomTrailing) { BadgeRarete(article: article).padding(10) }
             .overlay { if choisi { Color.rrAccent.opacity(0.12) } }
     }
@@ -511,6 +512,7 @@ struct LigneArticle: View {
                 HStack(spacing: 8) {
                     Text(article.titre).font(.system(size: 14.5, weight: .bold, design: .rounded)).lineLimit(1)
                     if article.estLot { PastilleLot(n: article.membres?.count ?? 0) }
+                    PastilleMessages(m: appli.messagerie, id: article.id)
                 }
                 HStack(spacing: 8) {
                     Text(article.estLot ? "\((article.membres?.count ?? 0)) articles" + (article.plateforme.isEmpty ? "" : " · " + article.plateforme) : article.ligne)

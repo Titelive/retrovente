@@ -453,7 +453,7 @@ final class Appli: ObservableObject {
     /// Relecture de « Mes annonces » / Seller Hub en cours, en arrière-plan : le bouton ↻ continue de tourner.
     @Published var releveEnCours = false { didSet { fenetre?.majActualisation() } }
     @Published var profil = Profil()
-    @Published var articles: [Article] = [] { didSet { index = Dictionary(articles.enumerated().map { ($1.id, $0) }, uniquingKeysWith: { a, _ in a }) } }
+    @Published var articles: [Article] = [] { didSet { index = Dictionary(articles.enumerated().map { ($1.id, $0) }, uniquingKeysWith: { a, _ in a }); messagerie.rattacher(self) } }
     private(set) var index: [String: Int] = [:]   // id → position : parId en temps constant (appelé des centaines de fois par rendu)
     @Published var erreur: String? = nil
     @Published var fete: String? = nil        // titre de l'annonce publiée (confettis)
@@ -463,7 +463,10 @@ final class Appli: ObservableObject {
     @Published var nouveauOuvert = false
     @Published var nouveauMode = ""        // « film » : photo de jaquette ; « main » : fiche vide
     @Published var cartesOuvert = false    // plusieurs cartes Pokémon sur une photo
-    @Published var messagesOuvert = false     // onglet Messages : la messagerie native (Messagerie.swift)
+    /// Nouveaux messages et nouvelles offres : grandes alertes en haut de l'app, jusqu'à ton clic (MessagesFiche.swift).
+    @Published var alertes: [AlerteMessage] = []
+    /// Conversation à ouvrir dans la fiche qui s'affiche (clic sur une alerte ou une notification).
+    @Published var conversationAOuvrir: String? = nil
     let messagerie = Messagerie()
     @Published var choixDepot = false        // « Déposer » : choisir l'article, le dépôt se fait en coulisses
     @Published var selection: String? = nil   // article ouvert
@@ -535,7 +538,11 @@ final class Appli: ObservableObject {
             if d == "nouveau" { nouveauOuvert = true }
             if d == "choixdepot" { choixDepot = true }
             if d == "gestion" { selection = "a1"; gestion = GestionAnnonce(id: "a1", titre: articles.first { $0.id == "a1" }?.titre ?? "", action: .modifier, etape: .pret(bouton: "Valider les modifications")) }
-            if d == "messages" { messagesOuvert = true; messagerie.demo() }
+            if d == "messages" || d == "alerte" { selection = "a1"; messagerie.demo(); messagerie.rattacher(self) }
+            if d == "alerte" {
+                alertes = [AlerteMessage(cle: "c2", acheteur: "EM54Retro", annonce: "Super Mario 64", texte: "Voici l'offre de EM54Retro : 38 €", image: "", offre: 38, article: "a1"),
+                           AlerteMessage(cle: "c3", acheteur: "Evelyne", annonce: "Dracaufeu holo 4/102", texte: "Vous feriez 150 € ?", image: "", offre: nil, article: "a4")]
+            }
             if d == "adresse" { selection = "a3"; depot = DepotEnCours(id: "a3", titre: articles.first { $0.id == "a3" }?.titre ?? "", etape: .adresse("")) }
             if d == "depot" { selection = "a1"; depot = DepotEnCours(id: "a1", titre: articles.first { $0.id == "a1" }?.titre ?? "", etape: .pret(bouton: "Déposer sans booster mon annonce", payant: false)) }
             barreCachee = ProcessInfo.processInfo.environment["RR_DEMO_BARRE"] == "cachee"
@@ -577,13 +584,14 @@ final class Appli: ObservableObject {
         await recharger(anime: true, confirme: true)
         try? await chargerProfil()
     }
-    /// La messagerie Le Bon Coin relue en arrière-plan toutes les 10 minutes (même app en fond, onglet Messages fermé) :
+    /// La messagerie Le Bon Coin relue en arrière-plan toutes les 10 minutes (même app en fond) :
     /// nouveaux messages notifiés et statuts des ventes mis à jour tout seuls (Ventes.swift).
     private func veilleMessagerie() {
         guard ProcessInfo.processInfo.environment["RR_DEMO"] == nil, Appli.minuterieMessagerie == nil else { return }
         Appli.minuterieMessagerie = Timer.scheduledTimer(withTimeInterval: 600, repeats: true) { [weak self] _ in
             Task { @MainActor in
-                guard let s = self, s.etat == .connecte, !s.messagesOuvert else { return }
+                // jamais pendant que tu lis ou écris une conversation dans une fiche
+                guard let s = self, s.etat == .connecte, s.messagerie.ouverte == nil else { return }
                 s.messagerie.recharger()
             }
         }
@@ -616,12 +624,13 @@ final class Appli: ObservableObject {
         try await chargerProfil(); etat = .connecte
         actualise += 1; await brancherLeBonCoin(force: true); await recharger(anime: true); actualise -= 1; prechaufferMessages()
     }
-    /// La messagerie Le Bon Coin se charge en fond (cachée) dès la connexion : l'onglet Messages s'ouvre déjà prêt.
+    /// La messagerie Le Bon Coin se charge en fond (cachée) dès la connexion, puis se relit toutes les 30 s : chaque fiche
+    /// a ses conversations prêtes, et un nouveau message ou une nouvelle offre est signalé tout de suite.
     func prechaufferMessages() {
         Task { @MainActor in
             try? await Task.sleep(nanoseconds: 4_000_000_000)
-            guard etat == .connecte, !messagesOuvert, let f = fenetre else { return }
-            messagerie.demarrer(f); messagerie.arreter()   // un chargement, sans relecture périodique
+            guard etat == .connecte, let f = fenetre else { return }
+            messagerie.demarrer(f)
         }
     }
     func oubli(email: String) async throws { _ = try await API.json("POST", "/api/oubli", ["email": email]) }

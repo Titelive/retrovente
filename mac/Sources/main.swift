@@ -43,7 +43,16 @@ final class Delegue: NSObject, NSApplicationDelegate, NSMenuItemValidation, UNUs
 
     // Clic sur une notification : retour dans l'app.
     nonisolated func userNotificationCenter(_ c: UNUserNotificationCenter, didReceive r: UNNotificationResponse, withCompletionHandler fini: @escaping () -> Void) {
-        DispatchQueue.main.async { MainActor.assumeIsolated { self.fenetre.montrerFenetre() }; fini() }
+        let info = r.notification.request.content.userInfo
+        let cle = info["conversation"] as? String, article = (info["article"] as? String).flatMap { $0.isEmpty ? nil : $0 }
+        DispatchQueue.main.async {
+            MainActor.assumeIsolated {
+                self.fenetre.montrerFenetre()
+                // Nouveau message ou nouvelle offre : la fiche de l'article s'ouvre sur la conversation.
+                if cle != nil { self.fenetre.modele.ouvrirConversation(cle, article: article) }
+            }
+            fini()
+        }
     }
     nonisolated func userNotificationCenter(_ c: UNUserNotificationCenter, willPresent n: UNNotification, withCompletionHandler fini: @escaping (UNNotificationPresentationOptions) -> Void) {
         fini([.banner, .list])
@@ -108,7 +117,6 @@ enum Menus {
         _ = menu("Aller", [
             item("RetroRevente", #selector(Fenetre.allerAppli(_:)), "1", .command, f),
             item("Déposer une annonce", #selector(Fenetre.allerDeposer(_:)), "2", .command, f),
-            item("Messages", #selector(Fenetre.allerMessages(_:)), "3", .command, f),
             sep(),
             item("Chercher un article", #selector(Fenetre.chercherArticle(_:)), "k", .command, f),
             item("Chercher l'article à déposer", #selector(Fenetre.ouvrirRecherche(_:)), "r", [.command, .option], f),

@@ -103,16 +103,14 @@ struct Racine: View {
             case .chargement: EcranChargement(texte: "Ouverture de **RetroRevente**…")
             case .deconnecte: Connexion(appli: appli)
             case .connecte:
-                // Mes articles reste construit sous la messagerie : on y revient sans rien perdre (filtre, défilement).
-                ZStack {
-                    Accueil(appli: appli).opacity(appli.messagesOuvert ? 0 : 1).allowsHitTesting(!appli.messagesOuvert)
-                    if appli.messagesOuvert { MessagesVue(appli: appli, m: appli.messagerie) }
-                }
+                Accueil(appli: appli)
             }
             if let t = appli.fete { Fete(titre: t).allowsHitTesting(false).transition(.opacity) }
         }
         // Au-dessus de tout (aussi de la messagerie) : le résultat d'une action se voit toujours.
-        .overlay(alignment: .bottom) { Bandeau(appli: appli).padding(.bottom, appli.messagesOuvert ? 150 : 0) }
+        .overlay(alignment: .bottom) { Bandeau(appli: appli) }
+        // Nouveau message, nouvelle offre : la grande alerte en haut, par-dessus tout, jusqu'à ton clic.
+        .overlay(alignment: .top) { if appli.etat == .connecte { AlertesMessages(appli: appli) } }
         .animation(.spring(response: 0.35, dampingFraction: 0.85), value: appli.message)
         .animation(.spring(response: 0.4, dampingFraction: 0.85), value: appli.etat == .connecte)
         .animation(.easeInOut, value: appli.fete)
@@ -632,7 +630,7 @@ struct Fiche: View {
             clavier = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { e in
                 guard e.keyCode == 123 || e.keyCode == 124,
                       e.modifierFlags.intersection([.command, .option, .control, .shift]).isEmpty,
-                      appli.visionneuse == nil, !appli.messagesOuvert,
+                      appli.visionneuse == nil,
                       !(e.window?.firstResponder is NSText), article.photos.count > 1 else { return e }
                 allerPhoto(e.keyCode == 123 ? -1 : 1)
                 return nil
@@ -871,6 +869,8 @@ struct Fiche: View {
         VStack(alignment: .leading, spacing: 16) {
             // Le statut d'abord (tout en haut), le prix plus bas, juste avant l'annonce (après la cote qui aide à le fixer).
             ParcoursStatut(statut: $article.statut, enValidation: appli.enAttente(article), aPublier: appli.aPublier(article))
+            // Les conversations des acheteurs sur cette annonce, juste sous le statut (MessagesFiche.swift).
+            MessagesFiche(appli: appli, m: appli.messagerie, article: article)
             bloc("Article", "gamecontroller") {
                 champ("Titre") { TextField("Nom du jeu, de la console…", text: $article.titre) }
                 HStack {

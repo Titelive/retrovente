@@ -14,6 +14,7 @@ struct NotifRR: Identifiable, Codable, Equatable {
     var symbole: String
     var cible: Cible = .aucune
     var article: String? = nil
+    var conversation: String? = nil   // message ou offre : la conversation à ouvrir dans la fiche
     var lue = false
 }
 
@@ -27,10 +28,10 @@ extension Appli {
     func garderNotifs() {
         if let d = try? JSONEncoder().encode(Array(notifications.prefix(50))) { UserDefaults.standard.set(d, forKey: Appli.cleNotifs) }
     }
-    func noter(_ titre: String, _ texte: String, symbole: String = "bell", cible: NotifRR.Cible = .aucune, article: String? = nil) {
+    func noter(_ titre: String, _ texte: String, symbole: String = "bell", cible: NotifRR.Cible = .aucune, article: String? = nil, conversation: String? = nil) {
         // Même alerte répétée dans la minute : on ne la note qu'une fois.
         if let p = notifications.first, p.titre == titre, p.texte == texte, Date().timeIntervalSince(p.date) < 60 { return }
-        notifications.insert(NotifRR(titre: titre, texte: texte, symbole: symbole, cible: cible, article: article), at: 0)
+        notifications.insert(NotifRR(titre: titre, texte: texte, symbole: symbole, cible: cible, article: article, conversation: conversation), at: 0)
         if notifications.count > 50 { notifications.removeLast(notifications.count - 50) }
         garderNotifs()
     }
@@ -128,7 +129,7 @@ final class Cloche: NSObject {
         bulle.performClose(nil)
         let m = fenetre.modele
         switch n.cible {
-        case .messages: fenetre.aller(.messages)
+        case .messages: m.ouvrirConversation(n.conversation, article: n.article)
         case .article, .depot:
             fenetre.aller(.appli)
             if let a = n.article, m.parId(a) != nil { m.selection = a }
