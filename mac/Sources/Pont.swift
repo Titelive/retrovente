@@ -138,12 +138,12 @@ enum Scripts {
 
     // retrorevente.fr/app : appli.js dès le début du chargement (« document_start »).
     static let appli = #"if (/^(https:\/\/retrorevente\.fr|http:\/\/(127\.0\.0\.1|localhost)(:\d+)?)\/app\//.test(location.href)) {"#
-    // leboncoin.fr : lbc.js une fois la page construite (« document_idle »).
+    // leboncoin.fr : lbc.js (et suivi.js, numéros de suivi des colis) une fois la page construite (« document_idle »).
     static let lbc = #"if (/^https:\/\/www\.leboncoin\.fr\//.test(location.href)) {"#
 
     static func pages() -> [WKUserScript] {
         let debut = pont + "\n" + appli + "\n" + Extension.texte("commun.js") + "\n" + Extension.texte("appli.js") + "\n}\n"
-        let fin = lbc + "\n" + Extension.texte("commun.js") + "\n" + Extension.texte("lbc.js") + "\n}\n"
+        let fin = lbc + "\n" + Extension.texte("commun.js") + "\n" + Extension.texte("lbc.js") + "\n" + Extension.texte("suivi.js") + "\n}\n"
         return [
             WKUserScript(source: debut, injectionTime: .atDocumentStart, forMainFrameOnly: true, in: monde),
             WKUserScript(source: fin, injectionTime: .atDocumentEnd, forMainFrameOnly: true, in: monde),

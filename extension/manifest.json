@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "RetroRevente pour Le Bon Coin et eBay",
   "short_name": "RetroRevente",
-  "version": "1.17.1",
+  "version": "1.18.0",
   "description": "Remplit le dépôt Le Bon Coin avec ta fiche RetroRevente et t'aide à répondre aux acheteurs sur Le Bon Coin et eBay. Tu publies toi-même.",
   "homepage_url": "https://retrorevente.fr/",
   "icons": {
@@ -46,7 +46,8 @@
       "js": [
         "commun.js",
         "lbc.js",
-        "stats.js"
+        "stats.js",
+        "suivi.js"
       ],
       "run_at": "document_idle"
     },
@@ -57,7 +58,8 @@
       "js": [
         "commun.js",
         "ebay.js",
-        "stats.js"
+        "stats.js",
+        "suivi.js"
       ],
       "run_at": "document_idle"
     },
@@ -88,6 +90,23 @@
       ],
       "run_at": "document_idle",
       "all_frames": true
+    },
+    {
+      "matches": [
+        "https://www.leboncoin.fr/messages*",
+        "https://www.leboncoin.fr/*transaction*",
+        "https://www.leboncoin.fr/*commande*",
+        "https://www.leboncoin.fr/*vente*",
+        "https://www.ebay.fr/mesh/*",
+        "https://www.ebay.fr/ord/*",
+        "https://www.ebay.fr/vod/*",
+        "https://www.ebay.fr/ship/*"
+      ],
+      "js": [
+        "stats-page.js"
+      ],
+      "run_at": "document_start",
+      "world": "MAIN"
     },
     {
       "matches": [

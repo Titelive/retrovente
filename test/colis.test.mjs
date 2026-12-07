@@ -101,3 +101,56 @@ test("sans clé La Poste : rien n'est relu", async () => {
   const r = await call("POST", "/api/suivis", {}, c);
   assert.equal(r.json.auto, false); assert.equal(r.json.objets.length, 0);
 });
+
+test("transporteur reconnu d'après son nom lu sur Le Bon Coin ou eBay", () => {
+  assert.equal(C.transporteurDuTexte("Mondial Relay"), "mondial_relay");
+  assert.equal(C.transporteurDuTexte("Shop2Shop by Chronopost"), "chronopost");
+  assert.equal(C.transporteurDuTexte("COLISSIMO"), "colissimo");
+  assert.equal(C.transporteurDuTexte("La Poste - Lettre suivie"), "lettre_suivie");
+  assert.equal(C.transporteurDuTexte("Relais Colis"), "relais_colis");
+  assert.equal(C.transporteurDuTexte("Vinted Go"), "");
+});
+
+test("extension : numéro de suivi repris sur Le Bon Coin ou eBay, vente passée en Envoyé", async () => {
+  const c = await compte("reprise@exemple.fr");
+  const k = (await call("POST", "/api/extension/cle", null, c)).json.cle;
+  const ext = async (b) => { try { return await handleApi({ method: "POST", path: "/api/extension/suivi", headers: { host: "retrorevente.fr", authorization: "Bearer " + k }, ip: "10.3.0." + (++ipN % 250), body: Buffer.from(JSON.stringify(b)) }); } catch (e) { if (e instanceof HttpError) return { status: e.status, json: { error: e.message } }; throw e; } };
+  const a = await ajout(c, { titre: "Conker's Bad Fur Day", plateforme: "Nintendo 64", prixDemande: 120, annonce: "https://www.leboncoin.fr/ad/jeux_video/2934567890" });
+  const b = await ajout(c, { titre: "Kirby 64", plateforme: "Nintendo 64", prixDemande: 40, annonceEbay: "https://www.ebay.fr/itm/123456789012" });
+  const m = await ajout(c, { titre: "Mario Kart 64", prixDemande: 30, annonce: "https://www.leboncoin.fr/ad/jeux_video/2934567891" });
+  await maj(c, m.id, { statut: "envoye", remise: "envoi", suivi: "12345678", transporteur: "mondial_relay" });   // noté à la main
+
+  // Le Bon Coin : annonce en vente → envoyée, prix de vente repris, transporteur traduit
+  let r = await ext({ site: "lbc", colis: [{ id: "2934567890", numero: "6A 123 456 789 01", transporteur: "Colissimo" }, { id: "2934567891", numero: "6A99999999999" }, { id: "9999999999", numero: "6A11111111112" }] });
+  assert.equal(r.status, 200, JSON.stringify(r.json));
+  assert.deepEqual(r.json.connus.sort(), ["2934567890", "2934567891"]);
+  assert.equal(r.json.faits.length, 1);
+  assert.equal(r.json.faits[0].id, a.id); assert.equal(r.json.faits[0].suivi, "6A12345678901"); assert.equal(r.json.faits[0].transporteur, "colissimo");
+  const objets = (await call("GET", "/api/objets", null, c)).json.objets, oa = objets.find((x) => x.id === a.id), om = objets.find((x) => x.id === m.id);
+  assert.equal(oa.statut, "envoye"); assert.equal(oa.remise, "envoi"); assert.equal(oa.prixVente, 120); assert.ok(oa.dateVente);
+  assert.equal(om.suivi, "12345678"); assert.equal(om.transporteur, "mondial_relay");              // le numéro tapé à la main reste
+
+  // eBay : même chose avec le lien /itm/ ; le lien Le Bon Coin ne compte pas pour eBay
+  r = await ext({ site: "ebay", colis: [{ id: "2934567890", numero: "6A22222222223" }, { id: "123456789012", numero: "XY123456789FR", transporteur: "La Poste" }] });
+  assert.deepEqual(r.json.connus, ["123456789012"]);
+  assert.equal(r.json.faits[0].id, b.id); assert.equal(r.json.faits[0].statut, "envoye"); assert.equal(r.json.faits[0].transporteur, "colissimo");
+  // relu une seconde fois : rien ne bouge
+  r = await ext({ site: "ebay", colis: [{ id: "123456789012", numero: "XY123456789FR" }] });
+  assert.equal(r.json.faits.length, 0); assert.deepEqual(r.json.connus, ["123456789012"]);
+  // numéros pas crédibles et site inconnu
+  r = await ext({ site: "lbc", colis: [{ id: "2934567890", numero: "ABCDEFGHIJ" }, { id: "12", numero: "6A12345678901" }] });
+  assert.equal(r.json.recus, 0);
+  assert.equal((await ext({ site: "vinted", colis: [] })).status, 400);
+});
+
+test("extension : le numéro d'un lot vendu va sur le lot et ses articles", async () => {
+  const c = await compte("reprise-lot@exemple.fr");
+  const k = (await call("POST", "/api/extension/cle", null, c)).json.cle;
+  const x = await ajout(c, { titre: "Mario 64", prixDemande: 30 }), y = await ajout(c, { titre: "Zelda", prixDemande: 30 });
+  const lot = (await call("POST", "/api/lots", { articles: [x.id, y.id] }, c)).json.objet;
+  await maj(c, lot.id, { annonce: "https://www.leboncoin.fr/ad/jeux_video/2934500001", statut: "vendu", remise: "envoi", prixVente: 55 });
+  const r = await handleApi({ method: "POST", path: "/api/extension/suivi", headers: { host: "retrorevente.fr", authorization: "Bearer " + k }, ip: "10.3.1.1", body: Buffer.from(JSON.stringify({ site: "lbc", colis: [{ id: "2934500001", numero: "6A12345678901", transporteur: "Colissimo" }] })) });
+  assert.equal(r.json.faits.length, 1); assert.equal(r.json.faits[0].id, lot.id);
+  const art = (await call("GET", "/api/objets", null, c)).json.objets.find((o) => o.id === y.id);
+  assert.equal(art.suivi, "6A12345678901"); assert.equal(art.statut, "envoye"); assert.equal(art.transporteur, "colissimo");
+});

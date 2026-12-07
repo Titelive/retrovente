@@ -104,6 +104,8 @@ D'où viennent les chiffres : de « Mes annonces » sur Le Bon Coin et de Seller
 
 Sur la fiche d'une vente envoyée (onglet Suivi), on note le transporteur (Colissimo, Mondial Relay, Relais Colis, Chronopost / Shop2Shop, Lettre suivie, DPD, UPS, GLS) et le numéro de suivi : le transporteur est deviné d'après le numéro, l'article passe en « Envoyé », un bouton ouvre la page de suivi du transporteur et un autre copie un message prêt à coller dans la conversation Le Bon Coin. « Colis livré » se coche à la main ; la date s'affiche aussi sur la carte dans Mes articles. Le colis d'un lot vaut pour tous ses articles.
 
+Avec l'extension (1.18.0), **le numéro se remplit tout seul** : il suffit d'ouvrir la page où Le Bon Coin ou eBay l'affiche (transactions, détail de la vente, conversation avec l'acheteur, Seller Hub › Commandes). La vente liée à l'annonce passe en « Envoyé » avec son numéro et son transporteur (`/api/extension/suivi`) ; un numéro déjà noté à la main n'est jamais remplacé.
+
 Pour La Poste (Colissimo, Lettre suivie, Chronopost), l'état se lit tout seul avec une clé : crée un compte sur [developer.laposte.fr](https://developer.laposte.fr), abonne-toi à l'API **Suivi v2** (gratuite) et copie la clé dans `LAPOSTE_API_KEY`. L'état est relu au plus une fois par heure par colis, et « Colis livré » se coche dès que La Poste l'annonce. Sans clé, tout le reste marche.
 
 ## Cartes Pokémon

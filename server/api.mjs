@@ -13,7 +13,7 @@ import { infosJeu } from "./jeux.mjs";
 import { infosFilm, formatFilm, formatCourt, editionTexte } from "./films.mjs";
 import { typeConnecte, batterieTexte, phraseConnecte, fourniTexte } from "./connectes.mjs";
 import * as stripe from "./stripe.mjs";
-import { IDS_TRANSPORTEURS, numeroSuivi, devinerTransporteur, suiviAuto, etatLaPoste } from "./colis.mjs";
+import { IDS_TRANSPORTEURS, numeroSuivi, devinerTransporteur, transporteurDuTexte, suiviAuto, etatLaPoste } from "./colis.mjs";
 import { coteLot, repartir, resumeLot, annonceLotSimple, majPhrasePrix, majPrixUnitaires, majPrixCite, sansPrixLigne, suggestionsLocales, rondLot, valeurArticle, MIN_LOT, MAX_LOT } from "./lots.mjs";
 import { normaliserProfil, lireProfil } from "./profil.mjs";
 import { SITES_STATS, idAnnonce, lignesStats, majStats, garderStats, associerAnnonces } from "./stats.mjs";
@@ -195,6 +195,33 @@ function enregistrerStats(uid, b) {
     }
   });
   return { ok: true, site, recus: l.length, maj: faits.length, ids: faits, liees, prix: prixMaj };
+}
+/** Numéros de suivi lus par l'extension (transactions Le Bon Coin, commandes eBay, conversation avec l'acheteur) :
+    chacun va dans la vente dont le lien d'annonce correspond, qui passe en « Envoyé » (une vente reçue le reste).
+    Un numéro déjà noté sur la fiche, à la main ou par un relevé précédent, n'est jamais remplacé. */
+function enregistrerSuivis(uid, b) {
+  const site = SITES_STATS.includes(b && b.site) ? b.site : "";
+  if (!site) fail(400, "Site inconnu.");
+  const champ = site === "ebay" ? "annonceEbay" : "annonce";
+  const colis = (Array.isArray(b.colis) ? b.colis.slice(0, 50) : []).map((x) => ({
+    id: String((x && x.id) || "").replace(/\D/g, ""), numero: numeroSuivi(x && x.numero), transporteur: transporteurDuTexte(x && x.transporteur),
+  })).filter((x) => x.id.length >= 6 && x.id.length <= 15 && x.numero.length >= 8 && /\d/.test(x.numero));
+  const parAnnonce = new Map();
+  for (const it of listItems(uid)) { const id = idAnnonce(site, it[champ]); if (id) parAnnonce.set(id, [...(parAnnonce.get(id) || []), it.id]); }
+  const faits = [], connus = new Set(), vus = new Set();
+  for (const c of colis) {
+    for (const oid of parAnnonce.get(c.id) || []) {
+      connus.add(c.id);
+      if (vus.has(oid)) continue;
+      vus.add(oid);
+      const it = getItem(uid, oid);
+      if (!it || it.statut === "retire" || it.suivi) continue;
+      const r = modifierObjet(uid, it, { objet: { statut: it.statut === "recu" ? "recu" : "envoye", remise: "envoi", suivi: c.numero, transporteur: c.transporteur || devinerTransporteur(c.numero) } });
+      // article d'un lot vendu : c'est le lot qui porte le colis, la fiche n'a pas bougé
+      if (r.objet && r.objet.suivi === c.numero) faits.push({ id: oid, titre: r.objet.titre || "", suivi: r.objet.suivi, transporteur: r.objet.transporteur || "", statut: r.objet.statut });
+    }
+  }
+  return { ok: true, site, recus: colis.length, faits, connus: [...connus] };
 }
 /* ===== Rareté des jeux, établie automatiquement =====
    Elle vient de l'IA : à la reconnaissance photo, puis de la recherche des prix (plus juste, d'après le marché) ; l'appli
@@ -819,6 +846,11 @@ export async function handleApi(req) {
     if (p === "/api/extension/stats" && method === "POST") {
       if (!allow("stats:" + eu.id, 120, 3600)) return { status: 429, json: { error: "Trop de relevés, réessaie dans un moment." }, headers: CORS };
       return { status: 200, json: enregistrerStats(eu.id, body()), headers: CORS };
+    }
+    // Numéros de suivi des colis lus par l'extension sur Le Bon Coin ou eBay.
+    if (p === "/api/extension/suivi" && method === "POST") {
+      if (!allow("suivi-ext:" + eu.id, 120, 3600)) return { status: 429, json: { error: "Trop de relevés, réessaie dans un moment." }, headers: CORS };
+      return { status: 200, json: enregistrerSuivis(eu.id, body()), headers: CORS };
     }
     if (p === "/api/extension/rempli" && method === "POST") { bump(eu.id, "lbc"); return { status: 200, json: { ok: true }, headers: CORS }; }
     // Lien de l'annonce publiée, repéré par l'extension sur Le Bon Coin : seul champ que la clé peut écrire.

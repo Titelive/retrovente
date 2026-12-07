@@ -112,6 +112,12 @@ var ACTIONS = {
     var r = await appel("/api/extension/stats", { method: "POST", headers: await entetes(), body: JSON.stringify({ site: m.site === "ebay" ? "ebay" : "lbc", annonces: l }) });
     return r.json();
   },
+  // Numéros de suivi des colis lus sur Le Bon Coin ou eBay (suivi.js) : rangés dans les ventes liées, passées en Envoyé.
+  suivi: async function (m) {
+    var l = (Array.isArray(m.colis) ? m.colis : []).slice(0, 50).map(function (x) { return { id: String((x && x.id) || "").slice(0, 20), numero: String((x && x.numero) || "").slice(0, 40), transporteur: String((x && x.transporteur) || "").slice(0, 40) }; });
+    var r = await appel("/api/extension/suivi", { method: "POST", headers: await entetes(), body: JSON.stringify({ site: m.site === "ebay" ? "ebay" : "lbc", colis: l }) });
+    return r.json();
+  },
   rempli: async function () { await appel("/api/extension/rempli", { method: "POST" }); return { ok: true }; },
 };
 
