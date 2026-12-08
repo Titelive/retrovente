@@ -18,7 +18,9 @@ cp -R extension/img extension/icones extension/polices ios/build/web/extension/
 export VERSION=$(tr -d ' \n' < mac/VERSION)
 export BUILD=${BUILD:-$(date +%y%m%d%H%M)}
 if [ -z "${EQUIPE:-}" ]; then
-  EQUIPE=$(security find-identity -v -p codesigning 2>/dev/null | grep -oE '\(([A-Z0-9]{10})\)"' | head -1 | tr -d '()"' || true)
+  # L'identifiant d'équipe est entre parenthèses dans les certificats « Developer ID » ou « Apple Distribution »
+  # (celui d'« Apple Development » est l'identifiant de la personne, pas de l'équipe).
+  EQUIPE=$(security find-identity -v -p codesigning 2>/dev/null | grep -E '"(Developer ID Application|Apple Distribution):' | grep -oE '\(([A-Z0-9]{10})\)"' | head -1 | tr -d '()"' || true)
 fi
 export EQUIPE=${EQUIPE:-}
 xcodegen --spec ios/project.yml --project ios --quiet
