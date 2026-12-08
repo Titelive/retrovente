@@ -3,7 +3,11 @@
 // - Pont : reçoit les appels de pont.js (lire, écrire, effacer, message) et y répond.
 // - Ressources : sert les fichiers de l'extension embarqués dans l'app (rrext://app/…), pour le panneau « Compte ».
 // - Scripts : fabrique les scripts injectés dans les pages, dans un monde isolé que la page ne voit pas.
+#if os(macOS)
 import AppKit
+#else
+import UIKit
+#endif
 import WebKit
 
 @MainActor

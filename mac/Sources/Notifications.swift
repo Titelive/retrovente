@@ -1,4 +1,8 @@
+#if os(macOS)
 import AppKit
+#else
+import UIKit
+#endif
 import SwiftUI
 import Combine
 
@@ -96,6 +100,7 @@ struct ListeNotifs: View {
     }
 }
 
+#if os(macOS)
 /// La cloche : bulle avec la liste, pastille dorée tant qu'il reste des notifications non lues.
 @MainActor
 final class Cloche: NSObject {
@@ -137,3 +142,4 @@ final class Cloche: NSObject {
         }
     }
 }
+#endif
