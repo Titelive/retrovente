@@ -135,8 +135,27 @@ struct StyleLien: ButtonStyle {
     }
 }
 extension ButtonStyle where Self == StyleLien { static var link: StyleLien { StyleLien() } }
-extension MenuStyle where Self == ButtonMenuStyle { static var borderlessButton: ButtonMenuStyle { .button } }
 extension View {
     /// Échap n'existe pas sur iPhone.
     func onExitCommand(perform: (() -> Void)?) -> some View { self }
+}
+
+// MARK: Bouton principal (orange)
+
+/// Le bouton principal de l'iPhone : pilule orange. Désactivé, il reste orange pâle (le style du système passe au gris).
+struct BoutonPrincipalIOS: ButtonStyle {
+    @Environment(\.isEnabled) private var actif
+    @Environment(\.controlSize) private var taille
+    func makeBody(configuration c: Configuration) -> some View {
+        let grand = taille == .large || taille == .extraLarge, petit = taille == .small || taille == .mini
+        c.label
+            .font(grand ? .body.weight(.semibold) : petit ? .subheadline.weight(.semibold) : .callout.weight(.semibold))
+            .foregroundStyle(actif ? Color.white : Color.rrAccent)
+            .padding(.horizontal, grand ? 20 : petit ? 12 : 16).padding(.vertical, grand ? 14 : petit ? 6 : 10)
+            .background(Capsule().fill(actif ? Color.rrAccent : Color.rrAccent.opacity(0.14)))
+            .overlay(Capsule().strokeBorder(Color.rrAccent.opacity(actif ? 0 : 0.45), lineWidth: 1))
+            .opacity(c.isPressed ? 0.75 : 1)
+            .scaleEffect(c.isPressed ? 0.97 : 1)
+            .animation(.easeOut(duration: 0.12), value: c.isPressed)
+    }
 }

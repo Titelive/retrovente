@@ -23,6 +23,11 @@ private func jours(_ a: String, _ b: String) -> Double? {
 // MARK: Trophées
 
 struct Trophees: View {
+    #if os(iOS)
+    static let largeurMin: CGFloat = 150   // iPhone : deux trophées par ligne
+    #else
+    static let largeurMin: CGFloat = 200
+    #endif
     struct T: Identifiable { let groupe, ico, nom, desc: String; let val, max: Int; var id: String { nom }; var ok: Bool { val >= max } }
     @ObservedObject var appli: Appli
 
@@ -141,7 +146,7 @@ struct Trophees: View {
         VStack(spacing: 0) {
             EnTete(titre: "Ta salle des trophées", sousTitre: "\(n) trophée\(n > 1 ? "s" : "") débloqué\(n > 1 ? "s" : "") sur \(l.count)") { EmptyView() }
             ScrollView {
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 200, maximum: 280), spacing: 16, alignment: .top)], alignment: .leading, spacing: 16) {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: Trophees.largeurMin, maximum: 280), spacing: 16, alignment: .top)], alignment: .leading, spacing: 16) {
                     ForEach(Trophees.familles, id: \.self) { f in
                         let tf = l.filter { $0.groupe == f.nom }, k = tf.filter { $0.ok }.count
                         Section {
@@ -256,7 +261,7 @@ struct Bilan: View {
             EnTete(titre: "Bilan des ventes", sousTitre: "\(v.count) vente\(v.count > 1 ? "s" : "") en tout") { EmptyView() }
             ScrollView {
                 VStack(spacing: 16) {
-                    HStack(spacing: 16) {
+                    RangeeAdaptee(colonnes: 2) {
                         chiffre("Encaissé", Libelles.prix(encaisse), "eurosign.circle")
                         chiffre("Net (après frais)", Libelles.prix(net), "banknote")
                         chiffre("Marge", achats > 0 ? Libelles.prix(net - achats) : "—", "chart.line.uptrend.xyaxis")
@@ -402,7 +407,7 @@ struct MonCompte: View {
             ScrollView {
                 VStack(spacing: 16) {
                     if !info.isEmpty { Text(info).font(.callout).padding(12).frame(maxWidth: .infinity, alignment: .leading).verre(RoundedRectangle(cornerRadius: 14), teinte: .rrAccent) }
-                    HStack(alignment: .top, spacing: 16) {
+                    RangeeAdaptee(alignement: .top) {
                         carte("Profil", "person") {
                             HStack(spacing: 14) {
                                 Avatar(profil: appli.profil, taille: 64)
@@ -427,7 +432,7 @@ struct MonCompte: View {
                         }
                         formule
                     }
-                    HStack(alignment: .top, spacing: 16) {
+                    RangeeAdaptee(alignement: .top) {
                         carte("Adresse e-mail", "envelope") {
                             if !appli.profil.emailOk {
                                 Text("Adresse **pas encore confirmée**.").font(.callout).foregroundStyle(.orange)
@@ -456,12 +461,17 @@ struct MonCompte: View {
                     carte("E-mails de vente", "envelope.badge") { CarteMails(appli: appli) }
                     carte("App Photos", "photo.on.rectangle.angled") {
                         Toggle("Retirer de Photos les photos d'un article, une fois son annonce publiée", isOn: $retirerDePhotos)
-                        Text("Seulement **à la fin, une fois l'annonce publiée** sur Le Bon Coin. macOS te demande de confirmer, et la photo reste **30 jours** dans « Supprimés récemment ».")
+                        #if os(iOS)
+                        let systeme = "L'iPhone"
+                        #else
+                        let systeme = "macOS"
+                        #endif
+                        Text("Seulement **à la fin, une fois l'annonce publiée** sur Le Bon Coin. \(systeme) te demande de confirmer, et la photo reste **30 jours** dans « Supprimés récemment ».")
                             .font(.caption).foregroundStyle(Color.rrDoux).fixedSize(horizontal: false, vertical: true)
                     }
                     carte("Supprimer mon compte", "trash") {
                         Text("Tes articles et tes photos seront **effacés définitivement**.").font(.callout).foregroundStyle(Color.rrDoux)
-                        HStack {
+                        RangeeAdaptee(espacement: nil) {
                             SecureField("Mot de passe", text: $mdpSuppr).textFieldStyle(.roundedBorder).frame(maxWidth: 260)
                             Button("Supprimer mon compte", role: .destructive) { confirmerSuppression = true }.boutonVerre().disabled(mdpSuppr.isEmpty)
                         }

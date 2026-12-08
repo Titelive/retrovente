@@ -47,7 +47,9 @@ extension View {
         #endif
     }
     @ViewBuilder func boutonVerre(principal: Bool = false) -> some View {
-        #if compiler(>=6.2)
+        #if os(iOS)
+        if principal { self.buttonStyle(BoutonPrincipalIOS()) } else { self.buttonStyle(BoutonDiscret()) }
+        #elseif compiler(>=6.2)
         if #available(macOS 26.0, *) {
             // Boutons ronds uniquement (pilule), comme sur le site.
             if principal { self.buttonStyle(.glassProminent).buttonBorderShape(.capsule).tint(.rrAccent) } else { self.buttonStyle(BoutonDiscret()) }
@@ -81,6 +83,25 @@ extension EnvironmentValues {
 }
 
 /// En-tête d'écran (titre, sous-titre, boutons), à la place d'une barre d'outils.
+/// Une rangée de cartes : côte à côte sur le Mac (HStack), en grille sur iPhone (`colonnes` par ligne, 1 = l'une sous l'autre).
+struct RangeeAdaptee<Contenu: View>: View {
+    var alignement: VerticalAlignment = .center
+    var espacement: CGFloat? = 16
+    var colonnes = 1
+    @ViewBuilder var contenu: () -> Contenu
+    var body: some View {
+        #if os(iOS)
+        if colonnes > 1 {
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12, alignment: .top), count: colonnes), spacing: 12) { contenu() }
+        } else {
+            VStack(spacing: espacement) { contenu() }
+        }
+        #else
+        HStack(alignment: alignement, spacing: espacement) { contenu() }
+        #endif
+    }
+}
+
 struct EnTete<Boutons: View>: View {
     #if os(iOS)
     static var taille: CGFloat { 26 }
@@ -967,12 +988,12 @@ struct Fiche: View {
     private var blocArticle: some View {
             bloc("Article", "gamecontroller") {
                 champ("Titre") { TextField("Nom du jeu, de la console…", text: $article.titre) }
-                HStack {
+                RangeeAdaptee(espacement: nil, colonnes: 2) {
                     champ("Catégorie") { Picker("", selection: $article.categorie) { ForEach(Libelles.categories, id: \.0) { Text($0.1).tag($0.0) } }.labelsHidden() }
                     champ(article.estObjet ? "Type" : "Plateforme") { TextField(article.categorie == "connectes" ? "Écouteurs sans fil…" : article.estObjet ? "Livre, figurine…" : "Nintendo 64…", text: $article.plateforme) }
                     champ(article.categorie == "connectes" ? "Couleur" : "Région") { TextField(article.categorie == "connectes" ? "Blanc…" : "PAL EUR…", text: $article.region) }
                 }
-                HStack {
+                RangeeAdaptee(espacement: nil, colonnes: 2) {
                     champ("État") { Picker("", selection: $article.etat) { ForEach(Libelles.etats, id: \.0) { Text($0.1).tag($0.0) } }.labelsHidden() }
                     if !article.sansRarete {
                         champ("Contenu") { Picker("", selection: $article.contenu) { ForEach(Libelles.contenus(pour: article.plateforme), id: \.0) { Text($0.1).tag($0.0) } }.labelsHidden() }
@@ -1000,7 +1021,7 @@ struct Fiche: View {
 
     private var blocPrix: some View {
             bloc("Prix", "eurosign") {
-                HStack(alignment: .bottom, spacing: 14) {
+                RangeeAdaptee(alignement: .bottom, espacement: 14, colonnes: 2) {
                     champ("Prix demandé") { prix($article.prixDemande) }
                         // l'annonce suit le prix tout de suite (phrase du lot, prix cité d'un article seul)
                         .onChange(of: article.prixDemande) { [ancien = article.prixDemande] nouveau in
@@ -1013,7 +1034,9 @@ struct Fiche: View {
                         champ("Vendu à") { prix($article.prixVente) }
                         champ("Frais") { prix($article.frais) }
                     }
+                    #if os(macOS)
                     Spacer(minLength: 0)
+                    #endif
                     resultatPrix
                 }
                 if !article.vendu {
@@ -1309,6 +1332,34 @@ struct ParcoursStatut: View {
         }.boutonVerre().help(statut == "retire" ? "Remettre l'article en vente" : "Plus en vente : l'article reste dans ta liste")
     }
 
+    #if os(iOS)
+    /// iPhone : le statut et le bouton en haut, les étapes en dessous (une seule ligne ne tient pas dans la largeur).
+    private var ligne: some View {
+        let cs = Libelles.couleursStatut(statut)
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 12) {
+                Image(systemName: enValidation ? "hourglass" : aPublier ? "paperplane" : Libelles.symboleStatut(statut)).font(.system(size: 17, weight: .bold))
+                    .foregroundStyle(enValidation ? Color.orange : aPublier ? Color.rrDoux : cs.texte)
+                    .frame(width: 38, height: 38).background(enValidation ? Color.orange.opacity(0.15) : aPublier ? Color.rrTrait : cs.fond, in: RoundedRectangle(cornerRadius: 11))
+                Text(titre).font(.system(size: 18, weight: .heavy, design: .rounded)).lineLimit(1).minimumScaleFactor(0.7)
+                Spacer(minLength: 0)
+                boutonRetirer.controlSize(.small)
+            }
+            HStack(alignment: .top, spacing: 0) {
+                ForEach(Array(etapes.enumerated()), id: \.offset) { i, e in
+                    if i > 0 {
+                        Capsule().fill(rang.map { i <= $0 } == true ? Color.rrAccent : Color.rrTrait)
+                            .frame(height: 3).padding(.top, 17).frame(maxWidth: .infinity)
+                    }
+                    etape(e, i, taille: 36)
+                }
+            }
+            .opacity(statut == "retire" ? 0.45 : 1)
+        }
+        .padding(.horizontal, 14).padding(.vertical, 10).frame(maxWidth: .infinity, alignment: .leading).verre(RoundedRectangle(cornerRadius: 20))
+        .animation(.spring(response: 0.35, dampingFraction: 0.8), value: statut)
+    }
+    #else
     private var ligne: some View {
         let cs = Libelles.couleursStatut(statut)
         return HStack(spacing: 14) {
@@ -1335,6 +1386,7 @@ struct ParcoursStatut: View {
         .padding(.horizontal, 14).padding(.vertical, 10).frame(maxWidth: .infinity, alignment: .leading).verre(RoundedRectangle(cornerRadius: 20))
         .animation(.spring(response: 0.35, dampingFraction: 0.8), value: statut)
     }
+    #endif
 
     private var complet: some View {
         let cs = Libelles.couleursStatut(statut)
@@ -1424,6 +1476,8 @@ extension Fiche {
                 MessagesFiche(appli: appli, m: appli.messagerie, article: article)
             }
             .padding(.horizontal, 16).padding(.top, 4).padding(.bottom, 30)
+            // Jamais plus large que l'écran (sinon tout est décalé et coupé à gauche).
+            .containerRelativeFrame(.horizontal)
         }
         .scrollDismissesKeyboard(.interactively)
         .background(Color.rrFond.ignoresSafeArea())

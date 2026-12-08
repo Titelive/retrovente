@@ -57,7 +57,11 @@ struct AlertesMessages: View {
                     .transition(.asymmetric(insertion: .move(edge: .top).combined(with: .opacity), removal: .opacity.combined(with: .scale(scale: 0.95))))
             }
         }
+        #if os(iOS)
+        .padding(.top, 8).padding(.horizontal, 10)
+        #else
         .padding(.top, 12).padding(.horizontal, 40)
+        #endif
         .animation(.spring(response: 0.45, dampingFraction: 0.72), value: appli.alertes.first?.id)
     }
 }
@@ -70,6 +74,11 @@ private struct CarteAlerte: View {
     @State private var secousse = false
     @Environment(\.accessibilityReduceMotion) private var sansMouvement
 
+    #if os(iOS)
+    static let espace: CGFloat = 10
+    #else
+    static let espace: CGFloat = 16
+    #endif
     private var qui: String { alerte.acheteur.isEmpty ? "Un acheteur" : alerte.acheteur }
     private var titre: LocalizedStringKey {
         if let o = alerte.offre { return "**\(qui)** te propose **\(Libelles.prix(o))**" }
@@ -77,7 +86,7 @@ private struct CarteAlerte: View {
     }
 
     var body: some View {
-        HStack(alignment: .center, spacing: 16) {
+        HStack(alignment: .center, spacing: CarteAlerte.espace) {
             ZStack {
                 if !sansMouvement {
                     Circle().stroke(Color.white.opacity(0.7), lineWidth: 3).frame(width: 56, height: 56)
@@ -113,8 +122,15 @@ private struct CarteAlerte: View {
                 }
                 .buttonStyle(.plain).help(autres > 0 ? "Voir l'alerte suivante" : "Fermer : le message reste dans la fiche et dans la cloche")
             }
+            #if os(iOS)
+            .fixedSize()   // iPhone : le bouton garde sa largeur, c'est le texte de gauche qui se raccourcit
+            #endif
         }
+        #if os(iOS)
+        .padding(.horizontal, 14).padding(.vertical, 14)
+        #else
         .padding(.horizontal, 20).padding(.vertical, 16)
+        #endif
         .frame(maxWidth: 680)
         .background(RoundedRectangle(cornerRadius: 26, style: .continuous).fill(Color.rrDegrade))
         .overlay(RoundedRectangle(cornerRadius: 26, style: .continuous).strokeBorder(Color.white.opacity(0.35), lineWidth: 1.5))
@@ -182,7 +198,11 @@ struct MessagesFiche: View {
             if !liste.isEmpty || !ecartees.isEmpty { bloc.frame(maxHeight: .infinity, alignment: .top) }
             else if article.publiee && !article.vendu { attente }
         }
+        #if os(iOS)
+        .frame(maxWidth: .infinity, alignment: .top)
+        #else
         .frame(minWidth: 360, idealWidth: 460, maxWidth: 520, alignment: .top)
+        #endif
         .onAppear { ouvrirDemandee() }
         .onChange(of: appli.conversationAOuvrir) { _ in ouvrirDemandee() }
         .onChange(of: m.rattachees) { _ in ouvrirDemandee() }
