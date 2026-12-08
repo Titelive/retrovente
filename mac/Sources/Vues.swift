@@ -1,6 +1,10 @@
 // Les écrans natifs de RetroRevente (SwiftUI) : connexion, mes articles, fiche, nouvel article, compte.
 // Liquid Glass sur macOS 26 (barre latérale, capsules, boutons de verre), à la charte : or et anis sur nuit.
+#if os(macOS)
 import AppKit
+#else
+import UIKit
+#endif
 import SwiftUI
 import PhotosUI
 import UniformTypeIdentifiers
@@ -78,6 +82,11 @@ extension EnvironmentValues {
 
 /// En-tête d'écran (titre, sous-titre, boutons), à la place d'une barre d'outils.
 struct EnTete<Boutons: View>: View {
+    #if os(iOS)
+    static var taille: CGFloat { 26 }
+    #else
+    static var taille: CGFloat { 30 }
+    #endif
     let titre: String; var sousTitre: String = ""
     @ViewBuilder var boutons: () -> Boutons
     var body: some View {
@@ -85,13 +94,17 @@ struct EnTete<Boutons: View>: View {
             // Titre et sous-titre sur une ligne chacun (tronqués si la fenêtre est étroite), boutons jamais repliés :
             // un texte écrasé qui passe à la ligne à chaque lettre agrandissait toute la vue au-delà de la fenêtre.
             VStack(alignment: .leading, spacing: 2) {
-                Text(titre).font(.system(size: 30, weight: .heavy, design: .rounded)).tracking(-0.4).lineLimit(1).truncationMode(.tail)
+                Text(titre).font(.system(size: EnTete.taille, weight: .heavy, design: .rounded)).tracking(-0.4).lineLimit(1).truncationMode(.tail)
                 if !sousTitre.isEmpty { Text(sousTitre).font(.callout).foregroundStyle(Color.rrDoux).lineLimit(1) }
             }.frame(minWidth: 80, alignment: .leading)
             Spacer(minLength: 8)
             HStack(spacing: 8) { boutons() }.lineLimit(1).fixedSize()
         }
+        #if os(iOS)
+        .padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 4)
+        #else
         .padding(.horizontal, 28).padding(.top, 20).padding(.bottom, 8)
+        #endif
     }
 }
 
@@ -103,7 +116,11 @@ struct Racine: View {
             case .chargement: EcranChargement(texte: "Ouverture de **RetroRevente**…")
             case .deconnecte: Connexion(appli: appli)
             case .connecte:
+                #if os(iOS)
+                AccueilTelephone(appli: appli)
+                #else
                 Accueil(appli: appli)
+                #endif
             }
             if let t = appli.fete { Fete(titre: t).allowsHitTesting(false).transition(.opacity) }
         }
@@ -142,6 +159,9 @@ struct Connexion: View {
                 Text("Content de te revoir").font(.title3.weight(.semibold)).foregroundStyle(.white.opacity(0.8))
                 VStack(spacing: 10) {
                     TextField("E-mail", text: $email).textContentType(.username)
+                        #if os(iOS)
+                        .keyboardType(.emailAddress).textInputAutocapitalization(.never).autocorrectionDisabled()
+                        #endif
                     SecureField("Mot de passe", text: $mdp).textContentType(.password).onSubmit(entrer)
                 }
                 .textFieldStyle(.plain).font(.system(size: 15))
@@ -156,8 +176,14 @@ struct Connexion: View {
                     Button("Créer un compte") { appli.ouvrirSurLeWeb("/app/?inscription") }
                 }.buttonStyle(.link).foregroundStyle(.white.opacity(0.75)).font(.callout)
             }
+            #if os(iOS)
+            .frame(maxWidth: 340).padding(26)
+            .verre(RoundedRectangle(cornerRadius: 30))
+            .padding(.horizontal, 18)
+            #else
             .frame(width: 340).padding(32)
             .verre(RoundedRectangle(cornerRadius: 30))
+            #endif
             .environment(\.colorScheme, .dark)
         }
     }
@@ -462,6 +488,7 @@ struct Fiche: View {
     @State private var cibleGalerie = false
     @State private var redaction = false
     @State private var clavier: Any?
+    @State private var cameraOuverte = false   // iPhone : photo prise avec l'appareil
     @State private var glissee: Photo?   // vignette qu'on fait glisser pour changer l'ordre des photos
     /// Photos venues de l'app Photos : notées une fois la fiche enregistrée, retirées de Photos une fois l'annonce publiée.
     @State private var aRetirerDePhotos: [String] = []
@@ -576,33 +603,46 @@ struct Fiche: View {
         Phototheque.noter(l, pour: article.id)
     }
 
+    /// Titre, statut et sous-titre de la fiche (en-tête du Mac, haut de la fiche sur iPhone).
+    private var sousTitreFiche: String {
+        [appli.enAttente(article) ? "En attente de validation par Le Bon Coin" : appli.aPublier(article) ? "À publier : pas encore sur Le Bon Coin" : Libelles.statut(article.statut), article.sousTitre].filter { !$0.isEmpty }.joined(separator: " · ")
+    }
+    /// Boutons de la fiche : Le Bon Coin (voir, mettre à jour, supprimer) ou Déposer, et Enregistrer.
+    @ViewBuilder private var actionsFiche: some View {
+        if article.estLot {
+            Button { Task { await refaireAnnonceLot() } } label: { Label("Refaire l'annonce", systemImage: "sparkles") }.boutonVerre()
+                .help("Nouveau titre accrocheur et annonce à jour avec les articles du lot").disabled(enCours)
+        }
+        if let url = URL(string: article.annonce), !article.annonce.isEmpty {
+            Menu {
+                Button { _ = url; appli.fenetre?.voirAnnonce(article) } label: { Label("Voir l'annonce", systemImage: "eye") }
+                Button { Task { await mettreAJour() } } label: { Label("Mettre à jour l'annonce", systemImage: "arrow.triangle.2.circlepath") }
+                Divider()
+                Button(role: .destructive) { retirer = true } label: { Label("Supprimer du Bon Coin…", systemImage: "trash") }
+            } label: { Label("Le Bon Coin", systemImage: "storefront") }
+            .menuStyle(.button).boutonVerre().fixedSize()
+            .help("Voir, mettre à jour ou supprimer l'annonce Le Bon Coin")
+        } else {
+            Button { appli.deposer(article) } label: { Label("Déposer sur Le Bon Coin", systemImage: "paperplane") }.boutonVerre()
+                .help("Remplit l'annonce Le Bon Coin en coulisses : tu la relis et tu publies dans l'app").disabled(article.statut != "en_vente")
+        }
+        Button { Task { await enregistrer() } } label: { Label(aEnregistrer ? "Enregistrer" : "Enregistré", systemImage: aEnregistrer ? "square.and.arrow.down" : "checkmark") }
+            .boutonVerre(principal: true).keyboardShortcut("s").disabled(enCours || !aEnregistrer)
+            .help(aEnregistrer ? "Enregistrer les modifications (⌘↩ ou ⌘S, depuis n'importe quel champ)" : "Tout est déjà enregistré : modifie un champ pour réactiver le bouton")
+    }
+
     var body: some View {
+        Group {
+        #if os(iOS)
+        ficheTelephone
+        #else
         VStack(spacing: 0) {
             HStack {
                 Button(action: fermer) { Label("Mes articles", systemImage: "chevron.left") }.boutonVerre().keyboardShortcut(.cancelAction)
                 Spacer()
             }.padding(.horizontal, 24).padding(.top, 14)
             EnTete(titre: article.titre.isEmpty ? "Article" : article.titre, sousTitre: [appli.enAttente(article) ? "En attente de validation par Le Bon Coin" : appli.aPublier(article) ? "À publier : pas encore sur Le Bon Coin" : Libelles.statut(article.statut), article.sousTitre].filter { !$0.isEmpty }.joined(separator: " · ")) {
-                if article.estLot {
-                    Button { Task { await refaireAnnonceLot() } } label: { Label("Refaire l'annonce", systemImage: "sparkles") }.boutonVerre()
-                        .help("Nouveau titre accrocheur et annonce à jour avec les articles du lot").disabled(enCours)
-                }
-                if let url = URL(string: article.annonce), !article.annonce.isEmpty {
-                    Menu {
-                        Button { _ = url; appli.fenetre?.voirAnnonce(article) } label: { Label("Voir l'annonce", systemImage: "eye") }
-                        Button { Task { await mettreAJour() } } label: { Label("Mettre à jour l'annonce", systemImage: "arrow.triangle.2.circlepath") }
-                        Divider()
-                        Button(role: .destructive) { retirer = true } label: { Label("Supprimer du Bon Coin…", systemImage: "trash") }
-                    } label: { Label("Le Bon Coin", systemImage: "storefront") }
-                    .menuStyle(.button).boutonVerre().fixedSize()
-                    .help("Voir, mettre à jour ou supprimer l'annonce Le Bon Coin")
-                } else {
-                    Button { appli.deposer(article) } label: { Label("Déposer sur Le Bon Coin", systemImage: "paperplane") }.boutonVerre()
-                        .help("Remplit l'annonce Le Bon Coin en coulisses : tu la relis et tu publies dans l'app").disabled(article.statut != "en_vente")
-                }
-                Button { Task { await enregistrer() } } label: { Label(aEnregistrer ? "Enregistrer" : "Enregistré", systemImage: aEnregistrer ? "square.and.arrow.down" : "checkmark") }
-                    .boutonVerre(principal: true).keyboardShortcut("s").disabled(enCours || !aEnregistrer)
-                    .help(aEnregistrer ? "Enregistrer les modifications (⌘↩ ou ⌘S, depuis n'importe quel champ)" : "Tout est déjà enregistré : modifie un champ pour réactiver le bouton")
+                actionsFiche
             }
             // Tout sur un seul écran, sans défiler : trois colonnes côte à côte, chacune à sa hauteur.
             // Photos à gauche, la fiche au milieu, les messages des acheteurs à droite (conversation sur toute la hauteur).
@@ -628,6 +668,8 @@ struct Fiche: View {
         }
         .frame(minWidth: 0, minHeight: 0, alignment: .top)
         .clipped()
+        #endif
+        }
         // Fiches rechargées (site, autre Mac, lot refait) : la fiche ouverte suit, sauf si elle a des modifications en cours.
         .onReceive(appli.$articles) { l in
             guard let n = l.first(where: { $0.id == article.id }), n != original, article == original else { return }
@@ -635,6 +677,7 @@ struct Fiche: View {
         }
         .onAppear {
             original = article; photo = article.photos.first; appli.verif.appli = appli; appli.verif.verifierMaintenant(article)
+            #if os(macOS)
             // Clavier : ← → passent d'une photo à l'autre, sauf pendant la saisie d'un texte ou quand la visionneuse est ouverte (elle gère ses flèches).
             clavier = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { e in
                 guard e.keyCode == 123 || e.keyCode == 124,
@@ -644,8 +687,11 @@ struct Fiche: View {
                 allerPhoto(e.keyCode == 123 ? -1 : 1)
                 return nil
             }
+            #endif
         }
+        #if os(macOS)
         .onDisappear { if let c = clavier { NSEvent.removeMonitor(c); clavier = nil } }
+        #endif
         .onChange(of: appli.enregistrerFiche) { _ in Task { await enregistrer() } }
         // Annonce vide : l'IA la rédige tout de suite (il reste à enregistrer).
         .task(id: article.id) { await rediger(forcer: false) }
@@ -749,8 +795,13 @@ struct Fiche: View {
                     if ajoutEnCours > 0 { ProgressView().controlSize(.small).frame(width: 58, height: 58) }
                     Button { photosOuvert = true } label: { Image(systemName: "photo.on.rectangle.angled").font(.title3).frame(width: 58, height: 58) }
                         .buttonStyle(.plain).verre(RoundedRectangle(cornerRadius: 12), interactif: true).help("Ajouter des photos depuis l'app Photos")
+                    #if os(iOS)
+                    Button { cameraOuverte = true } label: { Image(systemName: "camera").font(.title3).frame(width: 58, height: 58) }
+                        .buttonStyle(.plain).verre(RoundedRectangle(cornerRadius: 12), interactif: true)
+                    #else
                     Button { choisirPhoto() } label: { Image(systemName: "folder").font(.title3).frame(width: 58, height: 58) }
                         .buttonStyle(.plain).verre(RoundedRectangle(cornerRadius: 12), interactif: true).help("Ajouter des photos depuis un dossier")
+                    #endif
                 }.padding(2)
                 // Vignette lâchée à côté des autres (entre deux, au bout de la bande) : l'ordre déjà pris est gardé.
                 .onDrop(of: [.text], isTargeted: nil) { _ in
@@ -1071,6 +1122,7 @@ struct Nouveau: View {
     @State private var choixPhoto: PhotosPickerItem? = nil
     @State private var idPhotos = ""   // photo venue de l'app Photos : retirée de la photothèque une fois l'annonce publiée
     @State private var film = false    // ouvert depuis « Un film » : l'IA cherche un film sur la jaquette
+    @State private var cameraOuverte = false   // iPhone : la photo prise avec l'appareil
 
     var body: some View {
         VStack(spacing: 18) {
@@ -1086,12 +1138,23 @@ struct Nouveau: View {
                     else {
                         VStack(spacing: 12) {
                             Image(systemName: film ? "film" : "camera.viewfinder").font(.system(size: 52, weight: .light)).foregroundStyle(Color.rrAccent)
+                            #if os(iOS)
+                            Text(film ? "Prends la jaquette en photo" : "Prends l'article en photo").font(.title3.weight(.semibold))
+                            #else
                             Text(film ? "Glisse la photo de la jaquette ici" : "Glisse une photo ici").font(.title3.weight(.semibold))
+                            #endif
                             Text(film ? LocalizedStringKey("Blu-Ray, Blu-Ray 4K UHD ou DVD : l'IA **reconnaît le film** et **remplit la fiche**.") : "L'IA **reconnaît le jeu, la console ou la carte** et **remplit la fiche**.").foregroundStyle(Color.rrDoux)
+                            #if os(iOS)
+                            VStack(spacing: 10) {
+                                Button { cameraOuverte = true } label: { Label("Prendre une photo", systemImage: "camera") }.boutonVerre(principal: true).controlSize(.large)
+                                Button { photosOuvert = true } label: { Label("Depuis Photos", systemImage: "photo.on.rectangle.angled") }.boutonVerre().controlSize(.large)
+                            }
+                            #else
                             HStack(spacing: 10) {
                                 Button { photosOuvert = true } label: { Label("Depuis Photos…", systemImage: "photo.on.rectangle.angled") }.boutonVerre(principal: true).controlSize(.large)
                                 Button { choisir() } label: { Label("Un fichier…", systemImage: "folder") }.boutonVerre().controlSize(.large)
                             }
+                            #endif
                         }
                     }
                     if etape == 1 {
@@ -1139,7 +1202,13 @@ struct Nouveau: View {
                 }
             }
         }
+        #if os(iOS)
+        .padding(20).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .background(Color.rrFond.ignoresSafeArea())
+        .fullScreenCover(isPresented: $cameraOuverte) { Camera { i in idPhotos = ""; reconnaitre(i) }.ignoresSafeArea() }
+        #else
         .padding(26).frame(width: 560)
+        #endif
         .onAppear {
             film = appli.nouveauMode == "film"
             if film { article.categorie = "films" }
@@ -1337,3 +1406,41 @@ struct OrdrePhotos: DropDelegate {
         return true
     }
 }
+
+#if os(iOS)
+// MARK: Fiche sur iPhone : tout sur un seul écran qui défile (titre, boutons, photos, fiche, messages)
+extension Fiche {
+    var ficheTelephone: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(article.titre.isEmpty ? "Article" : article.titre)
+                        .font(.system(size: 26, weight: .heavy, design: .rounded)).tracking(-0.3).fixedSize(horizontal: false, vertical: true)
+                    if !sousTitreFiche.isEmpty { Text(sousTitreFiche).font(.callout).foregroundStyle(Color.rrDoux) }
+                }
+                ScrollView(.horizontal, showsIndicators: false) { HStack(spacing: 8) { actionsFiche }.padding(.vertical, 2) }
+                galerie
+                champs(deux: false, etire: false)
+                MessagesFiche(appli: appli, m: appli.messagerie, article: article)
+            }
+            .padding(.horizontal, 16).padding(.top, 4).padding(.bottom, 30)
+        }
+        .scrollDismissesKeyboard(.interactively)
+        .background(Color.rrFond.ignoresSafeArea())
+        .navigationBarTitleDisplayMode(.inline)
+        .fullScreenCover(isPresented: $cameraOuverte) {
+            Camera { i in ajouterDepuisCamera(i) }.ignoresSafeArea()
+        }
+    }
+    /// Photo prise avec l'appareil : ajoutée à la fiche tout de suite.
+    func ajouterDepuisCamera(_ i: UIImage) {
+        guard let j = jpegData(i) else { appli.message = "Photo illisible."; return }
+        ajoutEnCours += 1
+        Task {
+            _ = await appli.ajouterPhoto(article, j)
+            ajoutEnCours -= 1
+            recharger()
+        }
+    }
+}
+#endif

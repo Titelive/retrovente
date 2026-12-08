@@ -1,4 +1,8 @@
+#if os(macOS)
 import AppKit
+#else
+import UIKit
+#endif
 import SwiftUI
 
 // Messages dans la fiche : plus d'onglet Messages. Chaque conversation Le Bon Coin est rattachée à l'article (ou au lot)

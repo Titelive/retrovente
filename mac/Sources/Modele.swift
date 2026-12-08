@@ -1,6 +1,10 @@
 // RetroRevente en natif : le compte et les articles, lus et modifiés par l'API de retrorevente.fr (/api/…),
 // avec la même session (cookie) que l'appli web. Aucune page web pour cette partie de l'app.
+#if os(macOS)
 import AppKit
+#else
+import UIKit
+#endif
 import ImageIO
 import SwiftUI
 
@@ -783,6 +787,15 @@ final class Appli: ObservableObject {
     }
     /// Exporter les photos de l'article dans un dossier, en JPEG numérotés.
     func exporterPhotos(_ a: Article) async {
+        #if os(iOS)
+        // iPhone : les photos vont dans l'app Photos.
+        var n = 0
+        for p in a.photos {
+            guard let img = await Images.charger(API.urlPhoto(a.id, p.id, v: a.modifie), .pleine) else { continue }
+            UIImageWriteToSavedPhotosAlbum(img, nil, nil, nil); n += 1
+        }
+        message = n > 0 ? "\(n) photo\(n > 1 ? "s" : "") enregistrée\(n > 1 ? "s" : "") dans Photos." : "Aucune photo enregistrée."
+        #else
         let o = NSOpenPanel(); o.canChooseDirectories = true; o.canChooseFiles = false; o.canCreateDirectories = true; o.prompt = "Exporter ici"
         o.message = "Choisis où enregistrer les \(a.photos.count) photo\(a.photos.count > 1 ? "s" : "") de « \(a.titre) »"
         guard o.runModal() == .OK, let dossier = o.url else { return }
@@ -795,7 +808,9 @@ final class Appli: ObservableObject {
         }
         message = n > 0 ? "\(n) photo\(n > 1 ? "s" : "") exportée\(n > 1 ? "s" : "") dans « \(dossier.lastPathComponent) »." : "Aucune photo exportée."
         if n > 0 { NSWorkspace.shared.activateFileViewerSelecting([dossier]) }
+        #endif
     }
+
     func retirerPhoto(_ a: Article, _ p: Photo) async {
         do {
             let j = try await API.json("DELETE", "/api/objets/\(a.id)/photos/\(p.id)")

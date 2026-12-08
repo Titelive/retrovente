@@ -1,5 +1,9 @@
 import SwiftUI
+#if os(macOS)
 import AppKit
+#else
+import UIKit
+#endif
 import PhotosUI
 
 // MARK: Accueil : comme l'accueil du site (raccourcis d'ajout, lots à effacer, chiffres, graphique des ventes)

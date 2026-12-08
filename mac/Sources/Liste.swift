@@ -241,34 +241,29 @@ extension Appli {
 struct Grille: View {
     @ObservedObject var appli: Appli
     let articles: [Article]; let titre: String; let filtre: String?
+    #if os(iOS)
+    private let colonnes = [GridItem(.adaptive(minimum: 160, maximum: 270), spacing: 12, alignment: .top)]
+    private let marge: CGFloat = 16
+    #else
     private let colonnes = [GridItem(.adaptive(minimum: 200, maximum: 270), spacing: 20, alignment: .top)]
+    private let marge: CGFloat = 24
+    #endif
 
     var body: some View {
         VStack(spacing: 0) {
-            EnTete(titre: titre, sousTitre: articles.isEmpty ? "" : "\(articles.count) article\(articles.count > 1 ? "s" : "")") {
-                // Trier, Grouper et la présentation (tuiles ou liste) : trois commandes bien visibles, comme sur le site.
-                Menu {
-                    Picker("Trier", selection: $appli.tri) {
-                        Text("Plus récents").tag("recent"); Text("Plus anciens").tag("ancien"); Text("Prix décroissant").tag("prix_d")
-                        Text("Prix croissant").tag("prix_c"); Text("Nom (A → Z)").tag("nom"); Text("Plus rares d'abord").tag("rarete")
-                    }.pickerStyle(.inline)
-                } label: { Label("Trier", systemImage: "arrow.up.arrow.down") }
-                .menuStyle(.button).boutonVerre().fixedSize().help("Trier les articles")
-                Menu {
-                    Picker("Grouper", selection: $appli.groupe) {
-                        Text("Sans groupe").tag(""); Text("Par support").tag("console"); Text("Par catégorie").tag("categorie")
-                        Text("Par statut").tag("statut"); Text("Par rareté").tag("rarete")
-                    }.pickerStyle(.inline)
-                } label: { Label(appli.groupe.isEmpty ? "Grouper" : "Groupés", systemImage: "square.stack.3d.up") }
-                .menuStyle(.button).boutonVerre().fixedSize().help("Grouper les articles par support, catégorie, statut ou rareté")
-                Pastilles($appli.affichage, symboles: [("tuiles", "square.grid.2x2", "En tuiles"), ("liste", "list.bullet", "En liste")])
-                if !(filtre == nil || filtre == "en_vente") || appli.articles.filter({ appli.libre($0) && $0.statut != "retire" }).count < 2 {
-                    Button { appli.commencerChoix() } label: { Label("Composer un lot", systemImage: "shippingbox") }.boutonVerre().disabled(appli.choix != nil)
+            #if os(iOS)
+            VStack(alignment: .leading, spacing: 10) {
+                EnTete(titre: titre, sousTitre: articles.isEmpty ? "" : "\(articles.count) article\(articles.count > 1 ? "s" : "")") {
+                    Button { appli.nouveauOuvert = true } label: { Label("Nouveau", systemImage: "camera") }.boutonVerre(principal: true)
                 }
-                Button { Task { await appli.toutActualiser() } } label: { BoutonActualiser(actif: appli.actualise > 0 || appli.releveEnCours) }
-                    .boutonVerre().help(appli.actualise > 0 ? "Actualisation en cours…" : appli.releveEnCours ? "Relecture de tes annonces Le Bon Coin et eBay…" : "Tout actualiser : articles, vues, favoris, prix, statuts et messages (⌘R)")
+                ScrollView(.horizontal, showsIndicators: false) { HStack(spacing: 8) { commandes }.padding(.horizontal, 16).padding(.vertical, 2) }
+            }
+            #else
+            EnTete(titre: titre, sousTitre: articles.isEmpty ? "" : "\(articles.count) article\(articles.count > 1 ? "s" : "")") {
+                commandes
                 Button { appli.nouveauOuvert = true } label: { Label("Nouvel article", systemImage: "plus") }.boutonVerre(principal: true).keyboardShortcut("n").help("Nouvel article (⌘N)")
             }
+            #endif
             ScrollView {
                 // Pile simple : la grille (ou la liste) en dessous est paresseuse, seules les cartes visibles sont construites.
                 VStack(alignment: .leading, spacing: 26) {
@@ -305,13 +300,38 @@ struct Grille: View {
                             }
                         }
                     }
-                }.padding(.horizontal, 24).padding(.top, 14).padding(.bottom, appli.choix != nil ? 110 : 28)
+                }.padding(.horizontal, marge).padding(.top, 14).padding(.bottom, appli.choix != nil ? 110 : 28)
             }
             .overlay(alignment: .bottom) { if appli.choix != nil { BarreLot(appli: appli).padding(18).transition(.move(edge: .bottom).combined(with: .opacity)) } }
             .animation(.spring(response: 0.35, dampingFraction: 0.85), value: appli.choix != nil)
         }
         .onAppear { appli.majIdees() }
         .onChange(of: appli.articles) { _ in appli.majIdees() }
+    }
+
+    /// Trier, Grouper, la présentation, Composer un lot et Actualiser (en-tête du Mac, bande qui défile sur iPhone).
+    @ViewBuilder private var commandes: some View {
+        // Trier, Grouper et la présentation (tuiles ou liste) : trois commandes bien visibles, comme sur le site.
+        Menu {
+            Picker("Trier", selection: $appli.tri) {
+                Text("Plus récents").tag("recent"); Text("Plus anciens").tag("ancien"); Text("Prix décroissant").tag("prix_d")
+                Text("Prix croissant").tag("prix_c"); Text("Nom (A → Z)").tag("nom"); Text("Plus rares d'abord").tag("rarete")
+            }.pickerStyle(.inline)
+        } label: { Label("Trier", systemImage: "arrow.up.arrow.down") }
+        .menuStyle(.button).boutonVerre().fixedSize().help("Trier les articles")
+        Menu {
+            Picker("Grouper", selection: $appli.groupe) {
+                Text("Sans groupe").tag(""); Text("Par support").tag("console"); Text("Par catégorie").tag("categorie")
+                Text("Par statut").tag("statut"); Text("Par rareté").tag("rarete")
+            }.pickerStyle(.inline)
+        } label: { Label(appli.groupe.isEmpty ? "Grouper" : "Groupés", systemImage: "square.stack.3d.up") }
+        .menuStyle(.button).boutonVerre().fixedSize().help("Grouper les articles par support, catégorie, statut ou rareté")
+        Pastilles($appli.affichage, symboles: [("tuiles", "square.grid.2x2", "En tuiles"), ("liste", "list.bullet", "En liste")])
+        if !(filtre == nil || filtre == "en_vente") || appli.articles.filter({ appli.libre($0) && $0.statut != "retire" }).count < 2 {
+            Button { appli.commencerChoix() } label: { Label("Composer un lot", systemImage: "shippingbox") }.boutonVerre().disabled(appli.choix != nil)
+        }
+        Button { Task { await appli.toutActualiser() } } label: { BoutonActualiser(actif: appli.actualise > 0 || appli.releveEnCours) }
+            .boutonVerre().help(appli.actualise > 0 ? "Actualisation en cours…" : appli.releveEnCours ? "Relecture de tes annonces Le Bon Coin et eBay…" : "Tout actualiser : articles, vues, favoris, prix, statuts et messages (⌘R)")
     }
 
     /// Carte avec ce qu'elle affiche déjà calculé : elle n'observe plus toute l'app, et n'est redessinée que si

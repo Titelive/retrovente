@@ -1,4 +1,8 @@
+#if os(macOS)
 import AppKit
+#else
+import UIKit
+#endif
 import SwiftUI
 
 // Offres écartées : une offre trop basse (plus de `seuil` % sous le prix affiché) ou une offre sur un article en prix

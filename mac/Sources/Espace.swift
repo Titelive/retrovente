@@ -1,6 +1,10 @@
 // « Mon espace » en natif : trophées, bilan des ventes (seuil fiscal), cote d'un article et gestion du compte.
 // Mêmes règles que l'appli web (site/app/index.html) : mêmes trophées, mêmes seuils (30 ventes ou 2 000 € par an).
+#if os(macOS)
 import AppKit
+#else
+import UIKit
+#endif
 import SwiftUI
 import UniformTypeIdentifiers
 
