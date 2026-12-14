@@ -1,7 +1,11 @@
 // Visionneuse (lightbox) : une photo de la fiche en grand, par-dessus toute la fenêtre.
 // ← → (ou les flèches à l'écran) pour passer d'une photo à l'autre, Échap ou un clic à côté pour fermer.
 import SwiftUI
+#if os(macOS)
 import AppKit
+#else
+import UIKit
+#endif
 
 struct Visionneuse: View {
     let article: Article
@@ -49,6 +53,7 @@ struct Visionneuse: View {
             }
         }
         .task(id: i) { await charger() }
+        #if os(macOS)
         .onAppear {
             // Clavier : ← → pour naviguer, Échap pour fermer (le reste passe à l'app).
             clavier = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { e in
@@ -62,6 +67,7 @@ struct Visionneuse: View {
             }
         }
         .onDisappear { if let c = clavier { NSEvent.removeMonitor(c); clavier = nil } }
+        #endif
     }
 
     private func fleche(_ symbole: String, aide: String, action: @escaping () -> Void) -> some View {

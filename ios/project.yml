@@ -1,0 +1,63 @@
+# Projet Xcode de l'app iPhone, fabriqué par XcodeGen (sh ios/construire.sh) : rien à ouvrir ni à régler à la main.
+# Le code est celui de l'app Mac (mac/Sources), sauf ce qui n'existe que sur Mac (fenêtre, barre, menus, mises à jour,
+# lecture de Mail) ; ios/Sources contient la partie propre à l'iPhone.
+name: RetroRevente
+options:
+  bundleIdPrefix: fr.retrorevente
+  deploymentTarget:
+    iOS: "26.0"
+  developmentLanguage: fr
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "${VERSION}"
+    CURRENT_PROJECT_VERSION: "${BUILD}"
+    DEVELOPMENT_TEAM: "${EQUIPE}"
+    CODE_SIGN_STYLE: Automatic
+    TARGETED_DEVICE_FAMILY: "1"
+    ENABLE_USER_SCRIPT_SANDBOXING: NO
+    ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+targets:
+  RetroRevente:
+    type: application
+    platform: iOS
+    sources:
+      - path: Sources
+      - path: ../mac/Sources
+        excludes:
+          - main.swift
+          - Fenetre.swift
+          - Barre.swift
+          - MiseAJour.swift
+          - Mails.swift
+          - Autorisations.swift
+      - path: Ressources/Assets.xcassets
+      # Les fichiers de l'extension (lbc.js, appli.js…), copiés par construire.sh : les mêmes que dans l'app Mac.
+      - path: build/web/extension
+        type: folder
+        buildPhase: resources
+      - path: ../mac/pont.js
+        buildPhase: resources
+      - path: ../mac/cookies.js
+        buildPhase: resources
+      - path: ../mac/bloqueur.json
+        buildPhase: resources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: fr.retrorevente.iphone
+        PRODUCT_NAME: RetroRevente
+    info:
+      path: build/Info.plist
+      properties:
+        CFBundleDevelopmentRegion: fr
+        CFBundleDisplayName: RetroRevente
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        LSApplicationCategoryType: public.app-category.productivity
+        ITSAppUsesNonExemptEncryption: false
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        UIApplicationSupportsIndirectInputEvents: true
+        NSCameraUsageDescription: RetroRevente prend ton article en photo pour le reconnaître et remplir sa fiche.
+        NSPhotoLibraryUsageDescription: RetroRevente ajoute tes photos aux fiches, et les retire de Photos une fois l'annonce publiée (elles restent 30 jours dans « Supprimés récemment »).
+        NSPhotoLibraryAddUsageDescription: RetroRevente enregistre dans Photos les photos de tes articles quand tu les exportes.

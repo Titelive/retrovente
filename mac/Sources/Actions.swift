@@ -1,7 +1,11 @@
 // Ce que faisait background.js dans l'extension : seul endroit qui parle à retrorevente.fr, avec la clé rre_
 // (lecture des annonces, photos, réponses IA, liens). Ne contacte jamais Le Bon Coin.
 // Plus ce que Safari ne savait pas faire : son joué par l'app, notification système, retour sur l'appli après publication.
+#if os(macOS)
 import AppKit
+#else
+import UIKit
+#endif
 import WebKit
 import UserNotifications
 

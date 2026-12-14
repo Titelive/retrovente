@@ -1,4 +1,8 @@
+#if os(macOS)
 import AppKit
+#else
+import UIKit
+#endif
 import SwiftUI
 import WebKit
 
@@ -300,14 +304,20 @@ struct BlocStats: View {
     }
     /// Une ligne si la place le permet, sinon le relevé passe dessous (jamais de chiffres coupés lettre par lettre).
     @ViewBuilder private func ligne(_ s: String) -> some View {
-        ViewThatFits(in: .horizontal) { ligne(s, large: true); ligne(s, large: false) }
+        ViewThatFits(in: .horizontal) { ligne(s, large: true); ligne(s, large: false); ligne(s, large: false, empile: true) }
     }
-    @ViewBuilder private func ligne(_ s: String, large: Bool) -> some View {
+    @ViewBuilder private func ligne(_ s: String, large: Bool, empile: Bool = false) -> some View {
         let couleur = Color(nsColor: NSColor(hex: s == "lbc" ? 0xEC5A13 : 0x0064D2))
         HStack(alignment: .firstTextBaseline, spacing: 14) {
             Text(s == "lbc" ? "LBC" : "eBay").font(.system(size: 10, weight: .heavy)).foregroundStyle(.white)
-                .padding(.horizontal, 7).padding(.vertical, 4).background(couleur, in: RoundedRectangle(cornerRadius: 6))
-            if let x = article.stats[s] {
+                .padding(.horizontal, 7).padding(.vertical, 4).background(couleur, in: RoundedRectangle(cornerRadius: 6)).fixedSize()
+            if let x = article.stats[s], empile {
+                // Écran étroit (iPhone) : vues et favoris l'un sous l'autre.
+                VStack(alignment: .leading, spacing: 4) {
+                    chiffre(x.vues, "vue", "eye", x.semaine?.vues).fixedSize()
+                    chiffre(x.favoris, s == "ebay" ? "observateur" : "favori", "heart", x.semaine?.favoris).fixedSize()
+                }
+            } else if let x = article.stats[s] {
                 chiffre(x.vues, "vue", "eye", x.semaine?.vues).fixedSize()
                 chiffre(x.favoris, s == "ebay" ? "observateur" : "favori", "heart", x.semaine?.favoris).fixedSize()
                 if large {

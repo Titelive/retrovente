@@ -1,4 +1,8 @@
+#if os(macOS)
 import AppKit
+#else
+import UIKit
+#endif
 import WebKit
 
 /// Dépôt « en coulisses » : la page de dépôt Le Bon Coin se remplit sous la vue native, sans être montrée.

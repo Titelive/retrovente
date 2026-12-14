@@ -1,4 +1,8 @@
+#if os(macOS)
 import AppKit
+#else
+import UIKit
+#endif
 import WebKit
 
 /// « Voir l'annonce » : si Le Bon Coin dit « Cette annonce est désactivée » (lien périmé : annonce republiée,
@@ -30,20 +34,29 @@ extension Fenetre {
     private func annonceMorte(_ id: String) {
         guard let a = modele.parId(id) else { return }
         modele.annoncesMortes[id] = a.annonce
-        let al = NSAlert()
-        al.messageText = "Cette annonce n'est plus en ligne"
-        al.informativeText = "Le Bon Coin indique que l'annonce de « \(a.titre) » est désactivée. Elle a peut-être été republiée sous un autre lien, vendue ou supprimée.\n\n« Retrouver la bonne annonce » oublie ce lien et ouvre Mes annonces : RetroRevente y relie toute seule l'annonce en ligne à ta fiche."
-        al.addButton(withTitle: "Retrouver la bonne annonce")
-        al.addButton(withTitle: "Oublier ce lien")
-        al.addButton(withTitle: "Fermer")
-        al.beginSheetModal(for: fenetre) { [weak self] rep in
-            guard let self = self, rep != .alertThirdButtonReturn else { return }
+        let titre = "Cette annonce n'est plus en ligne"
+        let texte = "Le Bon Coin indique que l'annonce de « \(a.titre) » est désactivée. Elle a peut-être été republiée sous un autre lien, vendue ou supprimée.\n\n« Retrouver la bonne annonce » oublie ce lien et ouvre Mes annonces : RetroRevente y relie toute seule l'annonce en ligne à ta fiche."
+        let boutons = ["Retrouver la bonne annonce", "Oublier ce lien", "Fermer"]
+        // 0 : retrouver, 1 : oublier, 2 : fermer
+        let choisir: (Int) -> Void = { [weak self] rep in
+            guard let self = self, rep != 2 else { return }
             Task { @MainActor in
                 var n = a; n.annonce = ""
                 guard await self.modele.enregistrer(n) != nil else { return }
-                if rep == .alertFirstButtonReturn { self.aller(.annonces) }
+                if rep == 0 { self.aller(.annonces) }
                 else { self.montrer(.appli); self.modele.message = "Lien Le Bon Coin oublié pour « \(a.titre) »." }
             }
         }
+        #if os(macOS)
+        let al = NSAlert()
+        al.messageText = titre
+        al.informativeText = texte
+        boutons.forEach { al.addButton(withTitle: $0) }
+        al.beginSheetModal(for: fenetre) { rep in
+            choisir(rep == .alertFirstButtonReturn ? 0 : rep == .alertSecondButtonReturn ? 1 : 2)
+        }
+        #else
+        alerte(titre: titre, texte: texte, boutons: boutons, fini: choisir)
+        #endif
     }
 }

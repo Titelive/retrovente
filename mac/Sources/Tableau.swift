@@ -1,5 +1,9 @@
 import SwiftUI
+#if os(macOS)
 import AppKit
+#else
+import UIKit
+#endif
 import PhotosUI
 
 // MARK: Accueil : comme l'accueil du site (raccourcis d'ajout, lots à effacer, chiffres, graphique des ventes)
@@ -60,17 +64,31 @@ struct AccueilTableau: View {
 private struct Raccourcis: View {
     @ObservedObject var appli: Appli
     var body: some View {
+        #if os(iOS)
+        // iPhone : le bouton photo sur toute la largeur, les autres raccourcis défilent en dessous.
+        VStack(alignment: .leading, spacing: 10) {
+            Button { appli.nouveauMode = ""; appli.nouveauOuvert = true } label: { Label("Ajouter en photo", systemImage: "camera").frame(maxWidth: .infinity) }
+                .boutonVerre(principal: true).controlSize(.large)
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 10) { autres }.fixedSize().padding(.vertical, 2)
+            }
+        }
+        #else
         HStack(spacing: 10) {
             Button { appli.nouveauMode = ""; appli.nouveauOuvert = true } label: { Label("Ajouter en photo", systemImage: "camera") }
                 .boutonVerre(principal: true).controlSize(.large).help("Une photo : l'IA reconnaît l'article et remplit la fiche")
+            autres
+            Spacer(minLength: 0)
+        }
+        #endif
+    }
+    @ViewBuilder private var autres: some View {
             Button { appli.cartesOuvert = true } label: { Label("Plusieurs cartes Pokémon", systemImage: "rectangle.stack") }
                 .boutonVerre().controlSize(.large).help("Une photo d'une page de classeur ou de cartes étalées")
             Button { appli.nouveauMode = "film"; appli.nouveauOuvert = true } label: { Label("Un film", systemImage: "film") }
                 .boutonVerre().controlSize(.large).help("Blu-Ray, Blu-Ray 4K UHD ou DVD : une photo de la jaquette")
             Button { appli.nouveauMode = "main"; appli.nouveauOuvert = true } label: { Label("Saisir à la main", systemImage: "square.and.pencil") }
                 .boutonVerre().controlSize(.large)
-            Spacer(minLength: 0)
-        }
     }
 }
 
@@ -112,13 +130,22 @@ private struct LotsAEffacer: View {
             return Text("Le lot garde \(n) article\(n > 1 ? "s" : "")" + (lot.prixDemande.map { " à " + Libelles.prix($0) } ?? "") + " : supprime l'annonce, puis republie-le si tu veux.")
         }()
         let cle = art.id + "/" + e.id
-        return HStack(alignment: .center, spacing: 14) {
+        #if os(iOS)
+        // iPhone : le texte au-dessus, les boutons en dessous (ils ne tiennent pas sur une ligne).
+        let disposition = AnyLayout(VStackLayout(alignment: .leading, spacing: 10))
+        #else
+        let disposition = AnyLayout(HStackLayout(alignment: .center, spacing: 14))
+        #endif
+        return disposition {
             VStack(alignment: .leading, spacing: 3) {
                 Text(e.titre.isEmpty ? "Lot" : e.titre).font(.callout.weight(.bold)).lineLimit(1)
                 (Text("Contient ") + Text(art.titre).bold() + Text(", vendu. ") + reste)
                     .font(.caption).foregroundStyle(Color.rrDoux).fixedSize(horizontal: false, vertical: true)
             }
+            #if os(macOS)
             Spacer(minLength: 8)
+            #endif
+            HStack(spacing: 14) {
             Button(lbc.isEmpty ? "Mes annonces" : "Le Bon Coin") {
                 appli.fenetre?.ouvrir(URL(string: lbc) ?? LotsAEffacer.mesAnnonces)
             }.boutonVerre().help(lbc.isEmpty ? "Ouvrir mes annonces sur Le Bon Coin" : "Ouvrir l'annonce du lot sur Le Bon Coin")
@@ -133,6 +160,7 @@ private struct LotsAEffacer: View {
                 Task { await appli.lotEfface(article: art.id, lot: e.id); enCours.remove(cle) }
             } label: { Label("C'est fait", systemImage: "checkmark") }
                 .boutonVerre(principal: true).disabled(enCours.contains(cle))
+            }
         }
         .controlSize(.small).padding(.vertical, 11)
     }
@@ -147,7 +175,14 @@ private struct Tuiles: View {
         let o = appli.articles.filter { !$0.estLot }, v = o.filter { $0.vendu }
         let enVente = o.filter { ["en_vente", "reserve"].contains($0.statut) }.count
         let enc = v.reduce(0) { $0 + ($1.prixVente ?? 0) }
-        HStack(spacing: 14) {
+        #if os(iOS)
+        // iPhone : deux tuiles par ligne.
+        LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) { contenu(enVente, v.count, enc) }
+        #else
+        HStack(spacing: 14) { contenu(enVente, v.count, enc) }
+        #endif
+    }
+    @ViewBuilder private func contenu(_ enVente: Int, _ vendus: Int, _ enc: Double) -> some View {
             Button { calcul = true } label: {
                 tuile("Temps gagné", TempsGagne.hm(TempsGagne.total(appli)), "timer", accent: true) {
                     Text("Voir le calcul").font(.caption.weight(.semibold)).foregroundStyle(Color.rrAccent).underline()
@@ -156,9 +191,8 @@ private struct Tuiles: View {
             .buttonStyle(.plain).help("Le temps que RetroRevente t'a fait gagner, étape par étape")
             .popover(isPresented: $calcul, arrowEdge: .bottom) { CalculTemps(appli: appli) }
             tuile("En vente", "\(enVente)", "tag") { EmptyView() }
-            tuile("Vendus", "\(v.count)", "checkmark.seal") { EmptyView() }
+            tuile("Vendus", "\(vendus)", "checkmark.seal") { EmptyView() }
             tuile("Encaissé", Libelles.prix(enc.rounded()), "eurosign.circle") { EmptyView() }
-        }
     }
     private func tuile<P: View>(_ nom: String, _ valeur: String, _ symbole: String, accent: Bool = false, @ViewBuilder pied: () -> P) -> some View {
         VStack(alignment: .leading, spacing: 6) {

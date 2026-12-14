@@ -1,5 +1,9 @@
 import SwiftUI
+#if os(macOS)
 import AppKit
+#else
+import UIKit
+#endif
 
 // MARK: - Signature Titelive (v2) — carte Liquid Glass en bas à gauche
 //

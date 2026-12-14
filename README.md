@@ -5,6 +5,7 @@ L'assistant du revendeur rétro, en complément du Bon Coin : une photo, et Retr
 - `site/` : pages publiques (accueil, guides, pages légales) et l'appli (`site/app/`).
 - `server/` : serveur Node 22 sans dépendance (pages + API `/api/…`), base SQLite intégrée à Node.
 - `deploy/` : mise en ligne sur le VPS IONOS (service `retrorevente`, port 8082).
+- `ios/` : l'app iPhone, sur le même code que l'app Mac (`mac/Sources`, partagé) : `sh ios/construire.sh` (simulateur) ou `sh ios/construire.sh testflight`.
 - `extension/` : extension navigateur (Safari, Chrome, Firefox) qui remplit le dépôt d'annonce Le Bon Coin et aide à répondre aux acheteurs sur Le Bon Coin et eBay, voir `extension/README.md`.
 - `test/` : tests de l'API (`npm test`).
 
