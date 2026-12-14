@@ -506,6 +506,9 @@ final class Appli: ObservableObject {
         didSet { UserDefaults.standard.set(annoncesMortes, forKey: "annoncesMortes") }
     }
     let verif = VerifAnnonces()
+    /// Dernière lecture complète de « Mes annonces » (onglet En ligne) : les identifiants des annonces vues, et quand.
+    var listeLbc: (ids: Set<String>, date: Date)?
+    private var retraitsEnCours: Set<String> = []
     let releve = ReleveStats()                 // vues et favoris des annonces, relevés en arrière-plan
     let mails = LectureMails()                 // e-mails de vente Le Bon Coin / eBay (app Mail), avec ton accord
     @Published var gestion: GestionAnnonce? = nil {
@@ -604,10 +607,30 @@ final class Appli: ObservableObject {
     /// « Mes annonces » relue : une annonce liée qui y figure est en ligne ; une annonce liée qui n'y figure plus (liste lue
     /// en entier) est revérifiée tout de suite sur sa page.
     func annoncesRelues(_ ids: Set<String>, complet: Bool) {
+        if complet { listeLbc = (ids, Date()) }
         for a in articles where !a.annonce.isEmpty && ["en_vente", "reserve"].contains(a.statut) {
             let ad = a.annonce.split(separator: "/").last.map(String.init) ?? ""
             if ids.contains(ad) { if annoncesMortes[a.id] != nil { annoncesMortes[a.id] = nil } }
+            else if complet && annoncesMortes[a.id] == a.annonce { annonceSupprimee(a) }
             else if complet { verif.appli = self; verif.verifierMaintenant(a) }
+        }
+    }
+    /// Annonce supprimée sur Le Bon Coin : sa page est désactivée (vu deux fois d'affilée, pas expirée) et elle n'est plus
+    /// dans « Mes annonces » lue en entier il y a moins de 2 h. L'article (ou le lot) passe tout seul en Retiré ; les jeux
+    /// d'un lot gardent leur statut et restent en vente à l'unité. Rien ne bouge s'il est réservé (vente en cours) ou
+    /// encore en ligne sur eBay.
+    func annonceSupprimee(_ a: Article) {
+        let ad = a.annonce.split(separator: "/").last.map(String.init) ?? ""
+        guard a.statut == "en_vente", a.annonceEbay.isEmpty, !ad.isEmpty, annoncesMortes[a.id] == a.annonce,
+              !verif.expiree(a), let l = listeLbc, Date().timeIntervalSince(l.date) < 7200, !l.ids.contains(ad),
+              !retraitsEnCours.contains(a.id) else { return }
+        retraitsEnCours.insert(a.id)
+        Task { @MainActor in
+            await changerStatut(a, "retire")
+            retraitsEnCours.remove(a.id)
+            guard parId(a.id)?.statut == "retire" else { return }
+            let jeux = a.estLot ? " Ses jeux restent en vente à l'unité." : ""
+            noter("Annonce supprimée", "« \(a.titre) » n'est plus sur Le Bon Coin : passé en Retiré.\(jeux)", symbole: "archivebox", cible: .article, article: a.id)
         }
     }
     private func lireArticles() async -> Bool {

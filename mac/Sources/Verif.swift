@@ -22,6 +22,8 @@ final class VerifAnnonces: NSObject, WKNavigationDelegate {
     private var minuterie: Timer?
     private var vues: [String: Date] = [:]      // « id|lien » → dernière vérification
     private var doutes: Set<String> = []        // vus « disparus » une fois : à confirmer
+    private var expirees: Set<String> = []      // « id|lien » des annonces expirées (pas supprimées : on peut les réactiver)
+    func expiree(_ a: Article) -> Bool { expirees.contains(a.id + "|" + a.annonce) }
     static let intervalle: TimeInterval = 3 * 3600
 
     /// Après chaque chargement des fiches : les annonces liées des articles à vendre (et des lots), pas trop souvent.
@@ -100,13 +102,25 @@ final class VerifAnnonces: NSObject, WKNavigationDelegate {
         actuel = nil
         NSLog("RetroRevente : vérification de l'annonce %@ → %@ (HTTP %d)", a.url, etat ?? "sans réponse", statutHTTP)
         statutHTTP = 0
-        if let e = etat, e == "morte" || e == "vivante" {
-            vues[a.id + "|" + a.url] = Date()
+        if var e = etat, e == "morte" || e == "expiree" || e == "vivante" {
+            let cle = a.id + "|" + a.url
+            if e == "expiree" { expirees.insert(cle); e = "morte" } else { expirees.remove(cle) }
+            vues[cle] = Date()
             if let ap = appli, ap.parId(a.id)?.annonce == a.url {
-                // « Disparue » seulement après deux vérifications d'affilée qui le disent (pas sur un seul faux pas).
-                let cle = a.id + "|" + a.url
-                if e == "morte" && !doutes.contains(cle) { doutes.insert(cle); vues[cle] = Date().addingTimeInterval(-VerifAnnonces.intervalle + 120) }
-                else if e == "morte", ap.annoncesMortes[a.id] != a.url { ap.annoncesMortes[a.id] = a.url }
+                // « Disparue » seulement après deux vérifications d'affilée qui le disent (pas sur un seul faux pas) :
+                // la seconde a lieu deux minutes et demie plus tard.
+                if e == "morte" && !doutes.contains(cle) {
+                    doutes.insert(cle); vues[cle] = Date().addingTimeInterval(-VerifAnnonces.intervalle + 120)
+                    let id = a.id
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 150) { [weak self] in
+                        if let x = self?.appli?.parId(id), x.annonce == a.url { self?.verifierMaintenant(x) }
+                    }
+                }
+                else if e == "morte" {
+                    if ap.annoncesMortes[a.id] != a.url { ap.annoncesMortes[a.id] = a.url }
+                    // supprimée sur Le Bon Coin (et absente de « Mes annonces ») : l'article passe en Retiré
+                    if let x = ap.parId(a.id) { ap.annonceSupprimee(x) }
+                }
                 if e == "vivante" { doutes.remove(cle) }
                 if e == "vivante", ap.annoncesMortes[a.id] != nil { ap.annoncesMortes[a.id] = nil }
             }
@@ -123,8 +137,11 @@ final class VerifAnnonces: NSObject, WKNavigationDelegate {
       // de la page (des « annonces similaires » peuvent contenir « n'est plus disponible »).
       if (/\\/ad\\//.test(location.pathname) && (document.querySelector("[data-qa-id='adview_title'], [data-qa-id='adview_price'], [data-qa-id='adview_spotlight_description_container']") || /modifier l.annonce|mettre en pause/.test(t))) return "vivante";
       var haut = t.slice(0, 3000);
-      if (/cette annonce est desactivee|annonce n.est plus (disponible|en ligne)|cette annonce a expire|annonce introuvable/.test(haut)) return "morte";
+      if (/cette annonce a expire/.test(haut)) return "expiree";
+      if (/cette annonce est desactivee|annonce n.est plus (disponible|en ligne)|annonce introuvable|page introuvable/.test(haut)) return "morte";
       if (/\\/ad\\//.test(location.pathname) && (document.querySelector("h1") || /\\d\\s?€/.test(t))) return "vivante";
+      // Le lien d'une annonce supprimée peut renvoyer ailleurs (accueil, liste d'une catégorie) : plus de page d'annonce.
+      if (!/\\/ad\\//.test(location.pathname) && /leboncoin\\.fr$/.test(location.hostname) && t.length > 200) return "morte";
       return "";
     })()
     """
