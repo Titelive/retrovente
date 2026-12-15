@@ -443,7 +443,7 @@ final class Fenetre: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDeleg
         var rubriques: NSView = pile(boutons, espace: 4)
         boutonApparence = Bouton(symbole: "circle.lefthalf.filled", titre: nil, aide: "") { [weak self] in self?.basculerApparence(nil) }
         boutonApparence.ajouterMenu { [weak self] in self?.menuApparence() ?? NSMenu() }
-        boutonApparence.bulle = true   // bouton clair / sombre : toujours dans sa bulle ronde (règle de toutes les apps Titelive)
+        boutonApparence.bulle = true   // bouton clair / sombre : toujours dans sa capsule en verre « icône | chevron » (règle de toutes les apps Titelive)
         appliquerApparence()
         cloche = Cloche(fenetre: self)
         var droite: NSView = pile([cloche.bouton, boutonApparence, precedent, suivant, recharger], espace: 2)

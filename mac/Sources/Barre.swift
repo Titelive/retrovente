@@ -84,14 +84,14 @@ final class Bouton: NSView {
     required init?(coder: NSCoder) { fatalError() }
 
     private func majCouleurs() {
-        chevron?.contentTintColor = bulle ? teinteBulle : .secondaryLabelColor
+        chevron?.contentTintColor = bulle ? Charte.texte : .secondaryLabelColor
         if Charte.verre {
             // Onglet affiché : pastille bleue pleine, texte et icône blancs. Les autres : texte encre (blanc en sombre), icône bleue.
-            icone.contentTintColor = actif ? .white : Charte.iconeVerre
+            icone.contentTintColor = actif ? .white : bulle ? Charte.texte : Charte.iconeVerre
             texte?.textColor = actif ? .white : Charte.texteVerre
             texte?.font = Charte.police(13, actif ? .bold : .semibold)
         } else {
-            icone.contentTintColor = actif ? Charte.orClair : Charte.or
+            icone.contentTintColor = actif ? Charte.orClair : bulle ? Charte.texte : Charte.or
             texte?.textColor = actif ? Charte.orClair : Charte.encre
         }
     }
@@ -104,15 +104,23 @@ final class Bouton: NSView {
             let c = NSBezierPath(ovalIn: r.insetBy(dx: -0.75, dy: -0.75)); c.lineWidth = 1.5; c.stroke()
         }
     }
-    /// Bulle ronde permanente (bouton clair / sombre) : capsule à la couleur de l'icône, qui suit le clair et le sombre.
-    var bulle = false { didSet { majCouleurs(); needsDisplay = true } }
-    private var teinteBulle: NSColor { Charte.verre ? Charte.iconeVerre : Charte.or }
+    /// Bulle permanente du bouton clair / sombre : capsule en verre « icône | chevron », fine bordure claire,
+    /// icône et chevron à la couleur du texte (modèle choisi par Titelive le 15/12/2026, commun à toutes les apps).
+    var bulle = false { didSet { if bulle { pile.spacing = 13; pile.edgeInsets = NSEdgeInsets(top: 0, left: 12, bottom: 0, right: 11) }; majCouleurs(); needsDisplay = true } }
     private func dessinerFond() {
         if bulle && !actif {
             let r = bounds.insetBy(dx: 0.5, dy: 0.5)
             let forme = NSBezierPath(roundedRect: r, xRadius: r.height / 2, yRadius: r.height / 2)
-            teinteBulle.withAlphaComponent(appui ? 0.3 : survol && disponible ? 0.22 : 0.14).setFill(); forme.fill()
-            teinteBulle.withAlphaComponent(0.4).setStroke(); forme.lineWidth = 1; forme.stroke()
+            let verre = Charte.verre ? Charte.voileVerre : NSColor.white.withAlphaComponent(0.06)
+            verre.setFill(); forme.fill()
+            if appui || (survol && disponible) { Bouton.voile.withAlphaComponent(appui ? 0.12 : 0.06).setFill(); forme.fill() }
+            Bouton.voile.withAlphaComponent(Charte.verre ? 0.16 : 0.2).setStroke(); forme.lineWidth = 1; forme.stroke()
+            // Fine barre verticale entre l'icône et le chevron
+            if let c = chevron {
+                let x = (pile.frame.minX + c.frame.minX - pile.spacing / 2).rounded() + 0.5
+                let trait = NSBezierPath(); trait.move(to: NSPoint(x: x, y: bounds.midY - 8)); trait.line(to: NSPoint(x: x, y: bounds.midY + 8))
+                Bouton.voile.withAlphaComponent(0.3).setStroke(); trait.lineWidth = 1; trait.stroke()
+            }
             return
         }
         let fond: NSColor? = actif ? (Charte.verre ? Charte.or.withAlphaComponent(appui ? 0.85 : 1) : Charte.or.withAlphaComponent(appui ? 0.26 : 0.18))
