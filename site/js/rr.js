@@ -1,3 +1,5 @@
+/* Capsule du bouton clair / sombre, commune à tous les sites Titelive */
+(function(){if(document.getElementById("ct-js"))return;var b=(document.currentScript&&document.currentScript.src||"").replace(/[^\/]*$/,"");var s=document.createElement("script");s.id="ct-js";s.src=b+"capsule-theme.js?v=3";s.defer=true;(document.head||document.documentElement).appendChild(s)})();
 /* RetroRevente : thème clair/sombre, barre de lecture, retour en haut, apparitions et micro-interactions. */
 (function () {
   var d = document, html = d.documentElement, calme = matchMedia("(prefers-reduced-motion: reduce)").matches || html.classList.contains("sans-anim");
