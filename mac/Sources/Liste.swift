@@ -309,7 +309,7 @@ struct Grille: View {
         .onChange(of: appli.articles) { _ in appli.majIdees() }
     }
 
-    /// Trier, Grouper, la présentation, Composer un lot et Actualiser (en-tête du Mac, bande qui défile sur iPhone).
+    /// Trier, Grouper, la présentation, Composer un lot (en-tête du Mac, bande qui défile sur iPhone), et Actualiser sur iPhone.
     @ViewBuilder private var commandes: some View {
         // Trier, Grouper et la présentation (tuiles ou liste) : trois commandes bien visibles, comme sur le site.
         Menu {
@@ -330,8 +330,12 @@ struct Grille: View {
         if !(filtre == nil || filtre == "en_vente") || appli.articles.filter({ appli.libre($0) && $0.statut != "retire" }).count < 2 {
             Button { appli.commencerChoix() } label: { Label("Composer un lot", systemImage: "shippingbox") }.boutonVerre().disabled(appli.choix != nil)
         }
+        #if os(iOS)
+        // Sur Mac, le ↻ de la barre de la fenêtre (⌘R) fait déjà tout actualiser et tourne pendant l'actualisation :
+        // pas de second bouton ici. Sur iPhone, il n'y a pas cette barre, on le garde.
         Button { Task { await appli.toutActualiser() } } label: { BoutonActualiser(actif: appli.actualise > 0 || appli.releveEnCours) }
             .boutonVerre().help(appli.actualise > 0 ? "Actualisation en cours…" : appli.releveEnCours ? "Relecture de tes annonces Le Bon Coin et eBay…" : "Tout actualiser : articles, vues, favoris, prix, statuts et messages (⌘R)")
+        #endif
     }
 
     /// Carte avec ce qu'elle affiche déjà calculé : elle n'observe plus toute l'app, et n'est redessinée que si
