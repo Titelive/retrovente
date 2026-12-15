@@ -84,6 +84,7 @@ final class Bouton: NSView {
     required init?(coder: NSCoder) { fatalError() }
 
     private func majCouleurs() {
+        chevron?.contentTintColor = bulle ? teinteBulle : .secondaryLabelColor
         if Charte.verre {
             // Onglet affiché : pastille bleue pleine, texte et icône blancs. Les autres : texte encre (blanc en sombre), icône bleue.
             icone.contentTintColor = actif ? .white : Charte.iconeVerre
@@ -103,7 +104,17 @@ final class Bouton: NSView {
             let c = NSBezierPath(ovalIn: r.insetBy(dx: -0.75, dy: -0.75)); c.lineWidth = 1.5; c.stroke()
         }
     }
+    /// Bulle ronde permanente (bouton clair / sombre) : capsule à la couleur de l'icône, qui suit le clair et le sombre.
+    var bulle = false { didSet { majCouleurs(); needsDisplay = true } }
+    private var teinteBulle: NSColor { Charte.verre ? Charte.iconeVerre : Charte.or }
     private func dessinerFond() {
+        if bulle && !actif {
+            let r = bounds.insetBy(dx: 0.5, dy: 0.5)
+            let forme = NSBezierPath(roundedRect: r, xRadius: r.height / 2, yRadius: r.height / 2)
+            teinteBulle.withAlphaComponent(appui ? 0.3 : survol && disponible ? 0.22 : 0.14).setFill(); forme.fill()
+            teinteBulle.withAlphaComponent(0.4).setStroke(); forme.lineWidth = 1; forme.stroke()
+            return
+        }
         let fond: NSColor? = actif ? (Charte.verre ? Charte.or.withAlphaComponent(appui ? 0.85 : 1) : Charte.or.withAlphaComponent(appui ? 0.26 : 0.18))
             : appui ? Bouton.voile.withAlphaComponent(0.14) : survol && disponible ? Bouton.voile.withAlphaComponent(0.08) : nil
         guard let f = fond else { return }
@@ -175,6 +186,7 @@ final class Bouton: NSView {
         pile.spacing = 3
         pile.addArrangedSubview(c)
         chevron = c
+        majCouleurs()
     }
     private func ouvrirMenu() {
         guard let m = fabriqueMenu?() else { return }
