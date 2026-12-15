@@ -319,6 +319,15 @@ final class Messagerie: NSObject, ObservableObject, WKNavigationDelegate {
         NSLog("RetroRevente messagerie : diagnostic %@ (%d conversations)", raison, conversations.count)
     }
 
+    /// Fil d'une conversation lu en coulisses, sans l'ouvrir dans l'app (ni réponse IA proposée) : sert à savoir si
+    /// l'article d'une annonce disparue a été vendu. Rien si une conversation est ouverte ou si une réponse part.
+    func lireFilEnFond(_ c: ConversationLbc) async -> FilLbc? {
+        guard ouverte == nil, !autoEnCours else { return nil }
+        guard let r = await appel("return await window.rrMessagerie.ouvrir(cle, lignes);", ["cle": c.cle, "lignes": c.lignes]),
+              r["erreur"] == nil, r["absent"] == nil else { return nil }
+        return purger(FilLbc(r))
+    }
+
     /// Le dernier clic gagne : une conversation se choisit même pendant le chargement d'une autre ou pendant que l'IA réfléchit.
     private var jetonOuverture = 0, jetonIA = 0
     func ouvrir(_ c: ConversationLbc) async {
