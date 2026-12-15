@@ -11,14 +11,14 @@ import Foundation
 enum SignalVente: String { case accepte, vendu, annule, livre }
 
 extension Appli {
-    private static let cleSignaux = "signauxVente", cleAutoReserves = "reservesAuto"
+    private static let cleSignaux = "signauxVente", cleAutoReserves = "reservesAuto", cleLotsAcheteurs = "lotsAcheteurs"
 
     /// Signal le plus récent d'un texte de messagerie (aperçu de la conversation ou message automatique).
     static func signal(_ texte: String) -> SignalVente? {
         let t = texte.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: Locale(identifier: "fr_FR"))
         if t.range(of: #"colis (a ete |est )?livre|a confirme la reception|reception (du colis )?confirmee|commande (a ete )?livree|objet (a ete )?livre"#, options: .regularExpression) != nil { return .livre }
         if t.range(of: #"offre (a ete )?(refusee|expiree|annulee)|transaction annulee|vente (a ete |est )?annulee|achat annule|(l'acheteur|commande) a (ete )?annule"#, options: .regularExpression) != nil { return .annule }
-        if t.range(of: #"^\s*vendu\b|vous avez vendu|(a ete|est) vendue?\b|article vendu|objet vendu|paiement (a ete )?(effectue|recu|valide|confirme)|vous avez recu (un|le) paiement|achat (a ete )?confirme|transaction (confirmee|terminee)|vente (confirmee|conclue)"#, options: .regularExpression) != nil { return .vendu }
+        if t.range(of: #"^\s*vendu\b|vous avez vendu|(a ete|est) vendue?\b|article vendu|objet vendu|paiement (a ete )?(effectue|recu|valide|confirme)|vous avez recu (un|le) paiement|achat (a ete )?confirme|transaction (confirmee|terminee)|vente (confirmee|conclue)|^\s*commande (a ete )?envoyee"#, options: .regularExpression) != nil { return .vendu }
         if t.range(of: #"offre (a ete )?acceptee|vous avez accepte (l'|son |cette )?offre"#, options: .regularExpression) != nil { return .accepte }
         return nil
     }
@@ -66,42 +66,104 @@ extension Appli {
         traiterSignal(cle: cle, texteAnnonce: texte, message: objet)
     }
 
+    /// Achat groupé : l'acheteur a mis plusieurs de tes annonces dans un même panier. La conversation s'appelle alors
+    /// « Lot de 2 articles » et ne nomme aucun jeu. On retrouve les N articles à vendre, chacun avec son annonce Le Bon Coin,
+    /// dont les prix font ensemble le prix du lot (celui affiché avec le lot, sinon celui du message) ; rien si plusieurs
+    /// combinaisons collent. Une fois trouvés, ils restent attachés à la conversation (offre acceptée, vendu, livré).
+    func articlesLotAcheteur(cle: String, texte: String, message: String, statuts: [String]) -> [Article]? {
+        let t = texte.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: nil).replacingOccurrences(of: #"[\s\x{202F}\x{00A0}]+"#, with: " ", options: .regularExpression)
+        guard let r = t.range(of: #"lot de (\d{1,2}) articles?"#, options: .regularExpression) else { return nil }
+        if let ids = (UserDefaults.standard.dictionary(forKey: Appli.cleLotsAcheteurs) as? [String: [String]])?[cle] {
+            let l = ids.compactMap { parId($0) }.filter { statuts.contains($0.statut) }
+            return l.isEmpty ? nil : l
+        }
+        guard let n = Int(t[r].filter(\.isNumber)), n >= 2, n <= 5 else { return nil }
+        // Prix du lot : « Lot de 2 articles 45 € » dans l'encadré, puis le montant du message (« Recevez 45,00 € »).
+        var prix: [Double] = []
+        for x in [String(t[r.upperBound...].prefix(40)), message] {
+            if let m = x.range(of: #"\d{1,5}(?:[.,]\d{1,2})?\s?€"#, options: .regularExpression),
+               let v = Double(x[m].filter { $0.isNumber || $0 == "," || $0 == "." }.replacingOccurrences(of: ",", with: ".")), v > 0 { prix.append(v) }
+        }
+        let candidats = articles.filter { statuts.contains($0.statut) && !$0.estLot && !$0.annonce.isEmpty && ($0.prixDemande ?? 0) > 0 }
+        guard candidats.count >= n, candidats.count <= 30 else { return nil }
+        for total in prix {
+            var trouves: [[Article]] = []
+            func chercher(_ debut: Int, _ choisis: [Article], _ somme: Double) {
+                if trouves.count > 1 || somme > total + 0.5 { return }
+                if choisis.count == n { if abs(somme - total) <= 0.5 { trouves.append(choisis) }; return }
+                guard debut < candidats.count else { return }
+                for k in debut..<candidats.count { chercher(k + 1, choisis + [candidats[k]], somme + (candidats[k].prixDemande ?? 0)) }
+            }
+            chercher(0, [], 0)
+            if trouves.count == 1, let l = trouves.first {
+                var d = UserDefaults.standard.dictionary(forKey: Appli.cleLotsAcheteurs) as? [String: [String]] ?? [:]
+                d[cle] = l.map(\.id); UserDefaults.standard.set(d, forKey: Appli.cleLotsAcheteurs)
+                return l
+            }
+        }
+        return nil
+    }
+
+    /// Prix de vente d'un achat groupé réparti au prorata des prix demandés (comme le serveur pour un lot), au centime près.
+    static func repartir(_ total: Double, _ l: [Article]) -> [Double] {
+        let c = Int((total * 100).rounded()), poids = l.map { max($0.prixDemande ?? 1, 0.01) }, tot = poids.reduce(0, +)
+        var parts = poids.map { Int((Double(c) * $0 / tot).rounded(.down)) }
+        var reste = c - parts.reduce(0, +)
+        let ordre = poids.indices.sorted { poids[$0] > poids[$1] }
+        var k = 0
+        while reste > 0 { parts[ordre[k % ordre.count]] += 1; reste -= 1; k += 1 }
+        return parts.map { Double($0) / 100 }
+    }
+
     private func traiterSignal(cle: String, texteAnnonce: String, message: String) {
         guard etat == .connecte, ProcessInfo.processInfo.environment["RR_DEMO"] == nil,
               let s = Appli.signal(message.components(separatedBy: "\n").first ?? message) else { return }
         var faits = UserDefaults.standard.dictionary(forKey: Appli.cleSignaux) as? [String: String] ?? [:]
         guard faits[cle] != s.rawValue else { return }
         var reserves = UserDefaults.standard.dictionary(forKey: Appli.cleAutoReserves) as? [String: String] ?? [:]
-        guard let a = articlePour(texteAnnonce, statuts: s == .livre ? ["vendu", "envoye"] : ["en_vente", "reserve"]) else { return }
-        faits[cle] = s.rawValue; UserDefaults.standard.set(faits, forKey: Appli.cleSignaux)
+        let statuts = s == .livre ? ["vendu", "envoye"] : ["en_vente", "reserve"]
+        let cibles: [Article]
+        if let a = articlePour(texteAnnonce, statuts: statuts) { cibles = [a] }
+        else if let l = articlesLotAcheteur(cle: cle, texte: texteAnnonce, message: message, statuts: statuts) { cibles = l }
+        else { return }
         let prix = message.range(of: #"(\d{1,3}(?:[  ]\d{3})*|\d+)(?:,\d{2})?\s?€"#, options: .regularExpression)
             .flatMap { Double(message[$0].replacingOccurrences(of: #"[^\d,]"#, with: "", options: .regularExpression).replacingOccurrences(of: ",", with: ".")) }
-        var corps: [String: Any] = [:], titre = "", texte = ""
+        // Articles à changer, chacun avec son nouveau statut (et son prix de vente).
+        var envois: [(a: Article, corps: [String: Any])] = []
+        let groupe = cibles.count > 1, nom = groupe ? cibles.map { "« \($0.titre) »" }.joined(separator: " et ") : "« \(cibles[0].titre) »"
+        var titre = "", texte = ""
         switch s {
         case .vendu:
-            corps = ["statut": "vendu", "remise": "envoi"]
-            if a.prixVente == nil, let p = prix ?? a.prixDemande { corps["prixVente"] = p }
-            titre = "Vendu !"; texte = "« \(a.titre) » est passé en Vendu" + ((prix ?? a.prixDemande).map { " à " + Libelles.prix($0) } ?? "") + ", d'après ta messagerie Le Bon Coin."
-            reserves[a.id] = nil
+            let total: Double? = prix ?? (groupe ? Optional(cibles.compactMap(\.prixDemande).reduce(0, +)) : cibles[0].prixDemande)
+            let parts = groupe ? total.map { Appli.repartir($0, cibles) } : nil
+            for (i, a) in cibles.enumerated() {
+                var corps: [String: Any] = ["statut": "vendu", "remise": "envoi"]
+                if let p = parts?[i] ?? (a.prixVente == nil ? total : nil) { corps["prixVente"] = p }
+                envois.append((a, corps)); reserves[a.id] = nil
+            }
+            titre = "Vendu !"
+            texte = groupe ? "\(nom) sont passés en Vendu, vendus ensemble" + (total.map { " à " + Libelles.prix($0) } ?? "") + " (achat groupé), d'après ta messagerie Le Bon Coin."
+                : "\(nom) est passé en Vendu" + (total.map { " à " + Libelles.prix($0) } ?? "") + ", d'après ta messagerie Le Bon Coin."
         case .accepte:
-            guard a.statut == "en_vente" else { return }
-            corps = ["statut": "reserve"]; reserves[a.id] = cle
-            titre = "Article réservé"; texte = "« \(a.titre) » est passé en Réservé : offre acceptée, l'acheteur doit encore payer."
+            for a in cibles where a.statut == "en_vente" { envois.append((a, ["statut": "reserve"])); reserves[a.id] = cle }
+            titre = groupe ? "Articles réservés" : "Article réservé"
+            texte = "\(nom) " + (groupe ? "sont passés" : "est passé") + " en Réservé : offre acceptée, l'acheteur doit encore payer."
         case .livre:
-            corps = ["statut": "recu"]
-            titre = "Colis livré"; texte = "« \(a.titre) » est passé en Reçu : le colis est arrivé chez l'acheteur."
+            for a in cibles { envois.append((a, ["statut": "recu"])) }
+            titre = "Colis livré"; texte = "\(nom) " + (groupe ? "sont passés" : "est passé") + " en Reçu : le colis est arrivé chez l'acheteur."
         case .annule:
-            guard a.statut == "reserve", reserves[a.id] == cle else { return }
-            corps = ["statut": "en_vente"]; reserves[a.id] = nil
-            titre = "De nouveau en vente"; texte = "« \(a.titre) » repasse En vente : l'offre a expiré ou a été refusée."
+            for a in cibles where a.statut == "reserve" && reserves[a.id] == cle { envois.append((a, ["statut": "en_vente"])); reserves[a.id] = nil }
+            titre = "De nouveau en vente"; texte = "\(nom) " + (groupe ? "repassent" : "repasse") + " En vente : l'offre a expiré ou a été refusée."
         }
+        guard !envois.isEmpty else { return }
+        faits[cle] = s.rawValue; UserDefaults.standard.set(faits, forKey: Appli.cleSignaux)
         UserDefaults.standard.set(reserves, forKey: Appli.cleAutoReserves)
         Task {
             do {
-                _ = try await API.json("PUT", "/api/objets/\(a.id)", ["objet": corps])
+                for e in envois { _ = try await API.json("PUT", "/api/objets/\(e.a.id)", ["objet": e.corps]) }
                 await recharger()
-                noter(titre, texte, symbole: s == .vendu ? "eurosign.circle.fill" : s == .livre ? "shippingbox.fill" : s == .accepte ? "clock.badge.checkmark" : "arrow.uturn.backward", cible: .article, article: a.id)
-                if s == .vendu { fete = a.titre; DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in self?.fete = nil } }
+                noter(titre, texte, symbole: s == .vendu ? "eurosign.circle.fill" : s == .livre ? "shippingbox.fill" : s == .accepte ? "clock.badge.checkmark" : "arrow.uturn.backward", cible: .article, article: envois[0].a.id)
+                if s == .vendu { fete = groupe ? "Achat groupé" : envois[0].a.titre; DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in self?.fete = nil } }
             } catch {
                 var f = UserDefaults.standard.dictionary(forKey: Appli.cleSignaux) as? [String: String] ?? [:]
                 f[cle] = nil; UserDefaults.standard.set(f, forKey: Appli.cleSignaux)   // réessayé au prochain passage
