@@ -615,7 +615,7 @@ final class Appli: ObservableObject {
             else if complet { verif.appli = self; verif.verifierMaintenant(a) }
         }
     }
-    /// Annonce supprimée sur Le Bon Coin : sa page est désactivée (vu deux fois d'affilée, pas expirée) et elle n'est plus
+    /// Annonce supprimée sur Le Bon Coin (et pas vendue : voir ses conversations) : sa page est désactivée (vu deux fois d'affilée, pas expirée) et elle n'est plus
     /// dans « Mes annonces » lue en entier il y a moins de 2 h. L'article (ou le lot) passe tout seul en Retiré ; les jeux
     /// d'un lot gardent leur statut et restent en vente à l'unité. Rien ne bouge s'il est réservé (vente en cours) ou
     /// encore en ligne sur eBay.
@@ -626,6 +626,16 @@ final class Appli: ObservableObject {
               !retraitsEnCours.contains(a.id) else { return }
         retraitsEnCours.insert(a.id)
         Task { @MainActor in
+            // Une annonce vendue disparaît aussi : les conversations de cet article disent si c'est une vente (alors Vendu,
+            // par Ventes.swift) ; un fil illisible remet la décision au prochain relevé.
+            let convs = messagerie.conversations.filter { articlePour($0.lignes.joined(separator: " "))?.id == a.id }.prefix(3)
+            for c in convs {
+                guard let f = await messagerie.lireFilEnFond(c) else { retraitsEnCours.remove(a.id); return }
+                if Appli.venteDansFil(f) {
+                    signauxFil(f); retraitsEnCours.remove(a.id); return
+                }
+            }
+            guard parId(a.id)?.statut == "en_vente" else { retraitsEnCours.remove(a.id); return }
             await changerStatut(a, "retire")
             retraitsEnCours.remove(a.id)
             guard parId(a.id)?.statut == "retire" else { return }
