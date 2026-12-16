@@ -962,12 +962,14 @@ struct Fiche: View {
                     }.frame(minWidth: 430, maxWidth: .infinity)
                     VStack(spacing: 12) {
                         BlocCote(appli: appli, article: $article, original: $original, compact: true)
+                        if !article.vendu { blocEbay }
                         blocNotes
                     }.frame(minWidth: 400, maxWidth: .infinity)
                 }
             } else {
                 blocArticle
                 blocPrix
+                if !article.vendu { blocEbay }
                 BlocCote(appli: appli, article: $article, original: $original, compact: true)
                 BlocStats(appli: appli, releve: appli.releve, article: article)
             }
@@ -1047,6 +1049,76 @@ struct Fiche: View {
                 }
             }
     }
+
+    /// Vente sur eBay : achat immédiat (au prix demandé) ou enchère (prix de départ, durée, achat immédiat facultatif).
+    /// Le bouton ouvre la mise en vente eBay dans l'app : ebay.js remplit tout, format compris ; la publication reste à toi.
+    private var blocEbay: some View {
+        bloc("Vente sur eBay", "cart") {
+            Picker("", selection: $article.formatEbay) {
+                Text("Achat immédiat").tag("fixe")
+                Text("Enchère").tag("enchere")
+            }
+            .pickerStyle(.segmented).labelsHidden()
+            if article.formatEbay == "enchere" {
+                RangeeAdaptee(alignement: .bottom, espacement: 14, colonnes: 3) {
+                    champ("Prix de départ") { prix($article.departEbay) }
+                    champ("Durée") {
+                        Picker("", selection: $article.dureeEbay) { ForEach([1, 3, 5, 7, 10], id: \.self) { Text("\($0) jour\($0 > 1 ? "s" : "")").tag($0) } }
+                            .labelsHidden().frame(maxWidth: 110)
+                    }
+                    champ("Achat immédiat (facultatif)") { prix($article.immediatEbay) }
+                }
+                Text(texteEnchere).font(.callout).foregroundStyle(Color.rrDoux).fixedSize(horizontal: false, vertical: true)
+                if let d = article.departEbay ?? article.prixDemande, let i = article.immediatEbay, i < d * 1.3 {
+                    Label { Text("eBay demande un **prix d'achat immédiat** au moins **30 % au-dessus** du prix de départ (ici **\(Libelles.prix((d * 1.3).rounded(.up)))** ou plus).") } icon: { Image(systemName: "exclamationmark.triangle.fill") }
+                        .font(.callout).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
+                }
+            } else {
+                Group {
+                    if article.prixDemande == nil { Text("Mis en vente au **prix demandé** : indique-le dans **Prix**.") }
+                    else if article.prixFerme { Text("Mis en vente à **\(Libelles.prix(article.prixDemande))**, **prix ferme**.") }
+                    else { Text("Mis en vente à **\(Libelles.prix(article.prixDemande))** ; les offres trop basses (sous **85 %**) sont **refusées toutes seules**.") }
+                }
+                    .font(.callout).foregroundStyle(Color.rrDoux).fixedSize(horizontal: false, vertical: true)
+            }
+            #if os(macOS)
+            HStack {
+                Spacer()
+                if let u = URL(string: article.annonceEbay), !article.annonceEbay.isEmpty {
+                    Button { NSWorkspace.shared.open(u) } label: { Label("Voir l'annonce eBay", systemImage: "arrow.up.right.square") }.boutonVerre()
+                } else {
+                    Button { Task { await mettreSurEbay() } } label: { Label(article.formatEbay == "enchere" ? "Lancer l'enchère sur eBay" : "Mettre en vente sur eBay", systemImage: "paperplane") }
+                        .boutonVerre(principal: true)
+                        .disabled(enCours || article.statut != "en_vente" || (article.formatEbay == "fixe" ? article.prixDemande == nil : (article.departEbay ?? article.prixDemande) == nil))
+                        .help("Enregistre la fiche, puis ouvre eBay dans l'app : titre, état, format, prix, description et photos se remplissent. Tu relis et tu cliques toi-même « Mettre en vente ».")
+                }
+            }
+            #endif
+        }
+    }
+    private var texteEnchere: AttributedString {
+        let d = article.departEbay ?? article.prixDemande
+        var t = "Enchère de **\(article.dureeEbay) jour\(article.dureeEbay > 1 ? "s" : "")**"
+        t += d.map { " à partir de **\(Libelles.prix($0))**" } ?? ""
+        if article.departEbay == nil, d != nil { t += " (le prix demandé)" }
+        if let i = article.immediatEbay { t += ", ou **\(Libelles.prix(i))** tout de suite avec l'**achat immédiat**" }
+        return (try? AttributedString(markdown: t + ".")) ?? AttributedString(t)
+    }
+    #if os(macOS)
+    /// Enregistre la fiche si besoin, dit à ebay.js quel article mettre en vente, puis ouvre « Commencer votre annonce ».
+    private func mettreSurEbay() async {
+        if article != original || article.id.isEmpty {
+            enCours = true; defer { enCours = false }
+            guard let n = await appli.enregistrer(article) else { return }
+            article = n; original = n
+        }
+        Stockage.partage.ecrire(["aDeposerEbay": ["id": article.id, "at": (Date().timeIntervalSince1970 * 1000).rounded()]])
+        let t = String((article.titreAnnonce.isEmpty ? article.titre : article.titreAnnonce).prefix(80))
+        var c = URLComponents(string: "https://www.ebay.fr/sl/prelist/suggest")!
+        c.queryItems = [URLQueryItem(name: "title", value: t)]
+        if let u = c.url { appli.fenetre?.ouvrir(u) }
+    }
+    #endif
 
     private func blocAnnonce(etire: Bool) -> some View {
             bloc("Annonce Le Bon Coin", "text.alignleft", etire: etire) {
