@@ -115,6 +115,8 @@ struct Article: Identifiable, Hashable {
     var lotsAEffacer: [LotAEffacer] = []    // article vendu : les lots qui le proposent encore en ligne
     var defauts: [Defaut] = []              // défauts vus par l'IA sur les photos : ils baissent l'état et la cote
     var prixFerme = false                   // prix non négociable : dit dans l'annonce, offres écartées (voir OffresEcartees.swift)
+    // Format de vente eBay : « fixe » (achat immédiat, par défaut) ou « enchere » (prix de départ, durée, achat immédiat facultatif).
+    var formatEbay = "fixe", departEbay: Double? = nil, dureeEbay = 7, immediatEbay: Double? = nil
 
     init() {}
     init(_ d: [String: Any]) {
@@ -147,6 +149,8 @@ struct Article: Identifiable, Hashable {
         stats = Article.lireStats(d)
         defauts = (d["defauts"] as? [[String: Any]] ?? []).compactMap(Defaut.init)
         prixFerme = d["prixFerme"] as? Bool ?? false
+        formatEbay = t("formatEbay") == "enchere" ? "enchere" : "fixe"
+        departEbay = n("departEbay"); immediatEbay = n("immediatEbay"); dureeEbay = (d["dureeEbay"] as? NSNumber)?.intValue ?? 7
         lotsAEffacer = (d["lotsAEffacer"] as? [[String: Any]] ?? []).compactMap { e in
             guard let i = e["id"] as? String, !i.isEmpty else { return nil }
             return LotAEffacer(id: i, titre: e["titre"] as? String ?? "", annonce: e["annonce"] as? String ?? "",
@@ -181,7 +185,8 @@ struct Article: Identifiable, Hashable {
         return ["titre": titre, "categorie": categorie, "plateforme": plateforme, "region": region, "etat": etat, "contenu": contenu,
                 "prixAchat": p(prixAchat), "prixDemande": p(prixDemande), "prixVente": p(prixVente), "frais": p(frais),
                 "statut": statut, "titreAnnonce": titreAnnonce, "texteAnnonce": texteAnnonce, "annonce": annonce, "notes": notes, "ia": ia,
-                "remise": remise, "cote": cote?.brut ?? NSNull(), "defauts": defauts.map(\.brut), "prixFerme": prixFerme, "photos": photos.map { ["id": $0.id, "legende": $0.legende] }]
+                "remise": remise, "cote": cote?.brut ?? NSNull(), "defauts": defauts.map(\.brut), "prixFerme": prixFerme,
+                "formatEbay": formatEbay, "departEbay": p(departEbay), "dureeEbay": dureeEbay, "immediatEbay": p(immediatEbay), "photos": photos.map { ["id": $0.id, "legende": $0.legende] }]
     }
     var publiee: Bool { !annonce.isEmpty }
     var sousTitre: String { [plateforme, region].filter { !$0.isEmpty }.joined(separator: " · ") }

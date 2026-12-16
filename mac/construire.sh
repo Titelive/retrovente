@@ -2,7 +2,7 @@
 # Fabrique RetroRevente.app (Mac Apple Silicon et Intel, macOS 12 ou plus) sans projet Xcode :
 # il suffit des outils en ligne de commande d'Apple (xcode-select --install). GitHub le fait tout seul (.github/workflows/mac.yml).
 #   sh mac/construire.sh            → mac/build/RetroRevente.app et mac/build/RetroRevente-mac.zip
-# L'extension est embarquée telle quelle (commun.js, lbc.js, appli.js, popup) : une modification de l'extension
+# L'extension est embarquée telle quelle (commun.js, lbc.js, ebay.js, appli.js, popup) : une modification de l'extension
 # est reprise au prochain build de l'app.
 set -eu
 cd "$(dirname "$0")/.."
@@ -26,7 +26,7 @@ sed -e "s/__VERSION__/$VERSION/" -e "s/__BUILD__/$BUILD/" mac/Info.plist > "$APP
 plutil -lint "$APP/Contents/Info.plist" >/dev/null
 
 # Extension embarquée (mêmes fichiers que pour Safari, Chrome, Firefox) et pont vers l'app.
-cp extension/manifest.json extension/commun.js extension/lbc.js extension/stats.js extension/stats-page.js extension/appli.js extension/popup.html extension/popup.js "$APP/Contents/Resources/extension/"
+cp extension/manifest.json extension/commun.js extension/lbc.js extension/ebay.js extension/stats.js extension/stats-page.js extension/appli.js extension/popup.html extension/popup.js "$APP/Contents/Resources/extension/"
 cp -R extension/img extension/icones extension/polices "$APP/Contents/Resources/extension/"
 cp mac/pont.js mac/cookies.js mac/bloqueur.json "$APP/Contents/Resources/"
 

@@ -61,6 +61,8 @@ function nettoyer(v, avant) {
     prixAchat: prix(v.prixAchat), prixDemande: prix(v.prixDemande), prixVente: prix(v.prixVente), frais: prix(v.frais),
     // Prix non négociable : dit dans l'annonce, et toute offre reçoit une réponse automatique (app Mac).
     prixFerme: v.prixFerme === true || v.prixFerme === "oui",
+    // Format de vente eBay : prix fixe (par défaut, rien n'est gardé) ou enchère (prix de départ, durée, achat immédiat).
+    ...venteEbay(v),
     statut,
     dateMiseEnVente: jour(v.dateMiseEnVente) || (avant && avant.dateMiseEnVente) || auj,
     dateVente: ["vendu", "envoye", "recu"].includes(statut) ? (jour(v.dateVente) || (avant && avant.dateVente) || auj) : "",
@@ -91,6 +93,12 @@ function nettoyer(v, avant) {
     // Vues et favoris relevés sur les sites : ils ne s'écrivent que par /api/stats, et suivent le lien de l'annonce.
     ...statsGardees(avant, v),
   };
+}
+export const DUREES_EBAY = [1, 3, 5, 7, 10];
+export function venteEbay(v) {
+  if (v.formatEbay !== "enchere") return {};
+  const d = Number(v.dureeEbay);
+  return { formatEbay: "enchere", departEbay: prix(v.departEbay), dureeEbay: DUREES_EBAY.includes(d) ? d : 7, immediatEbay: prix(v.immediatEbay) };
 }
 function statsGardees(avant, v) {
   const s = avant && garderStats(avant.stats, lien(v.annonce), ebayOuErreur(v.annonceEbay));
@@ -747,7 +755,11 @@ export function annonceEbay(v, base) {
   return {
     titre: titreEbay(base.titre), etat: ETAT_EBAY[v.etat] || "", caracteristiques: car.map(([nom, valeur]) => ({ nom, valeur: String(valeur).slice(0, 65) })),
     description: String(base.description || "").replace(/Remise en main propre ou envoi( soigné)?(, en un seul colis)?\.?/, (m, s, colis) => `Envoi soigné et rapide, avec suivi${colis ? ", en un seul colis" : ""}.`),
-    prix: base.prix, plancher: base.prix != null ? (base.prixFerme ? base.prix : Math.min(base.prix, ia.rond(base.prix * 0.85, true))) : null,
+    ...(v.formatEbay === "enchere"
+      // Enchère : prix de départ (sinon le prix demandé), durée, prix d'achat immédiat facultatif ; pas d'offres à refuser.
+      ? (() => { const depart = v.departEbay != null ? Math.round(v.departEbay) : base.prix, imm = v.immediatEbay != null ? Math.round(v.immediatEbay) : null;
+          return { format: "enchere", depart, duree: DUREES_EBAY.includes(Number(v.dureeEbay)) ? Number(v.dureeEbay) : 7, immediat: imm != null && depart != null && imm > depart ? imm : null, prix: null, plancher: null }; })()
+      : { format: "fixe", prix: base.prix, plancher: base.prix != null ? (base.prixFerme ? base.prix : Math.min(base.prix, ia.rond(base.prix * 0.85, true))) : null }),
   };
 }
 // Lots : les noms des jeux qu'ils contiennent (une annonce « Lot Star Wars : 2 jeux » compte pour 2 jeux).

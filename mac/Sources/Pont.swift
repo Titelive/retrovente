@@ -144,13 +144,17 @@ enum Scripts {
     static let appli = #"if (/^(https:\/\/retrorevente\.fr|http:\/\/(127\.0\.0\.1|localhost)(:\d+)?)\/app\//.test(location.href)) {"#
     // leboncoin.fr : lbc.js une fois la page construite (« document_idle »).
     static let lbc = #"if (/^https:\/\/www\.leboncoin\.fr\//.test(location.href)) {"#
+    // ebay.fr : ebay.js (mise en vente, messagerie), pas dans les navigateurs cachés (__rrNatif).
+    static let ebay = #"if (/^https:\/\/([a-z0-9-]+\.)*ebay\.fr\//.test(location.href) && !window.__rrNatif) {"#
 
     static func pages() -> [WKUserScript] {
         let debut = pont + "\n" + appli + "\n" + Extension.texte("commun.js") + "\n" + Extension.texte("appli.js") + "\n}\n"
         let fin = lbc + "\n" + Extension.texte("commun.js") + "\n" + Extension.texte("lbc.js") + "\n}\n"
+        let finEbay = ebay + "\n" + Extension.texte("commun.js") + "\n" + Extension.texte("ebay.js") + "\n}\n"
         return [
             WKUserScript(source: debut, injectionTime: .atDocumentStart, forMainFrameOnly: true, in: monde),
             WKUserScript(source: fin, injectionTime: .atDocumentEnd, forMainFrameOnly: true, in: monde),
+            WKUserScript(source: finEbay, injectionTime: .atDocumentEnd, forMainFrameOnly: true, in: monde),
         ]
     }
 

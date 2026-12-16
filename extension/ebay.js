@@ -850,13 +850,81 @@
     f.files = dt.files; f.dispatchEvent(new Event("input", { bubbles: true })); f.dispatchEvent(new Event("change", { bubbles: true }));
     return true;
   }
+  /* ===== Format de vente : enchère ou prix fixe (« Achat immédiat ») =====
+     eBay propose le format dans un menu (liste déroulante, ou bouton qui ouvre une liste d'options), puis, pour une
+     enchère : durée, prix de départ et, en option, un prix d'achat immédiat. Chaque champ n'est posé qu'une fois. */
+  var FORMATS = { enchere: /^(format )?(encheres?|vente aux encheres|auction)\b/, fixe: /^(format )?(prix fixe|achat immediat|buy it now|fixed price)\b/ };
+  function optionsVisibles() {
+    return [].filter.call(document.querySelectorAll("[role=option], [role=menuitemradio], [role=menuitem], li[role], .listbox__option"), visibleEl);
+  }
+  // Menu dont les choix sont reconnus par « teste » : <select> natif ou bouton de liste ; renvoie true si la valeur est posée.
+  async function choisirDansMenu(estCeMenu, cible) {
+    var sel = [].filter.call(document.querySelectorAll("select"), function (x) { return !(hote && hote.contains(x)) && !x.disabled && estCeMenu([].map.call(x.options, function (o) { return norm(o.text); })); })[0];
+    if (sel) {
+      var o = [].filter.call(sel.options, function (o) { return cible.test(norm(o.text)); })[0]; if (!o) return false;
+      if (sel.value !== o.value) { sel.focus(); sel.value = o.value; sel.dispatchEvent(new Event("input", { bubbles: true })); sel.dispatchEvent(new Event("change", { bubbles: true })); sel.blur(); }
+      return true;
+    }
+    // Bouton de liste (aria-haspopup / combobox) dont le texte affiché est l'un des choix du menu.
+    var boutons = [].filter.call(document.querySelectorAll("button[aria-haspopup], [role=combobox], button[aria-expanded]"), function (x) { return visibleEl(x) && estCeMenu([texteDe(x)]); });
+    for (var i = 0; i < boutons.length; i++) {
+      var b = boutons[i];
+      if (cible.test(texteDe(b))) return true;
+      cliquer(b);
+      var o2 = await attendre(function () { return optionsVisibles().filter(function (x) { return cible.test(texteDe(x)); })[0]; }, 2000);
+      if (o2) { cliquer(o2); await pause(500); return true; }
+      ["keydown", "keyup"].forEach(function (t) { b.dispatchEvent(new KeyboardEvent(t, { key: "Escape", code: "Escape", keyCode: 27, bubbles: true })); });
+    }
+    // Boutons radio ou onglets « Enchères » / « Prix fixe ».
+    var r = [].filter.call(document.querySelectorAll("input[type=radio], [role=radio], [role=tab]"), function (x) {
+      var t = x.tagName === "INPUT" ? norm([x.labels && x.labels[0] && x.labels[0].textContent, x.getAttribute("aria-label"), x.value].join(" ")) : texteDe(x);
+      return !(hote && hote.contains(x)) && estCeMenu([t]) && cible.test(t);
+    })[0];
+    if (r) { if (!(r.checked || r.getAttribute("aria-checked") === "true" || r.getAttribute("aria-selected") === "true")) cliquer(r.tagName === "INPUT" && r.labels && r.labels[0] ? r.labels[0] : r); return true; }
+    return false;
+  }
+  async function choisirFormat(f) {
+    if (depot.faits.format === depot.a.id + f) return true;
+    var estFormat = function (l) { return l.some(function (t) { return FORMATS.enchere.test(t) || FORMATS.fixe.test(t); }); };
+    var ok = await choisirDansMenu(estFormat, FORMATS[f]);
+    if (ok) { depot.faits.format = depot.a.id + f; noter("format : " + (f === "enchere" ? "enchères" : "prix fixe")); await pause(600); }
+    return ok;
+  }
+  async function remplirEnchere(a) {
+    var e = a.ebay;
+    if (!(await choisirFormat("enchere"))) { depot.manque = "Choisis « Enchères » dans le format de vente : RetroRevente remplira le prix de départ et la durée."; return false; }
+    // Durée : « 7 jours », « 10 jours »…
+    var reDuree = new RegExp("^" + e.duree + " (jours?|days?)\\b");
+    if (e.duree && depot.faits.duree !== a.id) {
+      var estDuree = function (l) { return l.some(function (t) { return /^\d+ (jours?|days?)\b/.test(t); }); };
+      if (await choisirDansMenu(estDuree, reDuree)) { depot.faits.duree = a.id; noter("durée : " + e.duree + " jours"); }
+    }
+    // Prix de départ.
+    var depart = e.depart != null && champs("input:not([type=checkbox]):not([type=radio]):not([type=hidden])", /depart|starting|start price|mise a prix|prix de base/, /livraison|shipping|reserve|achat immediat|buy it now|date|heure|time/, true)[0];
+    var ok = !!(depart && poser(depart, String(e.depart)));
+    // Achat immédiat facultatif : parfois derrière une case « Ajouter un prix Achat immédiat ».
+    if (e.immediat != null) {
+      var reImm = /achat immediat|buy it now/, exImm = /livraison|shipping|depart|starting|reserve|minimum|refus|offre|offer/;
+      var imm = champs("input:not([type=checkbox]):not([type=radio]):not([type=hidden])", reImm, exImm, true)[0];
+      if (!imm && depot.faits.caseImm !== a.id) {
+        var c = [].filter.call(document.querySelectorAll("input[type=checkbox], [role=switch], [role=checkbox]"), function (x) { return !(hote && hote.contains(x)) && reImm.test(decrire(x, true)); })[0];
+        if (c && !(c.checked || c.getAttribute("aria-checked") === "true")) { depot.faits.caseImm = a.id; cliquer(c.tagName === "INPUT" && c.labels && c.labels[0] ? c.labels[0] : c); imm = await attendre(function () { return champs("input:not([type=checkbox]):not([type=radio]):not([type=hidden])", reImm, exImm, true)[0]; }, 2000); }
+      }
+      if (imm) { poser(imm, String(e.immediat)); noter("achat immédiat : " + e.immediat + " €"); }
+      else noter("achat immédiat : champ introuvable");
+    }
+    if (ok) noter("enchère : départ " + e.depart + " €, " + e.duree + " jours");
+    return ok;
+  }
   var enCours = false;
   async function remplirFormulaire(a) {
     if (enCours) return; enCours = true;
     try {
       var titre = champs("input[type=text], input:not([type])", /titre|title/, /recherch|search|jeu|film|game|sous-titre|subtitle/, true)[0];
       if (titre) fait("titre", poser(titre, a.ebay.titre));
-      if (a.ebay.prix != null) { var px = champs("input:not([type=checkbox]):not([type=radio]):not([type=hidden])", /prix|price|achat immediat|buy it now/, /livraison|shipping|envoi|minimum|refus|accept|offre|offer|reserve|depart|start/, true)[0]; if (px) fait("prix", poser(px, String(a.ebay.prix))); }
+      if (a.ebay.format === "enchere") fait("prix", await remplirEnchere(a).catch(function (e) { noter("enchère : " + e.message); return false; }));
+      else if (a.ebay.format === "fixe") await choisirFormat("fixe").catch(function () { return false; });
+      if (a.ebay.format !== "enchere" && a.ebay.prix != null) { var px = champs("input:not([type=checkbox]):not([type=radio]):not([type=hidden])", /prix|price|achat immediat|buy it now/, /livraison|shipping|envoi|minimum|refus|accept|offre|offer|reserve|depart|start/, true)[0]; if (px) fait("prix", poser(px, String(a.ebay.prix))); }
       if (a.ebay.plancher != null) { var pl = champs("input:not([type=checkbox]):not([type=radio]):not([type=hidden])", /refus|decline|minimum/, /livraison|shipping/, true)[0]; if (pl) fait("offres", poser(pl, String(a.ebay.plancher))); }
       fait("etat", choisirEtat(a) || etatDejaChoisi(a));
       fait("desc", remplirDescription(a));
@@ -1037,7 +1105,9 @@
     p.appendChild(sel);
     if (depot.a) {
       var l = el("ul", { class: "etapes" });
-      (mode() === "prelist" ? [["titre", "Titre tapé et recherche lancée"], ["etat", "État de l'objet"]] : LIGNES).forEach(function (x) {
+      (mode() === "prelist" ? [["titre", "Titre tapé et recherche lancée"], ["etat", "État de l'objet"]] : depot.a.ebay && depot.a.ebay.format === "enchere"
+        ? LIGNES.filter(function (x) { return x[0] !== "offres"; }).map(function (x) { return x[0] === "prix" ? ["prix", "Enchère : " + depot.a.ebay.depart + " € de départ, " + depot.a.ebay.duree + " jours" + (depot.a.ebay.immediat != null ? ", achat immédiat " + depot.a.ebay.immediat + " €" : "")] : x; })
+        : LIGNES).forEach(function (x) {
         l.appendChild(el("li", { class: depot.lignes[x[0]] ? "ok" : "" }, [el("span", { class: "puce", texte: depot.lignes[x[0]] ? "✓" : "·" }), x[1]]));
       });
       p.appendChild(l);

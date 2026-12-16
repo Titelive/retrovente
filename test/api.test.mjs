@@ -424,6 +424,25 @@ test("eBay : l'extension reçoit l'annonce au format eBay", async () => {
   assert.match(e.description, /Envoi soigné et rapide, avec suivi\./); assert.doesNotMatch(e.description, /main propre/);
 });
 
+test("eBay : enchère ou achat immédiat, choisi dans la fiche", async () => {
+  const c = await compte("ebay-enchere@exemple.fr");
+  const k = (await call("POST", "/api/extension/cle", null, c)).json.cle, h = { authorization: "Bearer " + k };
+  const o = (await call("POST", "/api/objets", { objet: { titre: "Conker", plateforme: "Nintendo 64", prixDemande: 150, formatEbay: "enchere", departEbay: 60, dureeEbay: 10, immediatEbay: 180 } }, c)).json.objet;
+  assert.equal(o.formatEbay, "enchere"); assert.equal(o.departEbay, 60); assert.equal(o.dureeEbay, 10); assert.equal(o.immediatEbay, 180);
+  const ebay = async () => (await call("GET", "/api/extension/annonces", null, "", h)).json.annonces.find((x) => x.id === o.id).ebay;
+  let e = await ebay();
+  assert.equal(e.format, "enchere"); assert.equal(e.depart, 60); assert.equal(e.duree, 10); assert.equal(e.immediat, 180); assert.equal(e.prix, null); assert.equal(e.plancher, null);
+  // Durée inconnue : 7 jours ; prix de départ vide : le prix demandé ; achat immédiat sous le départ : ignoré.
+  await call("PUT", "/api/objets/" + o.id, { objet: { dureeEbay: 4, departEbay: null, immediatEbay: 100 } }, c);
+  e = await ebay();
+  assert.equal(e.duree, 7); assert.equal(e.depart, 150); assert.equal(e.immediat, null);
+  // Retour au prix fixe : les champs d'enchère disparaissent de la fiche.
+  const f = (await call("PUT", "/api/objets/" + o.id, { objet: { formatEbay: "fixe" } }, c)).json.objet;
+  assert.equal(f.formatEbay, undefined); assert.equal(f.departEbay, undefined);
+  e = await ebay();
+  assert.equal(e.format, "fixe"); assert.equal(e.prix, 150); assert.equal(e.depart, undefined);
+});
+
 test("eBay : réponse IA dans la messagerie eBay", async () => {
   const c = await compte("ebay-rep@exemple.fr", true);
   const k = (await call("POST", "/api/extension/cle", null, c)).json.cle, h = { authorization: "Bearer " + k };

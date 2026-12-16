@@ -57,7 +57,7 @@ final class Actions {
             case "alerte": return alerte(titre: chaine(m["titre"]), texte: chaine(m["texte"]), depuis: vue)
             case "appli": return ["ok": true]
             case "publiee":
-                fenetre?.publiee(id: chaine(m["id"]), titre: String(chaine(m["titre"]).prefix(120)), url: chaine(m["url"]))
+                fenetre?.publiee(id: chaine(m["id"]), titre: String(chaine(m["titre"]).prefix(120)), url: chaine(m["url"]), site: chaine(m["site"]))
                 return ["ok": true, "via": "app Mac", "fermeture": false]
             default:
                 return ["error": "Action inconnue : \(type)", "status": 0]

@@ -1,7 +1,8 @@
 // La fenêtre de l'app : barre à la charte + deux navigateurs intégrés qui partagent les mêmes cookies
 // (connexion Le Bon Coin et RetroRevente gardées d'une fois sur l'autre) :
 // - « appli » : retrorevente.fr/app (avec appli.js de l'extension) ;
-// - « lbc » : leboncoin.fr (avec lbc.js : remplissage du dépôt, panneau IA des messages, synchro de « Mes annonces »).
+// - « lbc » : leboncoin.fr (avec lbc.js : remplissage du dépôt, panneau IA des messages, synchro de « Mes annonces »),
+//   et ebay.fr (avec ebay.js : mise en vente remplie, en enchère ou en achat immédiat).
 import AppKit
 import WebKit
 import SwiftUI
@@ -265,6 +266,8 @@ final class Fenetre: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDeleg
         let h = url.host?.lowercased() ?? ""
         if h == "retrorevente.fr" || h == "www.retrorevente.fr" { return .appli }
         if h == "leboncoin.fr" || h.hasSuffix(".leboncoin.fr") { return .lbc }
+        // eBay s'ouvre dans le même navigateur intégré, avec ebay.js (mise en vente remplie, messagerie).
+        if h == "ebay.fr" || h.hasSuffix(".ebay.fr") { return .lbc }
         if (h == "localhost" || h == "127.0.0.1") && url.path.hasPrefix("/app") { return .appli }
         return nil
     }
@@ -286,7 +289,15 @@ final class Fenetre: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDeleg
 
     // MARK: Après une publication : retour sur l'appli, qui fait la fête (confettis)
 
-    func publiee(id: String, titre: String, url: String) {
+    func publiee(id: String, titre: String, url: String, site: String = "lbc") {
+        // eBay : l'annonce est en ligne tout de suite (le lien /itm/ est déjà enregistré par ebay.js) ; la fête dans l'app.
+        if site == "ebay" {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) { [weak self] in
+                guard let self = self else { return }
+                self.montrer(.appli); self.montrerFenetre(); self.modele.publiee(titre: titre)
+            }
+            return
+        }
         modele.deposee(id: id)   // pas encore en ligne : Le Bon Coin doit d'abord valider l'annonce
         // À la fin seulement : l'annonce est publiée, les photos venues de Photos peuvent quitter la photothèque (après la fête).
         let ids = [id] + (modele.parId(id).map { modele.membres($0).map(\.id) } ?? [])

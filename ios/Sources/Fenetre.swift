@@ -166,7 +166,7 @@ final class Fenetre: NSObject, ObservableObject, WKNavigationDelegate, WKUIDeleg
 
     // MARK: Après une publication : retour dans l'app, qui fait la fête (confettis)
 
-    func publiee(id: String, titre: String, url: String) {
+    func publiee(id: String, titre: String, url: String, site: String = "lbc") {
         modele.deposee(id: id)
         let ids = [id] + (modele.parId(id).map { modele.membres($0).map(\.id) } ?? [])
         DispatchQueue.main.asyncAfter(deadline: .now() + 5) { Task { await Phototheque.apresPublication(ids) } }
