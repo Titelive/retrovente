@@ -1039,6 +1039,8 @@ struct Fiche: View {
         let t: String
         if article.vendu { t = "**Vendu**. Les annonces restent à portée de clic." }
         else if lbc && ebay { t = "En ligne sur **les deux sites** : **Le Bon Coin** et **eBay**." }
+        else if etatLbc == .plusEnLigne { t = ebay ? "En ligne sur **eBay**, mais l'annonce **Le Bon Coin** n'est **plus en ligne**." : "**Plus en ligne nulle part** : redépose sur **Le Bon Coin**, ou mets-le en vente sur **eBay**." }
+        else if etatLbc == .validation { t = ebay ? "En ligne sur **eBay**, **en validation** sur **Le Bon Coin**." : "**En validation** sur **Le Bon Coin** : il sera en ligne dès qu'elle est acceptée." }
         else if lbc { t = "En ligne sur **Le Bon Coin**. Mets-le aussi sur **eBay** pour toucher **plus d'acheteurs**." }
         else if ebay { t = "En ligne sur **eBay**. Dépose-le aussi sur **Le Bon Coin** pour toucher **plus d'acheteurs**." }
         else if article.statut != "en_vente" { t = "L'article n'est pas **en vente** : passe-le **En vente** pour le publier." }
