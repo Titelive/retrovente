@@ -513,34 +513,11 @@ struct Fiche: View {
     @State private var glissee: Photo?   // vignette qu'on fait glisser pour changer l'ordre des photos
     /// Photos venues de l'app Photos : notées une fois la fiche enregistrée, retirées de Photos une fois l'annonce publiée.
     @State private var aRetirerDePhotos: [String] = []
+    /// « Déjà en ligne ? » : site dont on colle le lien, et le lien tapé.
+    @State private var aLier: Plateforme? = nil
+    @State private var lienSaisi = ""
     private var aEnregistrer: Bool { article != original || !aRetirerDePhotos.isEmpty }
 
-    /// L'annonce liée n'existe plus sur Le Bon Coin : on le dit, et on propose de redéposer.
-    private var bandeauAnnonceMorte: some View {
-        VStack(alignment: .leading, spacing: 10) {
-          HStack(alignment: .top, spacing: 12) {
-            Image(systemName: "exclamationmark.triangle.fill").font(.title2).foregroundStyle(.orange)
-            VStack(alignment: .leading, spacing: 2) {
-                Text("Cette annonce n'est plus en ligne sur Le Bon Coin").font(.headline)
-                Text(article.estLot ? LocalizedStringKey("Elle est **désactivée, supprimée ou expirée**. **Redépose le lot** : son titre accrocheur et son annonce sont refaits avec ses articles.")
-                                    : "Elle est **désactivée, supprimée ou expirée**. **Redépose-la**, ou retrouve-la si tu l'as republiée sous un autre lien.")
-                    .font(.callout).foregroundStyle(Color.rrDoux).fixedSize(horizontal: false, vertical: true)
-            }.frame(maxWidth: .infinity, alignment: .leading)
-          }
-          HStack(spacing: 8) {
-            Spacer(minLength: 0)
-            Menu {
-                Button("Retrouver dans Mes annonces") { Task { await oublierLien(); appli.fenetre?.aller(.annonces) } }
-                Button("Oublier le lien") { Task { await oublierLien() } }
-            } label: { Text("Autres choix") }.menuStyle(.button).boutonVerre().fixedSize()
-            Button { Task { await redeposer() } } label: { Label("Redéposer", systemImage: "paperplane.fill") }
-                .boutonVerre(principal: true).disabled(enCours || article.statut != "en_vente").fixedSize()
-          }
-        }
-        .padding(14)
-        .background(Color.orange.opacity(0.12), in: RoundedRectangle(cornerRadius: 16))
-        .overlay(RoundedRectangle(cornerRadius: 16).stroke(Color.orange.opacity(0.5)))
-    }
     private func oublierLien() async {
         var n = article; n.annonce = ""
         enCours = true; defer { enCours = false }
@@ -628,24 +605,11 @@ struct Fiche: View {
     private var sousTitreFiche: String {
         [appli.enAttente(article) ? "En attente de validation par Le Bon Coin" : appli.aPublier(article) ? "À publier : pas encore sur Le Bon Coin" : Libelles.statut(article.statut), article.sousTitre].filter { !$0.isEmpty }.joined(separator: " · ")
     }
-    /// Boutons de la fiche : Le Bon Coin (voir, mettre à jour, supprimer) ou Déposer, et Enregistrer.
+    /// Boutons de l'en-tête : Refaire l'annonce (lot) et Enregistrer. Le Bon Coin et eBay sont ensemble dans « Où c'est en vente ».
     @ViewBuilder private var actionsFiche: some View {
         if article.estLot {
             Button { Task { await refaireAnnonceLot() } } label: { Label("Refaire l'annonce", systemImage: "sparkles") }.boutonVerre()
                 .help("Nouveau titre accrocheur et annonce à jour avec les articles du lot").disabled(enCours)
-        }
-        if let url = URL(string: article.annonce), !article.annonce.isEmpty {
-            Menu {
-                Button { _ = url; appli.fenetre?.voirAnnonce(article) } label: { Label("Voir l'annonce", systemImage: "eye") }
-                Button { Task { await mettreAJour() } } label: { Label("Mettre à jour l'annonce", systemImage: "arrow.triangle.2.circlepath") }
-                Divider()
-                Button(role: .destructive) { retirer = true } label: { Label("Supprimer du Bon Coin…", systemImage: "trash") }
-            } label: { Label("Le Bon Coin", systemImage: "storefront") }
-            .menuStyle(.button).boutonVerre().fixedSize()
-            .help("Voir, mettre à jour ou supprimer l'annonce Le Bon Coin")
-        } else {
-            Button { appli.deposer(article) } label: { Label("Déposer sur Le Bon Coin", systemImage: "paperplane") }.boutonVerre()
-                .help("Remplit l'annonce Le Bon Coin en coulisses : tu la relis et tu publies dans l'app").disabled(article.statut != "en_vente")
         }
         Button { Task { await enregistrer() } } label: { Label(aEnregistrer ? "Enregistrer" : "Enregistré", systemImage: aEnregistrer ? "square.and.arrow.down" : "checkmark") }
             .boutonVerre(principal: true).keyboardShortcut("s").disabled(enCours || !aEnregistrer)
@@ -856,9 +820,6 @@ struct Fiche: View {
                 }
             }
             if !article.photos.isEmpty { outilsPhoto }
-            if article.publiee, let u = URL(string: article.annonce) {
-                Button { _ = u; appli.fenetre?.voirAnnonce(article) } label: { Label("Voir l'annonce sur Le Bon Coin", systemImage: "arrow.up.right.square").frame(maxWidth: .infinity) }.boutonVerre()
-            }
             // Seul rouge de la fiche : un simple lien, sans fond, sous les autres actions.
             Button(role: .destructive) { confirmer = true } label: {
                 Label("Supprimer l'article", systemImage: "trash").font(.system(size: 13, weight: .semibold, design: .rounded))
@@ -951,27 +912,25 @@ struct Fiche: View {
     /// `etire` : l'annonce s'étire jusqu'en bas (sinon, fenêtre trop petite, la colonne défile).
     private func champs(deux: Bool, etire: Bool) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            if article.annonceMorte(appli) { bandeauAnnonceMorte }
             ParcoursStatut(statut: $article.statut, enValidation: appli.enAttente(article), aPublier: appli.aPublier(article), compact: true)
             if deux {
                 HStack(alignment: .top, spacing: 12) {
                     VStack(spacing: 12) {
                         blocArticle
                         blocPrix
-                        BlocStats(appli: appli, releve: appli.releve, article: article)
+                        blocNotes
                     }.frame(minWidth: 430, maxWidth: .infinity)
                     VStack(spacing: 12) {
+                        blocVente
                         BlocCote(appli: appli, article: $article, original: $original, compact: true)
-                        if !article.vendu { blocEbay }
-                        blocNotes
                     }.frame(minWidth: 400, maxWidth: .infinity)
                 }
             } else {
                 blocArticle
                 blocPrix
-                if !article.vendu { blocEbay }
+                // Juste sous le prix : où l'article est en vente, Le Bon Coin et eBay côte à côte.
+                blocVente
                 BlocCote(appli: appli, article: $article, original: $original, compact: true)
-                BlocStats(appli: appli, releve: appli.releve, article: article)
             }
             blocAnnonce(etire: etire)
             if !deux { blocNotes }
@@ -1050,51 +1009,205 @@ struct Fiche: View {
             }
     }
 
-    /// Vente sur eBay : achat immédiat (au prix demandé) ou enchère (prix de départ, durée, achat immédiat facultatif).
-    /// Le bouton ouvre la mise en vente eBay dans l'app : ebay.js remplit tout, format compris ; la publication reste à toi.
-    private var blocEbay: some View {
-        bloc("Vente sur eBay", "cart") {
-            Picker("", selection: $article.formatEbay) {
-                Text("Achat immédiat").tag("fixe")
-                Text("Enchère").tag("enchere")
+    // MARK: Où c'est en vente : Le Bon Coin et eBay côte à côte, même forme, mêmes gestes
+
+    private var surLbc: Bool { article.publiee }
+    private var surEbay: Bool { !article.annonceEbay.isEmpty }
+    private var etatLbc: EtatVente {
+        if article.vendu { return .vendu }
+        if article.annonceMorte(appli) { return .plusEnLigne }
+        if appli.enAttente(article) { return .validation }
+        return surLbc ? .enLigne : .pasEncore
+    }
+    private var etatEbay: EtatVente { article.vendu ? .vendu : surEbay ? .enLigne : .pasEncore }
+
+    /// Une carte pour les deux sites : une tuile chacun, avec son état, son audience et ses boutons, au même endroit.
+    /// Avant, Le Bon Coin était éparpillé (bouton en haut, lien à gauche, audience et annonce en bas) et eBay à part.
+    @ViewBuilder private var blocVente: some View {
+        if !article.vendu || surLbc || surEbay {
+            carteFiche("Où c'est en vente", "storefront", droite: {
+                if !article.vendu, surLbc || surEbay { BoutonReleve(releve: appli.releve) }
+            }) {
+                Text(resumeVente).explication()
+                if !article.vendu || surLbc { tuileLbc }
+                if !article.vendu || surEbay { tuileEbay }
             }
-            .pickerStyle(.segmented).labelsHidden()
-            if article.formatEbay == "enchere" {
-                RangeeAdaptee(alignement: .bottom, espacement: 14, colonnes: 3) {
-                    champ("Prix de départ") { prix($article.departEbay) }
-                    champ("Durée") {
-                        Picker("", selection: $article.dureeEbay) { ForEach([1, 3, 5, 7, 10], id: \.self) { Text("\($0) jour\($0 > 1 ? "s" : "")").tag($0) } }
-                            .labelsHidden().frame(maxWidth: 110)
-                    }
-                    champ("Achat immédiat (facultatif)") { prix($article.immediatEbay) }
+        }
+    }
+    private var resumeVente: AttributedString {
+        let lbc = etatLbc == .enLigne, ebay = etatEbay == .enLigne
+        let t: String
+        if article.vendu { t = "**Vendu**. Les annonces restent à portée de clic." }
+        else if lbc && ebay { t = "En ligne sur **les deux sites** : **Le Bon Coin** et **eBay**." }
+        else if lbc { t = "En ligne sur **Le Bon Coin**. Mets-le aussi sur **eBay** pour toucher **plus d'acheteurs**." }
+        else if ebay { t = "En ligne sur **eBay**. Dépose-le aussi sur **Le Bon Coin** pour toucher **plus d'acheteurs**." }
+        else if article.statut != "en_vente" { t = "L'article n'est pas **en vente** : passe-le **En vente** pour le publier." }
+        else { t = "Pas encore en ligne. **Le Bon Coin**, **eBay** ou **les deux** : même annonce, mêmes photos." }
+        return (try? AttributedString(markdown: t)) ?? AttributedString(t)
+    }
+
+    private var tuileLbc: some View {
+        tuileVente(.lbc, etat: etatLbc, menu: {
+            if surLbc && !article.vendu { menuLbc } else if !article.vendu { boutonLier(.lbc) }
+        }) {
+            switch etatLbc {
+            case .enLigne:
+                AudienceSite(releve: appli.releve, article: article, site: "lbc")
+                rangeeBoutons {
+                    Button { appli.fenetre?.voirAnnonce(article) } label: { Label("Voir", systemImage: "arrow.up.right.square") }.boutonVerre()
+                    Button { Task { await mettreAJour() } } label: { Label("Mettre à jour", systemImage: "arrow.triangle.2.circlepath") }
+                        .boutonVerre(principal: aEnregistrer).disabled(enCours)
+                        .help("Enregistre la fiche, puis reporte titre, texte et prix sur l'annonce Le Bon Coin")
                 }
-                Text(texteEnchere).font(.callout).foregroundStyle(Color.rrDoux).fixedSize(horizontal: false, vertical: true)
-                if let d = article.departEbay ?? article.prixDemande, let i = article.immediatEbay, i < d * 1.3 {
-                    Label { Text("eBay demande un **prix d'achat immédiat** au moins **30 % au-dessus** du prix de départ (ici **\(Libelles.prix((d * 1.3).rounded(.up)))** ou plus).") } icon: { Image(systemName: "exclamationmark.triangle.fill") }
-                        .font(.callout).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
+            case .validation:
+                Text("Déposée : Le Bon Coin la **vérifie** avant de la mettre **en ligne**.").explication()
+                rangeeBoutons {
+                    Button { appli.fenetre?.voirAnnonce(article) } label: { Label("Voir", systemImage: "arrow.up.right.square") }.boutonVerre()
                 }
-            } else {
-                Group {
-                    if article.prixDemande == nil { Text("Mis en vente au **prix demandé** : indique-le dans **Prix**.") }
-                    else if article.prixFerme { Text("Mis en vente à **\(Libelles.prix(article.prixDemande))**, **prix ferme**.") }
-                    else { Text("Mis en vente à **\(Libelles.prix(article.prixDemande))** ; les offres trop basses (sous **85 %**) sont **refusées toutes seules**.") }
+            case .plusEnLigne:
+                Text(article.estLot ? LocalizedStringKey("Elle est **désactivée, supprimée ou expirée**. **Redépose le lot** : son titre accrocheur et son annonce sont refaits avec ses articles.")
+                                    : "Elle est **désactivée, supprimée ou expirée**. **Redépose-la**, ou retrouve-la si tu l'as republiée sous un autre lien.").explication()
+                rangeeBoutons {
+                    Menu {
+                        Button("Retrouver dans Mes annonces") { Task { await oublierLien(); appli.fenetre?.aller(.annonces) } }
+                        Button("Oublier le lien") { Task { await oublierLien() } }
+                    } label: { Text("Autres choix") }.menuStyle(.button).boutonVerre().fixedSize()
+                    Button { Task { await redeposer() } } label: { Label("Redéposer", systemImage: "paperplane.fill") }
+                        .boutonVerre(principal: true).disabled(enCours || article.statut != "en_vente").fixedSize()
                 }
-                    .font(.callout).foregroundStyle(Color.rrDoux).fixedSize(horizontal: false, vertical: true)
+            case .pasEncore:
+                Text("RetroRevente remplit l'annonce **en coulisses** : tu la **relis** et tu **publies** dans l'app.").explication()
+                rangeeBoutons {
+                    Button { appli.deposer(article) } label: { Label("Déposer sur Le Bon Coin", systemImage: "paperplane") }
+                        .boutonVerre(principal: true).disabled(article.statut != "en_vente")
+                        .help(article.statut == "en_vente" ? "Remplit l'annonce Le Bon Coin en coulisses : tu la relis et tu publies dans l'app" : "Passe l'article En vente pour le déposer")
+                }
+            case .vendu:
+                rangeeBoutons {
+                    Button { appli.fenetre?.voirAnnonce(article) } label: { Label("Voir l'annonce", systemImage: "arrow.up.right.square") }.boutonVerre()
+                }
             }
-            #if os(macOS)
-            HStack {
-                Spacer()
-                if let u = URL(string: article.annonceEbay), !article.annonceEbay.isEmpty {
-                    Button { NSWorkspace.shared.open(u) } label: { Label("Voir l'annonce eBay", systemImage: "arrow.up.right.square") }.boutonVerre()
-                } else {
+        }
+    }
+    private var menuLbc: some View {
+        Menu {
+            Button { appli.fenetre?.voirAnnonce(article) } label: { Label("Voir l'annonce", systemImage: "eye") }
+            Button { Task { await mettreAJour() } } label: { Label("Mettre à jour l'annonce", systemImage: "arrow.triangle.2.circlepath") }
+            Divider()
+            Button { Task { await oublierLien() } } label: { Label("Oublier le lien", systemImage: "link.badge.plus") }
+            Button(role: .destructive) { retirer = true } label: { Label("Supprimer du Bon Coin…", systemImage: "trash") }
+        } label: { Image(systemName: "ellipsis.circle").font(.system(size: 16, weight: .semibold)) }
+        .menuStyle(.button).menuIndicator(.hidden).buttonStyle(.borderless).foregroundStyle(Color.rrAccent).fixedSize()
+        .help("Voir, mettre à jour ou supprimer l'annonce Le Bon Coin")
+    }
+
+    private var tuileEbay: some View {
+        tuileVente(.ebay, etat: etatEbay, menu: {
+            if surEbay && !article.vendu { menuEbay } else if !article.vendu { boutonLier(.ebay) }
+        }) {
+            switch etatEbay {
+            case .enLigne:
+                AudienceSite(releve: appli.releve, article: article, site: "ebay")
+                Text(article.formatEbay == "enchere" ? texteEnchere : texteImmediat).explication()
+                rangeeBoutons {
+                    Button { if let u = URL(string: article.annonceEbay) { NSWorkspace.shared.open(u) } } label: { Label("Voir", systemImage: "arrow.up.right.square") }.boutonVerre()
+                }
+            case .vendu:
+                rangeeBoutons {
+                    Button { if let u = URL(string: article.annonceEbay) { NSWorkspace.shared.open(u) } } label: { Label("Voir l'annonce", systemImage: "arrow.up.right.square") }.boutonVerre()
+                }
+            default:
+                formatEbay
+                #if os(macOS)
+                rangeeBoutons {
                     Button { Task { await mettreSurEbay() } } label: { Label(article.formatEbay == "enchere" ? "Lancer l'enchère sur eBay" : "Mettre en vente sur eBay", systemImage: "paperplane") }
                         .boutonVerre(principal: true)
                         .disabled(enCours || article.statut != "en_vente" || (article.formatEbay == "fixe" ? article.prixDemande == nil : (article.departEbay ?? article.prixDemande) == nil))
                         .help("Enregistre la fiche, puis ouvre eBay dans l'app : titre, état, format, prix, description et photos se remplissent. Tu relis et tu cliques toi-même « Mettre en vente ».")
                 }
+                #else
+                Text("La mise en vente eBay se fait depuis **l'app Mac**.").explication()
+                #endif
             }
-            #endif
         }
+    }
+    private var menuEbay: some View {
+        Menu {
+            Button { if let u = URL(string: article.annonceEbay) { NSWorkspace.shared.open(u) } } label: { Label("Voir l'annonce", systemImage: "eye") }
+            Divider()
+            Button { Task { await lier(.ebay, "") } } label: { Label("Oublier le lien", systemImage: "link.badge.plus") }
+        } label: { Image(systemName: "ellipsis.circle").font(.system(size: 16, weight: .semibold)) }
+        .menuStyle(.button).menuIndicator(.hidden).buttonStyle(.borderless).foregroundStyle(Color.rrAccent).fixedSize()
+        .help("Voir l'annonce eBay ou oublier son lien")
+    }
+    /// Achat immédiat (au prix demandé) ou enchère (prix de départ, durée, achat immédiat facultatif).
+    @ViewBuilder private var formatEbay: some View {
+        Picker("", selection: $article.formatEbay) {
+            Text("Achat immédiat").tag("fixe")
+            Text("Enchère").tag("enchere")
+        }
+        .pickerStyle(.segmented).labelsHidden().fixedSize()
+        if article.formatEbay == "enchere" {
+            RangeeAdaptee(alignement: .bottom, espacement: 14, colonnes: 3) {
+                champ("Prix de départ") { prix($article.departEbay) }
+                champ("Durée") {
+                    Picker("", selection: $article.dureeEbay) { ForEach([1, 3, 5, 7, 10], id: \.self) { Text("\($0) jour\($0 > 1 ? "s" : "")").tag($0) } }
+                        .labelsHidden().frame(maxWidth: 110)
+                }
+                champ("Achat immédiat (facultatif)") { prix($article.immediatEbay) }
+            }
+            Text(texteEnchere).explication()
+            if let d = article.departEbay ?? article.prixDemande, let i = article.immediatEbay, i < d * 1.3 {
+                Label { Text("eBay demande un **prix d'achat immédiat** au moins **30 % au-dessus** du prix de départ (ici **\(Libelles.prix((d * 1.3).rounded(.up)))** ou plus).") } icon: { Image(systemName: "exclamationmark.triangle.fill") }
+                    .font(.callout).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
+            }
+        } else {
+            Text(texteImmediat).explication()
+        }
+    }
+    private var texteImmediat: AttributedString {
+        let t: String
+        if article.prixDemande == nil { t = "**Achat immédiat** au **prix demandé** : indique-le dans **Prix**." }
+        else if article.prixFerme { t = "**Achat immédiat** à **\(Libelles.prix(article.prixDemande))**, **prix ferme**." }
+        else { t = "**Achat immédiat** à **\(Libelles.prix(article.prixDemande))** ; les offres trop basses (sous **85 %**) sont **refusées toutes seules**." }
+        return (try? AttributedString(markdown: t)) ?? AttributedString(t)
+    }
+
+    /// « Déjà en ligne ? » : coller le lien d'une annonce publiée hors de l'app pour la relier à la fiche.
+    private func boutonLier(_ p: Plateforme) -> some View {
+        Button { lienSaisi = ""; aLier = p } label: { Label("Déjà en ligne ?", systemImage: "link").font(.caption.weight(.semibold)) }
+            .buttonStyle(.borderless).foregroundStyle(p.couleur)
+            .help("Tu l'as déjà publiée sur \(p.nom) ? Colle son lien pour la relier à la fiche")
+            .popover(isPresented: Binding(get: { aLier == p }, set: { if !$0 { aLier = nil } }), arrowEdge: .bottom) {
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack(spacing: 8) { PastillePlateforme(p: p); Text("Relier une annonce \(p.nom)").font(.headline) }
+                    Text("Colle le **lien de l'annonce** : ses **vues**, ses **messages** et son **statut** seront suivis ici.").explication()
+                    TextField(p == .lbc ? "https://www.leboncoin.fr/…" : "https://www.ebay.fr/itm/…", text: $lienSaisi)
+                        .textFieldStyle(.roundedBorder).frame(width: 340)
+                        .onSubmit { Task { await lier(p, lienSaisi) } }
+                    rangeeBoutons {
+                        Button("Annuler") { aLier = nil }.boutonVerre()
+                        Button { Task { await lier(p, lienSaisi) } } label: { Label("Relier", systemImage: "link") }
+                            .boutonVerre(principal: true).disabled(enCours || lienSaisi.trimmingCharacters(in: .whitespaces).isEmpty)
+                    }
+                }.padding(16)
+            }
+    }
+    /// Relie (ou oublie, lien vide) l'annonce d'un site. Le Bon Coin part avec la fiche ; eBay seul, sans toucher au reste.
+    private func lier(_ p: Plateforme, _ lien: String) async {
+        let l = lien.trimmingCharacters(in: .whitespacesAndNewlines)
+        enCours = true; defer { enCours = false }
+        if p == .lbc {
+            var n = article; n.annonce = l
+            guard let r = await appli.enregistrer(n) else { return }
+            article = r; original = r
+        } else {
+            guard let r = await appli.lierEbay(article, l) else { return }
+            article.annonceEbay = r.annonceEbay; article.stats = r.stats
+            original?.annonceEbay = r.annonceEbay; original?.stats = r.stats
+        }
+        aLier = nil; lienSaisi = ""
+        appli.message = l.isEmpty ? "Lien \(p.nom) oublié." : "Annonce \(p.nom) reliée à la fiche."
     }
     private var texteEnchere: AttributedString {
         let d = article.departEbay ?? article.prixDemande
@@ -1121,23 +1234,19 @@ struct Fiche: View {
     #endif
 
     private func blocAnnonce(etire: Bool) -> some View {
-            bloc("Annonce Le Bon Coin", "text.alignleft", etire: etire) {
-                HStack(spacing: 8) {
-                    if redaction {
-                        ProgressView().controlSize(.small)
-                        Text("L'IA **regarde chaque photo** et **rédige ton annonce**…").font(.callout).foregroundStyle(Color.rrDoux)
-                    }
-                    Spacer()
+            carteFiche("Annonce", "text.alignleft", etire: etire, droite: {
                     Button { Task { await rediger(forcer: true) } } label: {
                         Label(article.texteAnnonce.isEmpty ? "Rédiger avec l'IA" : "Réécrire avec l'IA", systemImage: "sparkles")
                     }
                     .buttonStyle(.borderedProminent).pilule().tint(.rrAccent).foregroundStyle(.white)
                     .disabled(redaction || article.estLot).help("Titre et texte de l'annonce rédigés par l'IA RetroRevente, qui regarde chaque photo")
+            }) {
+                HStack(spacing: 8) {
+                    if redaction { ProgressView().controlSize(.small) }
+                    Text(redaction ? LocalizedStringKey("L'IA **regarde chaque photo** et **rédige ton annonce**…")
+                                   : "**Un seul texte** pour **Le Bon Coin** et **eBay** (sur eBay, la remise en main propre devient un **envoi suivi**).").explication()
                 }
-                HStack(spacing: 10) {
-                    champ("Titre de l'annonce") { TextField("Repris du titre si vide", text: $article.titreAnnonce) }
-                    champ("Lien de l'annonce") { TextField("https://www.leboncoin.fr/…", text: $article.annonce) }
-                }
+                champ("Titre de l'annonce") { TextField("Repris du titre si vide", text: $article.titreAnnonce) }
                 champ("Texte de l'annonce") {
                     TextEditor(text: $article.texteAnnonce).font(.body).frame(minHeight: 110, maxHeight: etire ? .infinity : 220).scrollContentBackground(.hidden)
                         .padding(6).background(Color.rrAccent.opacity(0.07), in: RoundedRectangle(cornerRadius: 8))
@@ -1146,10 +1255,7 @@ struct Fiche: View {
             }
     }
     private func bloc<C: View>(_ titre: String, _ symbole: String, etire: Bool = false, @ViewBuilder _ c: () -> C) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Label { Text(titre).font(.headline) } icon: { Image(systemName: symbole).foregroundStyle(Color.rrAccent) }
-            c()
-        }.padding(14).frame(maxWidth: .infinity, maxHeight: etire ? .infinity : nil, alignment: .topLeading).verre(RoundedRectangle(cornerRadius: 20))
+        carteFiche(titre, symbole, etire: etire, c)
     }
     private func champ<C: View>(_ nom: String, @ViewBuilder _ c: () -> C) -> some View {
         VStack(alignment: .leading, spacing: 5) { Text(nom).font(.caption.weight(.semibold)).foregroundStyle(Color.rrDoux); c() }
@@ -1428,7 +1534,7 @@ struct ParcoursStatut: View {
             }
             .opacity(statut == "retire" ? 0.45 : 1)
         }
-        .padding(.horizontal, 14).padding(.vertical, 10).frame(maxWidth: .infinity, alignment: .leading).verre(RoundedRectangle(cornerRadius: 20))
+        .padding(.horizontal, Carte.marge).padding(.vertical, 10).frame(maxWidth: .infinity, alignment: .leading).fondCarte()
         .animation(.spring(response: 0.35, dampingFraction: 0.8), value: statut)
     }
     #else
@@ -1455,7 +1561,7 @@ struct ParcoursStatut: View {
                 Image(systemName: statut == "retire" ? "arrow.uturn.backward" : "archivebox").font(.system(size: 14, weight: .bold)).frame(width: 18, height: 18)
             }.boutonVerre().help(statut == "retire" ? "Remettre l'article en vente" : "Retirer : plus en vente, l'article reste dans ta liste")
         }
-        .padding(.horizontal, 14).padding(.vertical, 10).frame(maxWidth: .infinity, alignment: .leading).verre(RoundedRectangle(cornerRadius: 20))
+        .padding(.horizontal, Carte.marge).padding(.vertical, 10).frame(maxWidth: .infinity, alignment: .leading).fondCarte()
         .animation(.spring(response: 0.35, dampingFraction: 0.8), value: statut)
     }
     #endif

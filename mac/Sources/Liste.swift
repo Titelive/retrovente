@@ -569,6 +569,7 @@ struct LigneArticle: View {
             Menu("Statut") { ForEach(Libelles.ordreStatuts, id: \.self) { s in Button(Libelles.statut(s)) { Task { await appli.changerStatut(article, s) } }.disabled(s == article.statut) } }
             if !article.estLot, !article.publiee { Button("Déposer sur Le Bon Coin") { appli.deposer(article) }.disabled(article.statut != "en_vente") }
             if article.publiee { Button("Voir l'annonce Le Bon Coin") { appli.fenetre?.voirAnnonce(article) } }
+            if let u = URL(string: article.annonceEbay), !article.annonceEbay.isEmpty { Button("Voir l'annonce eBay") { NSWorkspace.shared.open(u) } }
         }
         .help(article.titre)
     }
@@ -686,24 +687,21 @@ struct Sites: View {
             if article.annonceMorte(appli) {
                 Button { appli.selection = article.id } label: {
                     HStack(spacing: 3) { Image(systemName: "xmark").font(.system(size: 8, weight: .black)); Text("LBC").strikethrough() }
-                        .font(.system(size: 10, weight: .heavy)).foregroundStyle(Color(nsColor: NSColor(hex: 0xEC5A13)))
+                        .font(.system(size: 10, weight: .heavy)).foregroundStyle(Plateforme.lbc.couleur)
                         .padding(.horizontal, 7).padding(.vertical, 4)
                         .background(.white, in: RoundedRectangle(cornerRadius: 6))
-                        .overlay(RoundedRectangle(cornerRadius: 6).stroke(Color(nsColor: NSColor(hex: 0xEC5A13)), lineWidth: 1.5))
+                        .overlay(RoundedRectangle(cornerRadius: 6).stroke(Plateforme.lbc.couleur, lineWidth: 1.5))
                 }.buttonStyle(.plain).help("Annonce désactivée sur Le Bon Coin : ouvre la fiche pour la redéposer")
             } else if !article.annonce.isEmpty {
-                pastille("LBC", Color(nsColor: NSColor(hex: 0xEC5A13))) { appli.fenetre?.voirAnnonce(article) }.help("Voir l'annonce sur Le Bon Coin")
+                pastille(.lbc) { appli.fenetre?.voirAnnonce(article) }.help("Voir l'annonce sur Le Bon Coin")
             }
             if let u = URL(string: article.annonceEbay), !article.annonceEbay.isEmpty {
-                pastille("eBay", Color(nsColor: NSColor(hex: 0x0064D2))) { NSWorkspace.shared.open(u) }.help("Voir l'annonce sur eBay")
+                pastille(.ebay) { NSWorkspace.shared.open(u) }.help("Voir l'annonce sur eBay")
             }
         }
     }
-    private func pastille(_ t: String, _ c: Color, _ action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Text(t).font(.system(size: 10, weight: .heavy)).foregroundStyle(.white).padding(.horizontal, 7).padding(.vertical, 4)
-                .background(c, in: RoundedRectangle(cornerRadius: 6)).overlay(RoundedRectangle(cornerRadius: 6).stroke(.white.opacity(0.9), lineWidth: 1.5))
-        }.buttonStyle(.plain)
+    private func pastille(_ p: Plateforme, _ action: @escaping () -> Void) -> some View {
+        Button(action: action) { PastillePlateforme(p: p, contour: true) }.buttonStyle(.plain)
     }
 }
 

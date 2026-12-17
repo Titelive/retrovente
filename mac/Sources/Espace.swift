@@ -8,11 +8,9 @@ import UIKit
 import SwiftUI
 import UniformTypeIdentifiers
 
+/// Même carte que la fiche (Vente.swift) : mêmes marges, même arrondi, même en-tête, partout dans l'app.
 private func carte<C: View>(_ titre: String, _ symbole: String, @ViewBuilder _ c: () -> C) -> some View {
-    VStack(alignment: .leading, spacing: 12) {
-        Label { Text(titre).font(.headline) } icon: { Image(systemName: symbole).foregroundStyle(Color.rrAccent) }
-        c()
-    }.padding(18).frame(maxWidth: .infinity, alignment: .leading).verre(RoundedRectangle(cornerRadius: 22))
+    carteFiche(titre, symbole, c)
 }
 private func jours(_ a: String, _ b: String) -> Double? {
     let f = ISO8601DateFormatter(); f.formatOptions = [.withFullDate]
