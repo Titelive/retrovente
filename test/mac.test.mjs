@@ -64,3 +64,16 @@ test("améliorations communes aux apps de Titelive : signature, thème, mises à
   assert.match(s("Autorisations.swift"), /Allow System & App Protection Override/);
   assert.match(s("Autorisations.swift"), /clique \*\*Annuler\*\*/);
 });
+
+test("messagerie : une alerte de message ne survit pas à la lecture et n'alerte qu'une fois", () => {
+  const m = lire("mac/Sources/Messagerie.swift");
+  const lue = m.slice(m.indexOf("private func marquerLue("), m.indexOf("func masquer("));
+  assert.match(lue, /oublierAlerte\(c\.cle\)/, "ouvrir une conversation doit retirer son alerte");
+  const non = m.slice(m.indexOf("private func marquerNonLus("), m.indexOf("private func notifier("));
+  assert.match(non, /oublierAlerte\(a\.cle\)/, "une conversation lue ailleurs doit retirer son alerte");
+  assert.match(non, /c\.recent/, "un vieux message ne doit pas déclencher d'alerte");
+  assert.match(m, /forKey: "conversationsNotifiees"/, "les messages déjà signalés sont gardés d'un lancement à l'autre");
+  const signaler = m.slice(m.indexOf("private func signalerSiAcheteur("), m.indexOf("private func notifier("));
+  assert.match(signaler, /dernierMoi == true/, "ton propre dernier message ne doit pas faire d'alerte");
+  assert.match(non, /aSignaler\.append\(c\)/, "l'alerte passe par la vérification de l'auteur");
+});
