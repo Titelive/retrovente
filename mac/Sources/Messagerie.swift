@@ -379,6 +379,9 @@ final class Messagerie: NSObject, ObservableObject, WKNavigationDelegate {
     private func marquerNonLus(_ l: [ConversationLbc]) -> [ConversationLbc] {
         let l = ecarter(l)   // offres écartées : ni dans la liste, ni pastille, ni notification
         let premier = UserDefaults.standard.object(forKey: "conversationsVues") == nil
+        // Premier passage avec la liste des messages signalés (mise à jour 2.32.1 comprise) : ce qui est déjà dans la
+        // liste a été vu avant, ailleurs ou dans l'ancienne version. On le note comme signalé, sans alerte.
+        let amorce = !l.isEmpty && UserDefaults.standard.object(forKey: "conversationsNotifiees") == nil
         var out: [ConversationLbc] = []
         for var c in l {
             let sig = signature(c)
@@ -388,7 +391,8 @@ final class Messagerie: NSObject, ObservableObject, WKNavigationDelegate {
             else if let v = vus[c.cle] { c.nonLu = c.nonLu || v != sig }
             else { c.nonLu = true }
             let cle = c.cle + "|" + sig
-            if c.nonLu, !premier, !notifiees.contains(cle) {
+            if amorce { if !notifiees.contains(cle) { notifiees.append(cle) } }
+            else if c.nonLu, !premier, !notifiees.contains(cle) {
                 notifiees.append(cle)
                 if notifiees.count > 400 { notifiees.removeFirst(notifiees.count - 400) }
                 if c.recent, vus[c.cle] != nil || !vus.isEmpty { notifier(c) }
