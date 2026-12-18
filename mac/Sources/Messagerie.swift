@@ -35,6 +35,8 @@ struct ConversationLbc: Identifiable, Equatable {
     var date: String { signature?.1 ?? lignes.dropFirst().first(where: ConversationLbc.estDate) ?? "" }
     /// Conversation sans annonce (chatbot promotionnel « Discussion avec le Père Noël »…) : pas affichée.
     var horsAnnonce: Bool { lignes.prefix(2).joined(separator: " ").range(of: #"p[èe]re no[ëe]l|chatbot|^discussion avec\b"#, options: [.regularExpression, .caseInsensitive]) != nil }
+    /// Aperçu de ton propre message dans la liste (« Vous : Super ! Merci ! »).
+    static func deMoi(_ s: String) -> Bool { s.range(of: #"^(vous|moi) ?:"#, options: [.regularExpression, .caseInsensitive]) != nil }
     static func estDate(_ s: String) -> Bool {
         s.range(of: #"^(il y a .*|hier.*|aujourd'hui.*|\d{1,2}[:h]\d{2}|\d{1,2}/\d{1,2}(/\d{2,4})?|(lun|mar|mer|jeu|ven|sam|dim)\w*\.?|\d{1,2} \p{L}+\.?( \d{4})?)$"#, options: [.regularExpression, .caseInsensitive]) != nil
     }
@@ -383,6 +385,7 @@ final class Messagerie: NSObject, ObservableObject, WKNavigationDelegate {
         // liste a été vu avant, ailleurs ou dans l'ancienne version. On le note comme signalé, sans alerte.
         let amorce = !l.isEmpty && UserDefaults.standard.object(forKey: "conversationsNotifiees") == nil
         var out: [ConversationLbc] = []
+        var aSignaler: [ConversationLbc] = []
         for var c in l {
             let sig = signature(c)
             // Dernier message de plus de deux jours que Le Bon Coin ne marque pas non lu : déjà lu (sur le site, le téléphone…).
@@ -395,11 +398,12 @@ final class Messagerie: NSObject, ObservableObject, WKNavigationDelegate {
             else if c.nonLu, !premier, !notifiees.contains(cle) {
                 notifiees.append(cle)
                 if notifiees.count > 400 { notifiees.removeFirst(notifiees.count - 400) }
-                if c.recent, vus[c.cle] != nil || !vus.isEmpty { notifier(c) }
+                if c.recent, vus[c.cle] != nil || !vus.isEmpty { aSignaler.append(c) }
             }
             out.append(c)
         }
         if premier { UserDefaults.standard.set(vus, forKey: "conversationsVues") }
+        if !aSignaler.isEmpty { Task { await signalerSiAcheteur(aSignaler) } }
         // Une alerte ne survit pas à la lecture : conversation lue (ici ou sur Le Bon Coin) ou disparue, l'alerte s'en va.
         if !l.isEmpty, let m = fenetre?.modele {
             let nonLues = Set(out.filter(\.nonLu).map(\.cle))
@@ -408,6 +412,20 @@ final class Messagerie: NSObject, ObservableObject, WKNavigationDelegate {
         let n = out.filter(\.nonLu).count
         NSApp.dockTile.badgeLabel = n > 0 ? "\(n)" : nil
         return out
+    }
+    /// Ton propre message (« Super ! Merci ! » envoyé du téléphone ou du site) n'est pas un nouveau message : ni alerte,
+    /// ni rond. La liste Le Bon Coin ne dit pas qui a écrit en dernier, alors on lit le fil en coulisses avant d'alerter.
+    private func signalerSiAcheteur(_ l: [ConversationLbc]) async {
+        for c in l {
+            if ConversationLbc.deMoi(c.apercu) || (await lireFilEnFond(c))?.dernierMoi == true {
+                vus[c.cle] = signature(c)
+                if let i = conversations.firstIndex(where: { $0.cle == c.cle }) { conversations[i].nonLu = false }
+                continue
+            }
+            notifier(c)
+        }
+        let n = conversations.filter(\.nonLu).count
+        NSApp.dockTile.badgeLabel = n > 0 ? "\(n)" : nil
     }
     /// Nouveau message ou nouvelle offre : impossible à rater. Grande alerte en haut de l'app (elle reste jusqu'à ton clic)
     /// avec un son, notification du Mac et icône du Dock qui rebondit si l'app est en fond. Rien si la conversation est
