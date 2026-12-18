@@ -181,6 +181,8 @@ struct MessagesFiche: View {
     @ObservedObject var appli: Appli
     @ObservedObject var m: Messagerie
     let article: Article
+    /// Fiche étroite : les messages passent sous la fiche, sur toute la largeur.
+    var pleineLargeur = false
     @State private var consigne = ""
     @State private var aSupprimer: ConversationLbc? = nil
     @State private var aBloquer: ConversationLbc? = nil
@@ -201,7 +203,7 @@ struct MessagesFiche: View {
         #if os(iOS)
         .frame(maxWidth: .infinity, alignment: .top)
         #else
-        .frame(minWidth: 360, idealWidth: 460, maxWidth: 520, alignment: .top)
+        .frame(minWidth: pleineLargeur ? 0 : 360, idealWidth: 460, maxWidth: pleineLargeur ? .infinity : 520, alignment: .top)
         #endif
         .onAppear { ouvrirDemandee() }
         .onChange(of: appli.conversationAOuvrir) { _ in ouvrirDemandee() }

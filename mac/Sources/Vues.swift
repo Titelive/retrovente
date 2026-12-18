@@ -516,6 +516,8 @@ struct Fiche: View {
     /// « Déjà en ligne ? » : site dont on colle le lien, et le lien tapé.
     @State private var aLier: Plateforme? = nil
     @State private var lienSaisi = ""
+    /// Suivi des conversations de l'article (la fiche n'observe pas la messagerie) : la mise en page en dépend.
+    @State private var aConversations = false
     private var aEnregistrer: Bool { article != original || !aRetirerDePhotos.isEmpty }
 
     private func oublierLien() async {
@@ -629,26 +631,46 @@ struct Fiche: View {
             EnTete(titre: article.titre.isEmpty ? "Article" : article.titre, sousTitre: [appli.enAttente(article) ? "En attente de validation par Le Bon Coin" : appli.aPublier(article) ? "À publier : pas encore sur Le Bon Coin" : Libelles.statut(article.statut), article.sousTitre].filter { !$0.isEmpty }.joined(separator: " · ")) {
                 actionsFiche
             }
-            // Tout sur un seul écran, sans défiler : trois colonnes côte à côte, chacune à sa hauteur.
-            // Photos à gauche, la fiche au milieu, les messages des acheteurs à droite (conversation sur toute la hauteur).
-            // Une colonne ne défile d'elle-même que si la fenêtre est vraiment trop petite.
-            HStack(alignment: .top, spacing: 18) {
-                ScrollView(showsIndicators: false) {
-                    galerie
-                        .overlay(RoundedRectangle(cornerRadius: 22).stroke(Color.rrAccent, lineWidth: cibleGalerie ? 3 : 0))
-                        .onDrop(of: [.image, .fileURL], isTargeted: $cibleGalerie) { p in deposerPhotos(p) }
+            // La mise en page suit la largeur de la fenêtre, pour que rien ne soit jamais coupé :
+            // large, trois colonnes (photos, fiche, messages) sur un seul écran ; plus étroit, tout défile dans une
+            // seule colonne, photos à côté de la fiche (ou au-dessus), messages en dessous.
+            GeometryReader { geo in
+                let l = geo.size.width - 48
+                let messages = colonneMessages
+                if l >= 260 + 18 + 460 + (messages ? 18 + 360 : 0) {
+                    HStack(alignment: .top, spacing: 18) {
+                        ScrollView(showsIndicators: false) { galerieDeposable }
+                            .frame(width: 260)
+                        // Large : deux sous-colonnes ; plus étroit : une seule. Et si la fenêtre est trop basse, la colonne défile.
+                        ViewThatFits(in: .vertical) {
+                            ViewThatFits(in: .horizontal) { champs(deux: true, etire: true); champs(deux: false, etire: true) }
+                            ScrollView { ViewThatFits(in: .horizontal) { champs(deux: true, etire: false); champs(deux: false, etire: false) } }
+                        }
+                        .frame(minWidth: 460, maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                        // Messages des acheteurs : la colonne n'existe que si l'article a des messages ou une annonce en ligne.
+                        MessagesFiche(appli: appli, m: appli.messagerie, article: article)
+                    }
+                    .padding(.horizontal, 24).padding(.top, 6).padding(.bottom, 18)
+                } else {
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 18) {
+                            if l >= 240 + 18 + 400 {
+                                HStack(alignment: .top, spacing: 18) {
+                                    galerieDeposable.frame(width: 240)
+                                    champs(deux: false, etire: false).frame(maxWidth: .infinity)
+                                }
+                            } else {
+                                galerieDeposable.frame(maxWidth: 360).frame(maxWidth: .infinity)
+                                champs(deux: false, etire: false)
+                            }
+                            MessagesFiche(appli: appli, m: appli.messagerie, article: article, pleineLargeur: true)
+                                .frame(height: aConversations ? 620 : nil)
+                        }
+                        .padding(.horizontal, 24).padding(.top, 6).padding(.bottom, 18)
+                        .frame(width: geo.size.width)
+                    }
                 }
-                .frame(width: 260)
-                // Large : deux sous-colonnes ; plus étroit : une seule. Et si la fenêtre est trop basse, la colonne défile.
-                ViewThatFits(in: .vertical) {
-                    ViewThatFits(in: .horizontal) { champs(deux: true, etire: true); champs(deux: false, etire: true) }
-                    ScrollView { ViewThatFits(in: .horizontal) { champs(deux: true, etire: false); champs(deux: false, etire: false) } }
-                }
-                .frame(minWidth: 460, maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-                // Messages des acheteurs : la colonne n'existe que si l'article a des messages ou une annonce en ligne.
-                MessagesFiche(appli: appli, m: appli.messagerie, article: article)
             }
-            .padding(.horizontal, 24).padding(.top, 6).padding(.bottom, 18)
             .frame(minHeight: 0, maxHeight: .infinity, alignment: .top)
         }
         .frame(minWidth: 0, minHeight: 0, alignment: .top)
@@ -678,6 +700,10 @@ struct Fiche: View {
         .onDisappear { if let c = clavier { NSEvent.removeMonitor(c); clavier = nil } }
         #endif
         .onChange(of: appli.enregistrerFiche) { _ in Task { await enregistrer() } }
+        .onAppear { aConversations = conversationsMaintenant }
+        .onReceive(appli.messagerie.objectWillChange) { _ in
+            DispatchQueue.main.async { let v = conversationsMaintenant; if v != aConversations { aConversations = v } }
+        }
         // Annonce vide : l'IA la rédige tout de suite (il reste à enregistrer).
         .task(id: article.id) { await rediger(forcer: false) }
         .confirmationBrocante("Supprimer « \(article.titre) » ?", isPresented: $confirmer, symbole: "trash.fill",
@@ -725,6 +751,19 @@ struct Fiche: View {
                 .frame(width: 34, height: 34).background(.black.opacity(0.45), in: Circle()).contentShape(Circle())
         }.buttonStyle(.plain).opacity(possible ? 1 : 0.3).disabled(!possible).help(aide)
     }
+
+    /// Photos de la fiche, qui acceptent les photos glissées depuis Photos, le Finder ou le web.
+    private var galerieDeposable: some View {
+        galerie
+            .overlay(RoundedRectangle(cornerRadius: 22).stroke(Color.rrAccent, lineWidth: cibleGalerie ? 3 : 0))
+            .onDrop(of: [.image, .fileURL], isTargeted: $cibleGalerie) { p in deposerPhotos(p) }
+    }
+    /// L'article a des conversations (actives ou écartées) avec des acheteurs.
+    private var conversationsMaintenant: Bool {
+        !appli.messagerie.conversationsDe(article.id).isEmpty || !appli.messagerie.ecarteesDe(article.id).isEmpty
+    }
+    /// La colonne des messages a quelque chose à montrer : des conversations, ou une annonce en ligne qu'on surveille.
+    private var colonneMessages: Bool { aConversations || (article.publiee && !article.vendu) }
 
     private var galerie: some View {
         VStack(spacing: 12) {
