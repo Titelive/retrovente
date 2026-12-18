@@ -417,7 +417,10 @@ final class Messagerie: NSObject, ObservableObject, WKNavigationDelegate {
     /// ni rond. La liste Le Bon Coin ne dit pas qui a écrit en dernier, alors on lit le fil en coulisses avant d'alerter.
     private func signalerSiAcheteur(_ l: [ConversationLbc]) async {
         for c in l {
-            if ConversationLbc.deMoi(c.apercu) || (await lireFilEnFond(c))?.dernierMoi == true {
+            // `await` ne peut pas aller à droite d'un `||` (fermeture automatique) : le fil est lu à part.
+            var deMoi = ConversationLbc.deMoi(c.apercu)
+            if !deMoi { deMoi = (await lireFilEnFond(c))?.dernierMoi == true }
+            if deMoi {
                 vus[c.cle] = signature(c)
                 if let i = conversations.firstIndex(where: { $0.cle == c.cle }) { conversations[i].nonLu = false }
                 continue

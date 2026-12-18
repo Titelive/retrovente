@@ -181,6 +181,8 @@ struct MessagesFiche: View {
     @ObservedObject var appli: Appli
     @ObservedObject var m: Messagerie
     let article: Article
+    /// Fiche étroite : les messages passent sous la fiche, sur toute la largeur.
+    var pleineLargeur = false
     @State private var consigne = ""
     @State private var aSupprimer: ConversationLbc? = nil
     @State private var aBloquer: ConversationLbc? = nil
@@ -201,7 +203,7 @@ struct MessagesFiche: View {
         #if os(iOS)
         .frame(maxWidth: .infinity, alignment: .top)
         #else
-        .frame(minWidth: 360, idealWidth: 460, maxWidth: 520, alignment: .top)
+        .frame(minWidth: pleineLargeur ? 0 : 360, idealWidth: 460, maxWidth: pleineLargeur ? .infinity : 520, alignment: .top)
         #endif
         .onAppear { ouvrirDemandee() }
         .onChange(of: appli.conversationAOuvrir) { _ in ouvrirDemandee() }
@@ -288,8 +290,8 @@ struct MessagesFiche: View {
                 .padding(20).frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
-        .padding(14).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .verre(RoundedRectangle(cornerRadius: 20))
+        .padding(Carte.marge).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .fondCarte()
         .overlay(RoundedRectangle(cornerRadius: 20).strokeBorder(Color.rrAccent.opacity(nonLus > 0 ? 0.8 : 0), lineWidth: 2))
         .animation(sansMouvement ? nil : .spring(response: 0.35, dampingFraction: 0.85), value: m.ouverte)
     }
@@ -303,8 +305,8 @@ struct MessagesFiche: View {
                 .font(.callout).foregroundStyle(Color.rrDoux).fixedSize(horizontal: false, vertical: true)
             if m.etat == .connexion { Button("Se connecter") { appli.fenetre?.allerSurLeSite(.messages) }.boutonVerre(principal: true) }
         }
-        .padding(14).frame(maxWidth: .infinity, alignment: .leading)
-        .verre(RoundedRectangle(cornerRadius: 20))
+        .padding(Carte.marge).frame(maxWidth: .infinity, alignment: .leading)
+        .fondCarte()
     }
 
     private var connexion: some View {

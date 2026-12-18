@@ -523,10 +523,10 @@ final class Appli: ObservableObject {
 
     func demarrer() async {
         // Captures automatiques (GitHub) : données d'exemple, sans réseau.
-        if let d = ProcessInfo.processInfo.environment["RR_DEMO"], ["articles", "fiche", "nouveau", "compte", "depot", "gestion", "choixdepot", "fichelot", "adresse", "messages", "alerte"].contains(d) {
+        if let d = ProcessInfo.processInfo.environment["RR_DEMO"], ["articles", "fiche", "fichevente", "ficheebay", "nouveau", "compte", "depot", "gestion", "choixdepot", "fichelot", "adresse", "messages", "alerte"].contains(d) {
             profil = Profil(["email": "demo@retrorevente.fr", "nom": "Titelive", "pseudo": "Titelive", "cree": "2025-06-01T10:00:00Z",
                              "formule": ["nom": "Collectionneur", "id": "collectionneur", "fiscal": true, "abonnement": "collectionneur", "statut": "active"], "quota": ["max": NSNull(), "utilise": 37]])
-            let ex: [[String: Any]] = [
+            var ex: [[String: Any]] = [
                 ["id": "a1", "titre": "Super Mario 64", "plateforme": "Nintendo 64", "region": "PAL EUR", "etat": "bon", "contenu": "complet", "prixDemande": 45, "statut": "en_vente", "modifie": "6", "cree": "2026-11-20", "rareteJeu": "peu_commun", "lots": ["l1"], "annonce": "https://www.leboncoin.fr/ad/jeux_video/3000000001",
                  "stats": ["lbc": ["vues": 128, "favoris": 7, "at": demoIl(2), "hist": [["j": demoJour(6), "v": 96, "f": 4], ["j": demoJour(0), "v": 128, "f": 7]]]],
                  "cote": ["bas": 38, "haut": 52, "conseille": 49, "rapide": 42, "date": "2026-11-20", "resume": "Ventes eBay conclues entre 38 et 52 € en complet ; annonces Le Bon Coin entre 40 et 60 €.",
@@ -543,8 +543,15 @@ final class Appli: ObservableObject {
                 ["id": "a7", "titre": "Pokémon Stadium", "plateforme": "Nintendo 64", "prixDemande": 30, "prixVente": 28, "statut": "envoye", "remise": "envoi", "transporteur": "mondial_relay", "suivi": "12345678", "dateVente": "2026-10-12", "modifie": "0", "cree": "2026-10-01"],
                 ["id": "a6", "titre": "Manette DualShock 2", "categorie": "accessoires", "plateforme": "PlayStation 2", "prixDemande": 15, "statut": "en_vente", "modifie": "1"],
             ]
+            // « fichevente » : en ligne sur les deux sites ; « ficheebay » : en ligne sur Le Bon Coin, pas encore sur eBay.
+            if d == "fichevente" {
+                ex[0]["annonceEbay"] = "https://www.ebay.fr/itm/123456789012"
+                ex[0]["stats"] = ["lbc": ["vues": 128, "favoris": 7, "at": demoIl(2), "hist": [["j": demoJour(6), "v": 96, "f": 4], ["j": demoJour(0), "v": 128, "f": 7]]],
+                                  "ebay": ["vues": 61, "favoris": 4, "at": demoIl(3), "hist": [["j": demoJour(6), "v": 40, "f": 2], ["j": demoJour(0), "v": 61, "f": 4]]]] as [String: Any]
+            }
             articles = ex.map(Article.init); etat = .connecte
             if d == "fiche" { selection = "a1"; annoncesMortes = ["a1": articles.first { $0.id == "a1" }?.annonce ?? ""] }
+            else if d == "fichevente" || d == "ficheebay" { selection = "a1"; annoncesMortes = [:] }
             else if d == "fichelot" { selection = "l1"; annoncesMortes = ["l1": articles.first { $0.id == "l1" }?.annonce ?? ""] }
             else { annoncesMortes = [:] }
             if d == "nouveau" { nouveauOuvert = true }
@@ -693,6 +700,13 @@ final class Appli: ObservableObject {
     func enregistrer(_ a: Article) async -> Article? {
         do {
             let j = try await API.json("PUT", "/api/objets/\(a.id)", ["objet": a.envoi])
+            let n = Article(j["objet"] as? [String: Any] ?? [:]); remplacer(n); return n
+        } catch { signaler(error); return nil }
+    }
+    /// Relie (ou oublie, lien vide) l'annonce eBay d'un article : seul ce champ part, le reste de la fiche ne bouge pas.
+    func lierEbay(_ a: Article, _ lien: String) async -> Article? {
+        do {
+            let j = try await API.json("PUT", "/api/objets/\(a.id)", ["objet": ["annonceEbay": lien]])
             let n = Article(j["objet"] as? [String: Any] ?? [:]); remplacer(n); return n
         } catch { signaler(error); return nil }
     }

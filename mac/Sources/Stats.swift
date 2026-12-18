@@ -281,53 +281,49 @@ struct StatsLabel: LabelStyle {
     func makeBody(configuration: Configuration) -> some View { HStack(spacing: 3) { configuration.icon.font(.system(size: 10, weight: .bold)); configuration.title } }
 }
 
-/// Bloc « Audience » de la fiche : vues et favoris par site, ce qui a bougé cette semaine, et « Actualiser ».
-struct BlocStats: View {
-    @ObservedObject var appli: Appli
+/// « Actualiser » de la carte « Où c'est en vente » : relit vues, favoris et observateurs sur les deux sites.
+struct BoutonReleve: View {
     @ObservedObject var releve: ReleveStats
-    let article: Article
     var body: some View {
-        let sites = ["lbc", "ebay"].filter { s in s == "lbc" ? !article.annonce.isEmpty : !article.annonceEbay.isEmpty }
-        if !sites.isEmpty, !article.vendu {
-            VStack(alignment: .leading, spacing: 12) {
-                HStack {
-                    Label { Text("Audience des annonces").font(.headline) } icon: { Image(systemName: "chart.line.uptrend.xyaxis").foregroundStyle(Color.rrAccent) }
-                    Spacer()
-                    if releve.enCours != nil { ProgressView().controlSize(.small) }
-                    Button { releve.releverMaintenant(manuel: true) } label: { Label("Actualiser", systemImage: "arrow.clockwise") }
-                        .buttonStyle(.borderless).disabled(releve.enCours != nil)
-                        .help("Relit les vues et favoris sur Mes annonces, en arrière-plan")
-                }
-                ForEach(sites, id: \.self) { s in ligne(s) }
-            }.padding(14).frame(maxWidth: .infinity, alignment: .leading).verre(RoundedRectangle(cornerRadius: 20))
+        HStack(spacing: 6) {
+            if releve.enCours != nil { ProgressView().controlSize(.small) }
+            Button { releve.releverMaintenant(manuel: true) } label: { Label("Actualiser", systemImage: "arrow.clockwise") }
+                .buttonStyle(.borderless).foregroundStyle(Color.rrAccent).disabled(releve.enCours != nil)
+                .help("Relit les vues, favoris et observateurs sur Le Bon Coin et eBay, en arrière-plan")
         }
     }
-    /// Une ligne si la place le permet, sinon le relevé passe dessous (jamais de chiffres coupés lettre par lettre).
-    @ViewBuilder private func ligne(_ s: String) -> some View {
-        ViewThatFits(in: .horizontal) { ligne(s, large: true); ligne(s, large: false); ligne(s, large: false, empile: true) }
+}
+
+/// Audience d'une annonce dans sa tuile (« Où c'est en vente ») : vues et favoris (observateurs sur eBay),
+/// ce qui a bougé cette semaine, et quand c'était relevé.
+struct AudienceSite: View {
+    @ObservedObject var releve: ReleveStats
+    let article: Article
+    let site: String
+    var body: some View {
+        // Une ligne si la place le permet, sinon le relevé passe dessous (jamais de chiffres coupés lettre par lettre).
+        ViewThatFits(in: .horizontal) { ligne(large: true); ligne(large: false); ligne(large: false, empile: true) }
     }
-    @ViewBuilder private func ligne(_ s: String, large: Bool, empile: Bool = false) -> some View {
-        let couleur = Color(nsColor: NSColor(hex: s == "lbc" ? 0xEC5A13 : 0x0064D2))
+    @ViewBuilder private func ligne(large: Bool, empile: Bool = false) -> some View {
+        let favori = site == "ebay" ? "observateur" : "favori"
         HStack(alignment: .firstTextBaseline, spacing: 14) {
-            Text(s == "lbc" ? "LBC" : "eBay").font(.system(size: 10, weight: .heavy)).foregroundStyle(.white)
-                .padding(.horizontal, 7).padding(.vertical, 4).background(couleur, in: RoundedRectangle(cornerRadius: 6)).fixedSize()
-            if let x = article.stats[s], empile {
+            if let x = article.stats[site], empile {
                 // Écran étroit (iPhone) : vues et favoris l'un sous l'autre.
                 VStack(alignment: .leading, spacing: 4) {
                     chiffre(x.vues, "vue", "eye", x.semaine?.vues).fixedSize()
-                    chiffre(x.favoris, s == "ebay" ? "observateur" : "favori", "heart", x.semaine?.favoris).fixedSize()
+                    chiffre(x.favoris, favori, "heart", x.semaine?.favoris).fixedSize()
                 }
-            } else if let x = article.stats[s] {
+            } else if let x = article.stats[site] {
                 chiffre(x.vues, "vue", "eye", x.semaine?.vues).fixedSize()
-                chiffre(x.favoris, s == "ebay" ? "observateur" : "favori", "heart", x.semaine?.favoris).fixedSize()
+                chiffre(x.favoris, favori, "heart", x.semaine?.favoris).fixedSize()
                 if large {
-                    Spacer()
+                    Spacer(minLength: 0)
                     Text("Relevé " + StatsTexte.depuis(x.date)).font(.caption).foregroundStyle(Color.rrDoux).fixedSize()
                 }
-            } else if releve.connexion.contains(s) {
-                Text("**Connecte-toi à \(StatsTexte.noms[s] ?? s)** dans l'app pour relever les vues.").font(.callout).foregroundStyle(Color.rrDoux)
+            } else if releve.connexion.contains(site) {
+                Text("**Connecte-toi à \(StatsTexte.noms[site] ?? site)** dans l'app pour relever les vues.").explication()
             } else {
-                Text(releve.enCours == s ? "Relevé en cours…" : "Pas encore relevé.").font(.callout).foregroundStyle(Color.rrDoux)
+                Text(releve.enCours == site ? LocalizedStringKey("Relevé des vues en cours…") : "Vues **pas encore relevées**.").explication()
             }
         }
     }
