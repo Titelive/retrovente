@@ -126,7 +126,7 @@ final class Messagerie: NSObject, ObservableObject, WKNavigationDelegate {
     var ouverteBloquee: Bool { fil.bloque || (ouverte.map { bloques.contains($0) } ?? false) }
     /// Offres trop basses ou sur un prix non négociable : réponse automatique, rangées à part (OffresEcartees.swift).
     @Published var ecartees: [ConversationLbc] = []
-    var fileAuto: [(ConversationLbc, String)] = []
+    var fileAuto: [ReponseAuto] = []
     var autoEnCours = false
     @Published var suppression: String? = nil
     /// Conversation → article (ou lot) dont elle parle : la fiche montre ses conversations, la carte sa pastille.

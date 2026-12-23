@@ -2232,6 +2232,30 @@
       }
       return { ok: true, incertain: true, fil: filActuel() };
     },
+    // Refuse l'offre officielle de la conversation ouverte (« Refuser l'offre »), après la réponse automatique de l'app.
+    // Seulement si le montant affiché est lisible et sous `plafond` : une meilleure offre arrivée entre-temps reste intacte.
+    // { close } : plus de bouton (offre déjà refusée ou expirée). { ok } seulement quand le bouton a vraiment disparu.
+    refuserOffre: async function (plafond) {
+      var nom = function (b) { return norm((b.innerText || "") || b.getAttribute("aria-label") || "").trim(); };
+      var trouver = function (re, racine) { return [].find.call((racine || document).querySelectorAll("button, [role=button]"), function (b) { return visible(b) && !b.disabled && b.getAttribute("aria-disabled") !== "true" && re.test(nom(b)); }); };
+      var REFUS = /^refuser( l.offre| cette offre)?$/, b = null;
+      var dialogue = function () { return [].find.call(document.querySelectorAll("[role=dialog], [role=alertdialog], dialog[open]"), function (d) { return visible(d) && !(hote && hote.contains(d)) && trouver(/^(refuser|confirmer|oui)\b/, d); }); };
+      for (var i = 0; i < 12 && !(b = trouver(REFUS)); i++) await attendre(250);
+      if (!b) return { close: true };
+      var acc = trouver(/^accepter\b.*\d/), m = acc && /(\d[\d\s]*(?:[.,]\d{1,2})?)\s*€/.exec(acc.innerText || "");
+      var montant = m ? parseFloat(m[1].replace(/\s/g, "").replace(",", ".")) : offreOfficielle();
+      if (!(montant > 0)) return { erreur: "montant illisible" };
+      if (!(montant < plafond)) return { erreur: "offre au-dessus du seuil", montant: montant };
+      cliquer(b);
+      var confirme = false;
+      for (var k = 0; k < 24; k++) {
+        await attendre(250);
+        var d = dialogue();
+        if (d) { if (!confirme) { confirme = true; cliquer(trouver(/^(refuser|confirmer|oui)\b/, d)); } continue; }
+        if (!trouver(REFUS)) return { ok: true, montant: montant };
+      }
+      return { erreur: "refus non confirmé", montant: montant };
+    },
   };
   // Une erreur dans la page ne doit jamais laisser l'app attendre : chaque fonction renvoie { erreur } au lieu de lever.
   Object.keys(window.rrMessagerie).forEach(function (k) {
