@@ -35,6 +35,10 @@ struct ConversationLbc: Identifiable, Equatable {
     var date: String { signature?.1 ?? lignes.dropFirst().first(where: ConversationLbc.estDate) ?? "" }
     /// Conversation sans annonce (chatbot promotionnel « Discussion avec le Père Noël »…) : pas affichée.
     var horsAnnonce: Bool { lignes.prefix(2).joined(separator: " ").range(of: #"p[èe]re no[ëe]l|chatbot|^discussion avec\b"#, options: [.regularExpression, .caseInsensitive]) != nil }
+    /// Aperçu d'un message automatique du Bon Coin (suivi de commande, demande d'avis…), jamais écrit par l'acheteur.
+    static func autoLbc(_ s: String) -> Bool {
+        s.range(of: #"^(félicitations pour votre (achat|vente)|recommandez-vous ce (vendeur|acheteur)|dites-nous si tout va bien|maintenant que vous avez reçu|votre colis|colis (déposé|livré|en cours)|paiement (reçu|confirmé|sécurisé)|message automatique)"#, options: [.regularExpression, .caseInsensitive]) != nil
+    }
     /// Aperçu de ton propre message dans la liste (« Vous : Super ! Merci ! »).
     static func deMoi(_ s: String) -> Bool { s.range(of: #"^(vous|moi) ?:"#, options: [.regularExpression, .caseInsensitive]) != nil }
     static func estDate(_ s: String) -> Bool {
@@ -74,6 +78,11 @@ struct FilLbc: Equatable {
             MessageLbc(id: i, cote: m["cote"] as? String ?? "lui", texte: (m["texte"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines), meta: m["meta"] as? String ?? "")
         }
         messages = FilLbc.ranger(bruts)
+    }
+    /// Le dernier message est une carte automatique du Bon Coin qui n'est pas une offre (« Offre reçue » alerte toujours).
+    var dernierAutoSansOffre: Bool {
+        guard let m = messages.last(where: { $0.genre != .heure }), m.genre == .auto else { return false }
+        return m.titreAuto.range(of: #"^offre"#, options: [.regularExpression, .caseInsensitive]) == nil && AvisOffre.montant(m.texte) == nil
     }
     /// Range le fil lu dans la page : les mentions « il y a 7 min - Message automatique leboncoin » rejoignent le message
     /// qu'elles signent (qui devient une carte Le Bon Coin), les heures seules deviennent des séparateurs.
@@ -418,9 +427,11 @@ final class Messagerie: NSObject, ObservableObject, WKNavigationDelegate {
     private func signalerSiAcheteur(_ l: [ConversationLbc]) async {
         for c in l {
             // `await` ne peut pas aller à droite d'un `||` (fermeture automatique) : le fil est lu à part.
-            var deMoi = ConversationLbc.deMoi(c.apercu)
-            if !deMoi { deMoi = (await lireFilEnFond(c))?.dernierMoi == true }
-            if deMoi {
+            // Message automatique du Bon Coin (« Félicitations pour votre achat ! », « Dites-nous si tout va bien »…) :
+            // pas un message de l'acheteur, rien à lui répondre. Une offre reçue, elle, alerte toujours.
+            var sansAlerte = ConversationLbc.deMoi(c.apercu) || ConversationLbc.autoLbc(c.apercu)
+            if !sansAlerte, let f = await lireFilEnFond(c) { sansAlerte = f.dernierMoi || f.dernierAutoSansOffre }
+            if sansAlerte {
                 vus[c.cle] = signature(c)
                 if let i = conversations.firstIndex(where: { $0.cle == c.cle }) { conversations[i].nonLu = false }
                 continue
