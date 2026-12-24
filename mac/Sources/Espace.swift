@@ -414,10 +414,10 @@ struct MonCompte: View {
                                     if !appli.profil.avatar.isEmpty { Button("Retirer") { Task { _ = await appli.modifierProfil(["avatar": ""]) } }.buttonStyle(.link) }
                                 }
                             }
-                            TextField("Pseudo", text: $pseudo).textFieldStyle(.roundedBorder)
-                            TextField("Code postal et ville (ex. 54000 Nancy)", text: $adresse).textFieldStyle(.roundedBorder)
+                            TextField("Pseudo", text: $pseudo).textFieldStyle(StyleChamp())
+                            TextField("Code postal et ville (ex. 54000 Nancy)", text: $adresse).textFieldStyle(StyleChamp())
                                 .help("Remplit l'adresse de tes annonces Le Bon Coin. Seule la ville est affichée aux acheteurs.")
-                            TextField("Ta page Le Bon Coin (facultatif)", text: $lbc).textFieldStyle(.roundedBorder)
+                            TextField("Ta page Le Bon Coin (facultatif)", text: $lbc).textFieldStyle(StyleChamp())
                             Button("Enregistrer le profil") {
                                 var c: [String: Any] = ["pseudo": pseudo, "lbc": lbc]
                                 if adresse != appli.profil.adresse { c["adresse"] = adresse }
@@ -437,14 +437,14 @@ struct MonCompte: View {
                                 Button("Renvoyer le lien") { Task { await appli.renvoyerVerification(); info = "Lien de confirmation renvoyé." } }.buttonStyle(.link)
                             }
                             if !appli.profil.emailEnAttente.isEmpty { Text("**En attente de confirmation** : \(appli.profil.emailEnAttente)").font(.callout).foregroundStyle(Color.rrDoux) }
-                            TextField("Nouvelle adresse", text: $email).textFieldStyle(.roundedBorder)
-                            SecureField("Mot de passe actuel", text: $mdpEmail).textFieldStyle(.roundedBorder)
+                            TextField("Nouvelle adresse", text: $email).textFieldStyle(StyleChamp())
+                            SecureField("Mot de passe actuel", text: $mdpEmail).textFieldStyle(StyleChamp())
                             Button("Changer d'adresse") { Task { if let m = await appli.changerEmail(email, motdepasse: mdpEmail) { info = m; email = ""; mdpEmail = "" } } }
                                 .boutonVerre().disabled(email.isEmpty || mdpEmail.isEmpty)
                         }
                         carte("Mot de passe", "key") {
-                            SecureField("Mot de passe actuel", text: $ancien).textFieldStyle(.roundedBorder)
-                            SecureField("Nouveau (8 caractères ou plus)", text: $nouveau).textFieldStyle(.roundedBorder)
+                            SecureField("Mot de passe actuel", text: $ancien).textFieldStyle(StyleChamp())
+                            SecureField("Nouveau (8 caractères ou plus)", text: $nouveau).textFieldStyle(StyleChamp())
                             Button("Changer le mot de passe") { Task { if await appli.changerMotDePasse(ancien: ancien, nouveau: nouveau) { info = "Mot de passe changé."; ancien = ""; nouveau = "" } } }
                                 .boutonVerre().disabled(ancien.isEmpty || nouveau.count < 8)
                         }
@@ -470,7 +470,7 @@ struct MonCompte: View {
                     carte("Supprimer mon compte", "trash") {
                         Text("Tes articles et tes photos seront **effacés définitivement**.").font(.callout).foregroundStyle(Color.rrDoux)
                         RangeeAdaptee(espacement: nil) {
-                            SecureField("Mot de passe", text: $mdpSuppr).textFieldStyle(.roundedBorder).frame(maxWidth: 260)
+                            SecureField("Mot de passe", text: $mdpSuppr).textFieldStyle(StyleChamp()).frame(maxWidth: 260)
                             Button("Supprimer mon compte", role: .destructive) { confirmerSuppression = true }.boutonVerre().disabled(mdpSuppr.isEmpty)
                         }
                     }
@@ -563,7 +563,7 @@ struct ProfilVendeur: View {
             VStack(alignment: .leading, spacing: 6) {
                 Text("**Autre chose que l'IA doit savoir ?** (facultatif)").font(.subheadline)
                 TextField("ex. Pas d'envoi le dimanche, rendez-vous possible à la gare de Metz", text: $note, axis: .vertical)
-                    .lineLimit(2...4).textFieldStyle(.roundedBorder)
+                    .lineLimit(2...4).textFieldStyle(StyleChamp())
             }
             Button("Enregistrer mon profil") {
                 var v: [String: Any] = choix; v["note"] = note

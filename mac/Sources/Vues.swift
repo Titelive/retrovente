@@ -1028,7 +1028,7 @@ struct Fiche: View {
             blocAnnonce(etire: etire)
             if !deux { blocNotes }
         }
-        .textFieldStyle(.roundedBorder)
+        .textFieldStyle(StyleChamp())
         .frame(maxHeight: etire ? .infinity : nil, alignment: .top)
     }
 
@@ -1278,7 +1278,7 @@ struct Fiche: View {
                     HStack(spacing: 8) { PastillePlateforme(p: p); Text("Relier une annonce \(p.nom)").font(.headline) }
                     Text("Colle le **lien de l'annonce** : ses **vues**, ses **messages** et son **statut** seront suivis ici.").explication()
                     TextField(p == .lbc ? "https://www.leboncoin.fr/…" : "https://www.ebay.fr/itm/…", text: $lienSaisi)
-                        .textFieldStyle(.roundedBorder).frame(width: 340)
+                        .textFieldStyle(StyleChamp()).frame(width: 340)
                         .onSubmit { Task { await lier(p, lienSaisi) } }
                     rangeeBoutons {
                         Button("Annuler") { aLier = nil }.boutonVerre()

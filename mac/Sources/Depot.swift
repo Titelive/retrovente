@@ -147,7 +147,7 @@ struct ChampAdresse: View {
                                  : "Le Bon Coin n'a pas reconnu cette adresse. Corrige-la (une ville avec son code postal suffit), puis continue.")
                 .font(.callout).foregroundStyle(Color.rrDoux).fixedSize(horizontal: false, vertical: true)
                 .help(explication)
-            TextField("Ex. 54000 Nancy", text: $adresse).textFieldStyle(.roundedBorder).onSubmit(continuer)
+            TextField("Ex. 54000 Nancy", text: $adresse).textFieldStyle(StyleChamp()).onSubmit(continuer)
             if !erreur.isEmpty { Text(erreur).font(.callout).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true) }
             Text("Elle est enregistrée dans **Mon compte**. Le Bon Coin n'affiche que **la ville** aux acheteurs. Rien n'a été publié.").font(.caption).foregroundStyle(Color.rrDoux)
             HStack {

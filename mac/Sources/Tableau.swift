@@ -182,7 +182,7 @@ private struct Tuiles: View {
         // iPhone : deux tuiles par ligne.
         LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) { contenu(enVente, v.count, enc) }
         #else
-        HStack(spacing: 14) { contenu(enVente, v.count, enc) }
+        HStack(spacing: 14) { contenu(enVente, v.count, enc) }.fixedSize(horizontal: false, vertical: true)   // quatre tuiles de même hauteur
         #endif
     }
     @ViewBuilder private func contenu(_ enVente: Int, _ vendus: Int, _ enc: Double) -> some View {
@@ -207,11 +207,8 @@ private struct Tuiles: View {
             Chiffre(texte: valeur)
             pied()
         }
-        .padding(16).frame(maxWidth: .infinity, minHeight: 104, alignment: .topLeading)
-        // Chaque chiffre a sa couleur : pastel franc, un peu plus léger vers le bas.
-        .background(LinearGradient(colors: [teinte.pastel, teinte.pastel.opacity(0.6)], startPoint: .topLeading, endPoint: .bottomTrailing), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-        .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(Color.rrCarte).shadow(color: Color.rrOmbre.opacity(0.10), radius: 10, y: 4))
-        .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(teinte.vif.opacity(0.22), lineWidth: 1))
+        .padding(16).frame(maxWidth: .infinity, minHeight: 104, maxHeight: .infinity, alignment: .topLeading)
+        .fondTeinte(teinte)   // chaque chiffre a sa couleur
         .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
     }
 }
