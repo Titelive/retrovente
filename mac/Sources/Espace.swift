@@ -287,7 +287,7 @@ struct Bilan: View {
                                 Text(a.dateVente).font(.caption.monospacedDigit()).foregroundStyle(Color.rrDoux)
                                 Text(Libelles.prix(a.prixVente)).font(.callout.weight(.bold).monospacedDigit()).foregroundStyle(Color.rrAccent).frame(width: 80, alignment: .trailing)
                             }
-                            Divider()
+                            TraitFin()
                         }
                     }
                 }.padding(22)
@@ -436,7 +436,7 @@ struct MonCompte: View {
                             }
                                 .boutonVerre(principal: true).disabled(pseudo == appli.profil.pseudo && lbc == appli.profil.lbc && adresse == appli.profil.adresse)
                             if appli.profil.adresse.isEmpty {
-                                Text("Ajoute ton **code postal** et ta **ville** : ils remplissent l'adresse de tes dépôts Le Bon Coin.").font(.caption).foregroundStyle(.orange)
+                                Text("Ajoute ton **code postal** et ta **ville** : ils remplissent l'adresse de tes dépôts Le Bon Coin.").font(.caption).foregroundStyle(Color.rrAlerte)
                             }
                         }
                         formule
@@ -444,7 +444,7 @@ struct MonCompte: View {
                     RangeeAdaptee(alignement: .top) {
                         carte("Adresse e-mail", "envelope") {
                             if !appli.profil.emailOk {
-                                Text("Adresse **pas encore confirmée**.").font(.callout).foregroundStyle(.orange)
+                                Text("Adresse **pas encore confirmée**.").font(.callout).foregroundStyle(Color.rrAlerte)
                                 Button("Renvoyer le lien") { Task { await appli.renvoyerVerification(); info = "Lien de confirmation renvoyé." } }.buttonStyle(.link)
                             }
                             if !appli.profil.emailEnAttente.isEmpty { Text("**En attente de confirmation** : \(appli.profil.emailEnAttente)").font(.callout).foregroundStyle(Color.rrDoux) }
@@ -499,14 +499,14 @@ struct MonCompte: View {
             HStack {
                 Text(appli.profil.formule).font(.system(size: 22, weight: .heavy, design: .rounded))
                 Spacer()
-                if !appli.profil.abonnement.isEmpty { Text(appli.profil.resiliation ? "Résiliée" : "Active").font(.caption.weight(.bold)).padding(.horizontal, 8).padding(.vertical, 4).background(appli.profil.resiliation ? Color.orange : Color.green, in: Capsule()).foregroundColor(.white) }
+                if !appli.profil.abonnement.isEmpty { Text(appli.profil.resiliation ? "Résiliée" : "Active").font(.caption.weight(.bold)).padding(.horizontal, 8).padding(.vertical, 4).background(appli.profil.resiliation ? Teinte.jaune.vif : Teinte.vert.vif, in: Capsule()).foregroundStyle(Teinte.surVif) }
             }
             if let m = appli.profil.quotaMax {
                 Text("Articles ce mois-ci : \(appli.profil.quotaUtilise) sur \(m)").font(.callout)
                 ProgressView(value: Double(min(appli.profil.quotaUtilise, m)), total: Double(max(m, 1))).tint(.rrAccent)
             } else { Text("Articles illimités · \(appli.profil.quotaUtilise) ce mois-ci").font(.callout).foregroundStyle(Color.rrDoux) }
             if !appli.profil.finAbonnement.isEmpty { Text("Période en cours jusqu'au \(String(appli.profil.finAbonnement.prefix(10)))").font(.caption).foregroundStyle(Color.rrDoux) }
-            Divider()
+            TraitFin()
             if appli.profil.formuleId == "gratuit" || appli.profil.formuleId == "vendeur" {
                 Pastilles($periode, [("mois", "Au mois"), ("an", "À l'année")])
                 HStack {

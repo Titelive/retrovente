@@ -111,7 +111,7 @@ private struct LotsAEffacer: View {
                     .font(.callout).foregroundStyle(Color.rrDoux).fixedSize(horizontal: false, vertical: true)
                 VStack(spacing: 0) {
                     ForEach(Array(l.enumerated()), id: \.offset) { i, x in
-                        if i > 0 { Divider() }
+                        if i > 0 { TraitFin() }
                         ligne(x.art, x.e)
                     }
                 }
@@ -249,7 +249,7 @@ private struct CalculTemps: View {
                     }
                 }
             }
-            Divider()
+            TraitFin()
             HStack {
                 Button("Valeurs d'origine") { m = TempsGagne.defaut; TempsGagne.minutes = m }.buttonStyle(.link)
                 Spacer()
@@ -336,9 +336,9 @@ private struct GraphiqueVentes: View {
                                 if pc != 0 { Image(systemName: pc > 0 ? "arrowtriangle.up.fill" : "arrowtriangle.down.fill").font(.system(size: 8)) }
                                 Text((pc > 0 ? "+" : pc < 0 ? "−" : "") + "\(abs(pc)) %").font(.caption.weight(.bold).monospacedDigit())
                             }
-                            .foregroundStyle(pc > 0 ? Color.green : pc < 0 ? Color.red : Color.rrDoux)
+                            .foregroundStyle(pc > 0 ? Teinte.vert.vif : pc < 0 ? Color.red : Color.rrDoux)
                             .padding(.horizontal, 8).padding(.vertical, 3)
-                            .background((pc > 0 ? Color.green : pc < 0 ? Color.red : Color.rrDoux).opacity(0.14), in: Capsule())
+                            .background((pc > 0 ? Teinte.vert.vif : pc < 0 ? Color.red : Color.rrDoux).opacity(0.14), in: Capsule())
                             .help("Par rapport aux \(periode) mois d'avant (\(fmt(totAv)))")
                         }
                     }
@@ -470,7 +470,7 @@ private struct Bulle: View {
                 }
             }
             if l.count > 3 { Text("et \(l.count - 3) autre\(l.count - 3 > 1 ? "s" : "")").font(.caption2).foregroundStyle(Color.rrDoux) }
-            if !l.isEmpty { Divider() }
+            if !l.isEmpty { TraitFin() }
             rang("enc", "Encaissé", fmt(m.enc)); rang("ben", "Bénéfice", fmt(m.ben)); rang("nb", "Articles vendus", "\(m.nb)")
             if cours { Text("Mois en cours").font(.caption2).foregroundStyle(Color.rrDoux) }
         }
@@ -550,7 +550,7 @@ struct CartesPhoto: View {
                 ScrollView {
                     VStack(spacing: 0) {
                         ForEach(cartes.indices, id: \.self) { i in
-                            if i > 0 { Divider() }
+                            if i > 0 { TraitFin() }
                             ligne(i)
                         }
                     }.padding(.horizontal, 14)

@@ -60,7 +60,7 @@ struct ListeNotifs: View {
                     Button("Tout effacer") { appli.notifications = []; appli.garderNotifs() }.buttonStyle(.link).font(.callout)
                 }
             }.padding(.horizontal, 16).padding(.vertical, 12)
-            Divider()
+            TraitFin()
             if appli.notifications.isEmpty {
                 VStack(spacing: 8) {
                     Image(systemName: "bell.slash").font(.system(size: 28, weight: .light)).foregroundStyle(Color.rrAccent)
@@ -73,7 +73,7 @@ struct ListeNotifs: View {
                     VStack(spacing: 0) {
                         ForEach(appli.notifications) { n in
                             Button { ouvrir(n) } label: { ligne(n) }.buttonStyle(.plain)
-                            Divider().padding(.leading, 52)
+                            TraitFin().padding(.leading, 52)
                         }
                     }
                 }.frame(maxHeight: 560)

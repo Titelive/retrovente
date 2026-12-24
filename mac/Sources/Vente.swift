@@ -52,7 +52,7 @@ enum EtatVente {
     var couleurs: (fond: Color, texte: Color) {
         switch self {
         case .enLigne: return Libelles.couleursStatut("en_vente")
-        case .validation, .plusEnLigne: return (Color.orange.opacity(0.16), Color.rrDyn(0x8A4A00, 0xFFC07A))
+        case .validation, .plusEnLigne: return (Color.rrAlerte.opacity(0.16), Color.rrDyn(0x8A4A00, 0xFFC07A))
         case .pasEncore: return (Color.rrTrait, Color.rrDoux)
         case .vendu: return (Color.rrAccent.opacity(0.14), Color.rrAccent)
         }

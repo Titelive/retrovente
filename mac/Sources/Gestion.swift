@@ -223,7 +223,7 @@ struct FeuilleGestion: View {
                     Button { appli.fenetre?.validerGestion() } label: { Label("Enregistrer", systemImage: "checkmark") }
                         .boutonVerre(principal: true).keyboardShortcut(.defaultAction).help("Clique « \(b) » sur Le Bon Coin")))
             case .aide(let t):
-                Label("Le Bon Coin a besoin de toi", systemImage: "exclamationmark.triangle.fill").font(.headline).foregroundStyle(.orange)
+                Label("Le Bon Coin a besoin de toi", systemImage: "exclamationmark.triangle.fill").font(.headline).foregroundStyle(Color.rrAlerte)
                 Text(t).font(.callout).fixedSize(horizontal: false, vertical: true)
                 Text("**Rien n'a été envoyé.** Le Bon Coin reste caché : tu peux **réessayer**, ou l'ouvrir pour régler ça toi-même.")
                     .font(.callout).foregroundStyle(Color.rrDoux).fixedSize(horizontal: false, vertical: true)

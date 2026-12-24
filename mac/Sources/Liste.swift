@@ -466,7 +466,7 @@ struct CarteArticle: View {
             let c = Libelles.couleursStatut(article.statut)
             Etiquette(texte: Libelles.statut(article.statut).uppercased(), symbole: Libelles.symboleStatut(article.statut), fond: c.fond, texteCouleur: c.texte, pixel: true)
         } else if article.estLot, article.alerteVendus > 0 {
-            Etiquette(texte: "\(article.alerteVendus) vendu\(article.alerteVendus > 1 ? "s" : "") à part", symbole: nil, fond: .orange, texteCouleur: .white, pixel: false)
+            Etiquette(texte: "\(article.alerteVendus) vendu\(article.alerteVendus > 1 ? "s" : "") à part", symbole: nil, fond: .rrAccent, texteCouleur: .white, pixel: false)
         }
     }
 
@@ -733,7 +733,7 @@ struct BoutonStatut: View {
     @State private var ouvert = false
     var body: some View {
         let attente = appli.enAttente(article), brouillon = appli.aPublier(article)
-        let c = attente ? (fond: Color.orange.opacity(0.15), texte: Color.orange)
+        let c = attente ? (fond: Color.rrAlerte.opacity(0.15), texte: Color.rrAlerte)
               : brouillon ? (fond: Color.rrTrait, texte: Color.rrDoux) : Libelles.couleursStatut(article.statut)
         Button { ouvert.toggle() } label: {
             HStack(spacing: 4) {
@@ -800,7 +800,7 @@ struct IdeesLots: View {
                                 .font(.callout).foregroundStyle(Color.rrDoux).fixedSize(horizontal: false, vertical: true)
                         }
                         .padding(14).frame(maxWidth: 360, alignment: .leading)
-                        .overlay(RoundedRectangle(cornerRadius: 14).stroke(style: StrokeStyle(lineWidth: 1, dash: [4, 4])).foregroundStyle(Color.rrDoux.opacity(0.5)))
+                        .overlay(RoundedRectangle(cornerRadius: 14).stroke(style: StrokeStyle(lineWidth: 1, dash: [4, 4])).foregroundStyle(Teinte.violet.vif.opacity(0.5)))
                     }
                 } else {
                     ScrollView(.horizontal, showsIndicators: false) {
@@ -841,7 +841,7 @@ struct CarteIdee: View {
                 if let c = idee.conseille {
                     Text(Libelles.prix(c)).font(.system(size: 20, weight: .heavy, design: .rounded))
                     if let s = idee.somme, c < s.rounded() { Text(Libelles.prix(s.rounded()) + " à l'unité").font(.caption).strikethrough().foregroundStyle(Color.rrDoux) }
-                    if let a = idee.ajust { let p = Int((a * 100).rounded()); Text(p > 0 ? "+\(p) %" : "−\(-p) %").font(.caption.weight(.bold)).foregroundStyle(p > 0 ? Color.green : Color.rrDoux) }
+                    if let a = idee.ajust { let p = Int((a * 100).rounded()); Text(p > 0 ? "+\(p) %" : "−\(-p) %").font(.caption.weight(.bold)).foregroundStyle(p > 0 ? Teinte.vert.vif : Color.rrDoux) }
                 } else { Text("Ajoute **un prix** à ces articles pour estimer le lot.").font(.caption).foregroundStyle(Color.rrDoux) }
             }
             Spacer(minLength: 0)
@@ -908,11 +908,11 @@ struct Bandeau: View {
             let echec = m.hasPrefix("⚠️"), attente = m.hasSuffix("…")
             HStack(spacing: 8) {
                 if attente { ProgressView().controlSize(.small) }
-                else { Image(systemName: echec ? "exclamationmark.triangle.fill" : "checkmark.circle.fill").foregroundStyle(echec ? Color.orange : Color.green) }
+                else { Image(systemName: echec ? "exclamationmark.triangle.fill" : "checkmark.circle.fill").foregroundStyle(echec ? Color.rrAlerte : Teinte.vert.vif) }
                 Text(echec ? String(m.dropFirst(2)).trimmingCharacters(in: .whitespaces) : m).font(.callout.weight(.medium)).multilineTextAlignment(.leading)
             }
                 .padding(.horizontal, 16).padding(.vertical, 10)
-                .verre(Capsule(), teinte: echec ? .orange : .rrAccent)
+                .verre(Capsule(), teinte: echec ? .rrAlerte : .rrAccent)
                 .padding(.bottom, 22).padding(.horizontal, 40)
                 .transition(.move(edge: .bottom).combined(with: .opacity))
                 .task(id: m) { if attente { return }; try? await Task.sleep(nanoseconds: echec || m.count > 70 ? 7_000_000_000 : 3_800_000_000); if appli.message == m { appli.message = nil } }

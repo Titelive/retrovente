@@ -22,7 +22,7 @@ struct BoutonDiscret: ButtonStyle {
                 .foregroundStyle(Color.rrTexteFort)
                 .padding(.horizontal, grand ? 16 : 12).padding(.vertical, grand ? 8 : 6)
                 .modifier(FondDiscret(appui: configuration.isPressed, survol: survol))
-                .opacity(actif ? 1 : 0.45)
+                .opacity(actif ? 1 : 0.65)
                 .scaleEffect(configuration.isPressed ? 0.97 : 1)
                 .animation(.spring(response: 0.2, dampingFraction: 0.8), value: configuration.isPressed)
                 .contentShape(Capsule())

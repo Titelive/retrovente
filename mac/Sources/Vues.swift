@@ -30,6 +30,10 @@ extension Color {
     static let rrOmbre = rrDyn(0x4A2080, 0x000000)
     /// Dégradé des boutons et pastilles d'accent (orange vif → orange profond).
     static let rrDegrade = LinearGradient(colors: [Color(nsColor: NSColor(hex: 0xF25A1C)), Color(nsColor: NSColor(hex: 0xD63F00))], startPoint: .topLeading, endPoint: .bottomTrailing)
+    /// Attention, à faire : orange brûlé lisible en texte (celui du système ne l'était pas en clair).
+    static let rrAlerte = rrDyn(0x9A4500, 0xFFB070)
+    /// Fond des boutons principaux du Mac, texte blanc dessus (≥ 4,5:1 dans les deux modes).
+    static let rrAccentFond = rrDyn(0xCC3A00, 0xC93F06)
     static let rrNuit = Color(nsColor: NSColor(hex: 0x150F26))
 }
 
@@ -86,6 +90,23 @@ struct FondPage: View {
     }
 }
 
+/// Trait de séparation à la couleur de l'app (celui du système est gris).
+struct TraitFin: View {
+    var body: some View { Rectangle().fill(Color.rrTrait).frame(height: 1) }
+}
+
+#if os(macOS) && compiler(>=6.2)
+/// Bouton principal en verre orange. Désactivé, il prend le style secondaire : le système le passait au gris.
+@available(macOS 26.0, *)
+struct BoutonPrincipalMac: ViewModifier {
+    @Environment(\.isEnabled) private var actif
+    @ViewBuilder func body(content: Content) -> some View {
+        if actif { content.buttonStyle(.glassProminent).buttonBorderShape(.capsule).tint(.rrAccentFond) }
+        else { content.buttonStyle(BoutonDiscret()) }
+    }
+}
+#endif
+
 // MARK: Verre (macOS 26), avec repli sur un matériau flou ailleurs
 
 extension View {
@@ -104,7 +125,7 @@ extension View {
         #elseif compiler(>=6.2)
         if #available(macOS 26.0, *) {
             // Boutons ronds uniquement (pilule), comme sur le site.
-            if principal { self.buttonStyle(.glassProminent).buttonBorderShape(.capsule).tint(.rrAccent) } else { self.buttonStyle(BoutonDiscret()) }
+            if principal { self.modifier(BoutonPrincipalMac()) } else { self.buttonStyle(BoutonDiscret()) }
         } else {
             if principal { self.buttonStyle(.borderedProminent).pilule().tint(.rrAccent) } else { self.buttonStyle(BoutonDiscret()) }
         }
@@ -872,13 +893,13 @@ struct Fiche: View {
                     }
                     if ajoutEnCours > 0 { ProgressView().controlSize(.small).frame(width: 58, height: 58) }
                     Button { photosOuvert = true } label: { Image(systemName: "photo.on.rectangle.angled").font(.title3).frame(width: 58, height: 58) }
-                        .buttonStyle(.plain).verre(RoundedRectangle(cornerRadius: 12), interactif: true).help("Ajouter des photos depuis l'app Photos")
+                        .buttonStyle(.plain).foregroundStyle(Teinte.violet.vif).background(Teinte.violet.pastel, in: RoundedRectangle(cornerRadius: 12)).help("Ajouter des photos depuis l'app Photos")
                     #if os(iOS)
                     Button { cameraOuverte = true } label: { Image(systemName: "camera").font(.title3).frame(width: 58, height: 58) }
-                        .buttonStyle(.plain).verre(RoundedRectangle(cornerRadius: 12), interactif: true)
+                        .buttonStyle(.plain).foregroundStyle(Teinte.violet.vif).background(Teinte.violet.pastel, in: RoundedRectangle(cornerRadius: 12))
                     #else
                     Button { choisirPhoto() } label: { Image(systemName: "folder").font(.title3).frame(width: 58, height: 58) }
-                        .buttonStyle(.plain).verre(RoundedRectangle(cornerRadius: 12), interactif: true).help("Ajouter des photos depuis un dossier")
+                        .buttonStyle(.plain).foregroundStyle(Teinte.violet.vif).background(Teinte.violet.pastel, in: RoundedRectangle(cornerRadius: 12)).help("Ajouter des photos depuis un dossier")
                     #endif
                 }.padding(2)
                 // Vignette lâchée à côté des autres (entre deux, au bout de la bande) : l'ordre déjà pris est gardé.
@@ -1255,7 +1276,7 @@ struct Fiche: View {
             Text(texteEnchere).explication()
             if let d = article.departEbay ?? article.prixDemande, let i = article.immediatEbay, i < d * 1.3 {
                 Label { Text("eBay demande un **prix d'achat immédiat** au moins **30 % au-dessus** du prix de départ (ici **\(Libelles.prix((d * 1.3).rounded(.up)))** ou plus).") } icon: { Image(systemName: "exclamationmark.triangle.fill") }
-                    .font(.callout).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
+                    .font(.callout).foregroundStyle(Color.rrAlerte).fixedSize(horizontal: false, vertical: true)
             }
         } else {
             Text(texteImmediat).explication()
@@ -1362,7 +1383,7 @@ struct Fiche: View {
         let gain: Double? = vendu ? article.prixVente.map { $0 - (article.prixAchat ?? 0) - (article.frais ?? 0) }
                                   : article.prixDemande.flatMap { p in article.prixAchat.map { p - $0 } }
         if let g = gain {
-            let c: Color = g >= 0 ? .green : .red
+            let c: Color = g >= 0 ? Teinte.vert.vif : Color.rrDanger
             VStack(alignment: .trailing, spacing: 2) {
                 Text((g >= 0 ? "+" : "") + Libelles.prix(g)).font(.system(size: 26, weight: .heavy, design: .rounded)).foregroundStyle(c)
                 Text(vendu ? "Bénéfice" : "Marge prévue").font(.caption.weight(.semibold)).foregroundStyle(Color.rrDoux)
@@ -1613,8 +1634,8 @@ struct ParcoursStatut: View {
         return VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 12) {
                 Image(systemName: enValidation ? "hourglass" : aPublier ? "paperplane" : Libelles.symboleStatut(statut)).font(.system(size: 17, weight: .bold))
-                    .foregroundStyle(enValidation ? Color.orange : aPublier ? Color.rrDoux : cs.texte)
-                    .frame(width: 38, height: 38).background(enValidation ? Color.orange.opacity(0.15) : aPublier ? Color.rrTrait : cs.fond, in: RoundedRectangle(cornerRadius: 11))
+                    .foregroundStyle(enValidation ? Color.rrAlerte : aPublier ? Color.rrDoux : cs.texte)
+                    .frame(width: 38, height: 38).background(enValidation ? Color.rrAlerte.opacity(0.15) : aPublier ? Color.rrTrait : cs.fond, in: RoundedRectangle(cornerRadius: 11))
                 Text(titre).font(.system(size: 18, weight: .heavy, design: .rounded)).lineLimit(1).minimumScaleFactor(0.7)
                 Spacer(minLength: 0)
                 boutonRetirer.controlSize(.small)
@@ -1638,8 +1659,8 @@ struct ParcoursStatut: View {
         let cs = Libelles.couleursStatut(statut)
         return HStack(spacing: 14) {
             Image(systemName: enValidation ? "hourglass" : aPublier ? "paperplane" : Libelles.symboleStatut(statut)).font(.system(size: 17, weight: .bold))
-                .foregroundStyle(enValidation ? Color.orange : aPublier ? Color.rrDoux : cs.texte)
-                .frame(width: 38, height: 38).background(enValidation ? Color.orange.opacity(0.15) : aPublier ? Color.rrTrait : cs.fond, in: RoundedRectangle(cornerRadius: 11))
+                .foregroundStyle(enValidation ? Color.rrAlerte : aPublier ? Color.rrDoux : cs.texte)
+                .frame(width: 38, height: 38).background(enValidation ? Color.rrAlerte.opacity(0.15) : aPublier ? Color.rrTrait : cs.fond, in: RoundedRectangle(cornerRadius: 11))
             Text(titre).font(.system(size: 18, weight: .heavy, design: .rounded)).lineLimit(1).fixedSize()
                 .help(Libelles.aideStatut(statut))
             HStack(alignment: .top, spacing: 0) {
@@ -1667,8 +1688,8 @@ struct ParcoursStatut: View {
         return VStack(alignment: .leading, spacing: 16) {
             HStack(spacing: 14) {
                 Image(systemName: enValidation ? "hourglass" : aPublier ? "paperplane" : Libelles.symboleStatut(statut)).font(.system(size: 22, weight: .bold))
-                    .foregroundStyle(enValidation ? Color.orange : aPublier ? Color.rrDoux : cs.texte)
-                    .frame(width: 50, height: 50).background(enValidation ? Color.orange.opacity(0.15) : aPublier ? Color.rrTrait : cs.fond, in: RoundedRectangle(cornerRadius: 14))
+                    .foregroundStyle(enValidation ? Color.rrAlerte : aPublier ? Color.rrDoux : cs.texte)
+                    .frame(width: 50, height: 50).background(enValidation ? Color.rrAlerte.opacity(0.15) : aPublier ? Color.rrTrait : cs.fond, in: RoundedRectangle(cornerRadius: 14))
                 VStack(alignment: .leading, spacing: 2) {
                     Text(titre).font(.system(size: 24, weight: .heavy, design: .rounded))
                     Text(aide).font(.callout).foregroundStyle(Color.rrDoux)

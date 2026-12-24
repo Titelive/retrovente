@@ -146,7 +146,7 @@ struct AutorisationsIllustration: View {
     private func panel(_ phase: Int) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 6) {
-                Image(systemName: "exclamationmark.shield.fill").foregroundStyle(.orange)
+                Image(systemName: "exclamationmark.shield.fill").foregroundStyle(Color.rrAlerte)
                 Text(IntitulesMacOS.titreAlerte(appName))
                     .font(.system(size: 11, weight: .bold))
                     .foregroundStyle(.primary)

@@ -652,7 +652,7 @@ struct AvisOffre {
         }
     }
     var symbole: String { conseil == .accepter ? "checkmark.circle.fill" : conseil == .contre ? "arrow.left.arrow.right.circle.fill" : "xmark.circle.fill" }
-    var couleur: Color { conseil == .accepter ? .green : conseil == .contre ? .orange : .red }
+    var couleur: Color { conseil == .accepter ? Teinte.vert.vif : conseil == .contre ? Color.rrAlerte : Color.rrDanger }
     var resumeGroupe: String {
         conseil == .contre ? "Forte demande : contre-propose \(Libelles.prix(contre)) aux meilleures offres" : "Conseil : accepter la meilleure offre (\(Libelles.prix(offre)))"
     }

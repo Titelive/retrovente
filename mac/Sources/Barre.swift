@@ -9,6 +9,8 @@ enum Charte {
     static let nuit = rvb(0x1F1235)
     // « or » : historique, c'est désormais l'orange brocante de retrorevente.fr sur toute l'app.
     static let or = dyn(rvb(0xD63F00), rvb(0xFF7A45))
+    /// Fond de l'onglet affiché, texte blanc dessus : plus profond que `or` en sombre.
+    static let orFond = dyn(rvb(0xCC3A00), rvb(0xC93F06))
     static let orClair = rvb(0xFFF3EA)
     static let encre = rvb(0xF3ECFF)
     static let gris = rvb(0xC9B6FF)
@@ -123,7 +125,7 @@ final class Bouton: NSView {
             }
             return
         }
-        let fond: NSColor? = actif ? (Charte.verre ? Charte.or.withAlphaComponent(appui ? 0.85 : 1) : Charte.or.withAlphaComponent(appui ? 0.26 : 0.18))
+        let fond: NSColor? = actif ? (Charte.verre ? Charte.orFond.withAlphaComponent(appui ? 0.85 : 1) : Charte.or.withAlphaComponent(appui ? 0.26 : 0.18))
             : appui ? Bouton.voile.withAlphaComponent(0.14) : survol && disponible ? Bouton.voile.withAlphaComponent(0.08) : nil
         guard let f = fond else { return }
         f.setFill()
