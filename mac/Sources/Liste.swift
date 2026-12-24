@@ -358,7 +358,7 @@ struct Grille: View {
                 Text(g.nom).font(.system(size: 19, weight: .heavy, design: .rounded))
                 (Text("\(g.articles.count) article\(g.articles.count > 1 ? "s" : "")") + Text(tot > 0 ? " · " : "") + Text(tot > 0 ? Libelles.prix(tot) : "").bold())
                     .font(.callout).foregroundStyle(Color.rrDoux)
-                    .padding(.horizontal, 9).padding(.vertical, 3).background(Capsule().fill(Color.rrAccent.opacity(0.08)))
+                    .padding(.horizontal, 9).padding(.vertical, 3).background(Capsule().fill(Teinte.violet.pastel.opacity(0.6)))
                 Spacer(minLength: 0)
             }
             .padding(.top, 14).padding(.bottom, 2)
@@ -380,7 +380,7 @@ struct CarteArticle: View {
     private var grise: Bool { choix != nil && !appli.libre(article) }
     private var teinte: (fond: Color, trait: Color)? {
         switch article.statut {
-        case "vendu": return (Color.green.opacity(0.14), Color.green.opacity(0.7))
+        case "vendu": return (Teinte.violet.pastel.opacity(0.55), Teinte.violet.vif.opacity(0.6))
         case "envoye", "recu": let c = Libelles.couleursStatut(article.statut); return (c.fond.opacity(0.75), c.texte.opacity(0.35))
         default: return nil
         }
@@ -651,7 +651,7 @@ struct PrixEnPlace: View {
     }
 }
 
-/// « LOT ×5 » : pastille dégradé bleu → indigo, à côté du titre en liste.
+/// « LOT ×5 » : pastille orange, à côté du titre en liste.
 struct PastilleLot: View {
     let n: Int
     var body: some View {
@@ -721,9 +721,9 @@ struct BadgeRarete: View {
             .help("Rareté : " + nom)
         }
     }
-    // Une seule famille de couleurs : les losanges disent le rang ; « Très rare » ressort en vert sapin plein.
-    private var fond: Color { article.rareteJeu == "tres_rare" ? Color.rrTexteFort : Color.rrCarte }
-    private var texte: Color { article.rareteJeu == "tres_rare" ? Color.rrFond : Color.rrTexteFort }
+    // Une seule famille de couleurs : les losanges disent le rang ; « Très rare » ressort en violet plein.
+    private var fond: Color { article.rareteJeu == "tres_rare" ? Teinte.violet.vif : Teinte.jaune.pastel }
+    private var texte: Color { article.rareteJeu == "tres_rare" ? Teinte.surVif : Color.rrTexteFort }
 }
 
 /// Pastille de statut d'une carte : un clic ouvre le parcours de vente, le choix est enregistré tout de suite.
@@ -804,7 +804,7 @@ struct IdeesLots: View {
                     }
                 } else {
                     ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(alignment: .top, spacing: 16) { ForEach(l) { x in CarteIdee(appli: appli, idee: x) } }.padding(.vertical, 10).padding(.horizontal, 4)
+                        HStack(alignment: .top, spacing: 16) { ForEach(Array(l.enumerated()), id: \.element.id) { i, x in CarteIdee(appli: appli, idee: x, teinte: CarteIdee.teintes[i % CarteIdee.teintes.count]) } }.padding(.vertical, 10).padding(.horizontal, 4)
                     }
                 }
             }
@@ -815,6 +815,8 @@ struct IdeesLots: View {
 struct CarteIdee: View {
     @ObservedObject var appli: Appli
     let idee: IdeeLot
+    var teinte: Teinte = .orange
+    static let teintes: [Teinte] = [.orange, .violet, .bleu, .rose, .vert, .jaune]   // une couleur par idée, à tour de rôle
     @State private var enCours = false
     var body: some View {
         let m = idee.articles.compactMap(appli.parId)
@@ -829,7 +831,7 @@ struct CarteIdee: View {
                 }.frame(width: 76, height: 50, alignment: .leading)
                 VStack(alignment: .leading, spacing: 2) {
                     Text((idee.complet ? "Série complète" : Libelles.typesTheme[idee.type] ?? "Thème").uppercased())
-                        .font(.system(size: 10, weight: .heavy, design: .rounded)).tracking(0.8).foregroundStyle(Color.rrAccent)
+                        .font(.system(size: 10, weight: .heavy, design: .rounded)).tracking(0.8).foregroundStyle(teinte.vif)
                     Text(idee.theme).font(.system(size: 15, weight: .bold, design: .rounded)).lineLimit(1)
                 }
             }
@@ -851,11 +853,11 @@ struct CarteIdee: View {
             }
         }
         .padding(16).frame(width: 300, height: 236, alignment: .topLeading)
-        // Carte blanche avec un voile bleu en haut : l'idée ressort sans contour gris.
+        // Carte blanche avec un voile de sa couleur en haut.
         .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(Color.rrCarte)
-            .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(LinearGradient(colors: [Color.rrAccent.opacity(0.10), .clear], startPoint: .top, endPoint: .center)))
+            .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(LinearGradient(colors: [teinte.pastel, teinte.pastel.opacity(0)], startPoint: .top, endPoint: .bottom)))
             .shadow(color: Color.rrOmbre.opacity(0.08), radius: 10, y: 4))
-        .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(idee.complet ? Color.rrAccent : Color.rrTrait.opacity(0.8), lineWidth: idee.complet ? 2 : 1))
+        .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(idee.complet ? Color.rrAccent : teinte.vif.opacity(0.3), lineWidth: idee.complet ? 2 : 1))
     }
 }
 

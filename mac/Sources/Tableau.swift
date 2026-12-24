@@ -83,12 +83,15 @@ private struct Raccourcis: View {
         #endif
     }
     @ViewBuilder private var autres: some View {
-            Button { appli.cartesOuvert = true } label: { Label("Plusieurs cartes Pokémon", systemImage: "rectangle.stack") }
+            Button { appli.cartesOuvert = true } label: { raccourci("Plusieurs cartes Pokémon", "rectangle.stack", .jaune) }
                 .boutonVerre().controlSize(.large).help("Une photo d'une page de classeur ou de cartes étalées")
-            Button { appli.nouveauMode = "film"; appli.nouveauOuvert = true } label: { Label("Un film", systemImage: "film") }
+            Button { appli.nouveauMode = "film"; appli.nouveauOuvert = true } label: { raccourci("Un film", "film", .rose) }
                 .boutonVerre().controlSize(.large).help("Blu-Ray, Blu-Ray 4K UHD ou DVD : une photo de la jaquette")
-            Button { appli.nouveauMode = "main"; appli.nouveauOuvert = true } label: { Label("Saisir à la main", systemImage: "square.and.pencil") }
+            Button { appli.nouveauMode = "main"; appli.nouveauOuvert = true } label: { raccourci("Saisir à la main", "square.and.pencil", .bleu) }
                 .boutonVerre().controlSize(.large)
+    }
+    private func raccourci(_ nom: String, _ symbole: String, _ teinte: Teinte) -> some View {
+        Label { Text(nom) } icon: { Image(systemName: symbole).foregroundStyle(teinte.vif) }
     }
 }
 
@@ -184,27 +187,32 @@ private struct Tuiles: View {
     }
     @ViewBuilder private func contenu(_ enVente: Int, _ vendus: Int, _ enc: Double) -> some View {
             Button { calcul = true } label: {
-                tuile("Temps gagné", TempsGagne.hm(TempsGagne.total(appli)), "timer", accent: true) {
-                    Text("Voir le calcul").font(.caption.weight(.semibold)).foregroundStyle(Color.rrAccent).underline()
+                tuile("Temps gagné", TempsGagne.hm(TempsGagne.total(appli)), "timer", .orange) {
+                    Text("Voir le calcul").font(.caption.weight(.semibold)).foregroundStyle(Teinte.orange.vif).underline()
                 }
             }
             .buttonStyle(.plain).help("Le temps que RetroRevente t'a fait gagner, étape par étape")
             .popover(isPresented: $calcul, arrowEdge: .bottom) { CalculTemps(appli: appli) }
-            tuile("En vente", "\(enVente)", "tag") { EmptyView() }
-            tuile("Vendus", "\(vendus)", "checkmark.seal") { EmptyView() }
-            tuile("Encaissé", Libelles.prix(enc.rounded()), "eurosign.circle") { EmptyView() }
+            tuile("En vente", "\(enVente)", "tag", .vert) { EmptyView() }
+            tuile("Vendus", "\(vendus)", "checkmark.seal", .violet) { EmptyView() }
+            tuile("Encaissé", Libelles.prix(enc.rounded()), "eurosign", .jaune) { EmptyView() }
     }
-    private func tuile<P: View>(_ nom: String, _ valeur: String, _ symbole: String, accent: Bool = false, @ViewBuilder pied: () -> P) -> some View {
+    private func tuile<P: View>(_ nom: String, _ valeur: String, _ symbole: String, _ teinte: Teinte, @ViewBuilder pied: () -> P) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 6) {
-                Image(systemName: symbole).foregroundStyle(Color.rrAccent)
+                Image(systemName: symbole).font(.system(size: 12, weight: .bold)).foregroundStyle(Teinte.surVif)
+                    .frame(width: 24, height: 24).background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(teinte.vif))
                 Text(nom.uppercased()).font(.system(size: 10, weight: .heavy, design: .monospaced)).tracking(1.1).foregroundStyle(Color.rrDoux)
             }
             Chiffre(texte: valeur)
             pied()
         }
         .padding(16).frame(maxWidth: .infinity, minHeight: 104, alignment: .topLeading)
-        .verre(RoundedRectangle(cornerRadius: 20), teinte: accent ? Color.rrAccent.opacity(0.18) : nil, interactif: accent)
+        // Chaque chiffre a sa couleur : pastel franc, un peu plus léger vers le bas.
+        .background(LinearGradient(colors: [teinte.pastel, teinte.pastel.opacity(0.6)], startPoint: .topLeading, endPoint: .bottomTrailing), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(Color.rrCarte).shadow(color: Color.rrOmbre.opacity(0.10), radius: 10, y: 4))
+        .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(teinte.vif.opacity(0.22), lineWidth: 1))
+        .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
     }
 }
 
@@ -394,7 +402,8 @@ private struct GraphiqueVentes: View {
             if !notes.isEmpty { Text(notes.joined(separator: " ")).font(.caption).foregroundStyle(Color.rrDoux).fixedSize(horizontal: false, vertical: true) }
         }
         .padding(20).frame(maxWidth: .infinity, alignment: .leading)
-        .verre(RoundedRectangle(cornerRadius: 24))
+        .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(Color.rrCarte).shadow(color: Color.rrOmbre.opacity(0.10), radius: 12, y: 5))
+        .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).strokeBorder(Color.rrTrait.opacity(0.8), lineWidth: 1))
         .animation(.easeOut(duration: 0.15), value: survol)
         .onAppear { relancer() }
         .onChange(of: mesure) { _ in relancer() }
@@ -416,11 +425,11 @@ private struct Colonne: View {
     let pousse: CGFloat; let sansMouvement: Bool
     private static let courts = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."]
     private var style: AnyShapeStyle {
-        // Mois passés en vert sapin franc, le mois en cours seul en orange : lisible en clair comme en sombre.
+        // Mois passés en violet, le mois en cours seul en orange : lisible en clair comme en sombre.
         if sans { return AnyShapeStyle(Color.rrTrait) }
         if valeur < 0 { return AnyShapeStyle(Color.rrDanger) }
-        if cours { return AnyShapeStyle(Color.rrAccent) }
-        return AnyShapeStyle(Color.rrDoux.opacity(actif ? 1 : 0.75))
+        if cours { return AnyShapeStyle(LinearGradient(colors: [Color(nsColor: NSColor(hex: 0xFF8A3D)), Color(nsColor: NSColor(hex: 0xE84E10))], startPoint: .top, endPoint: .bottom)) }
+        return AnyShapeStyle(LinearGradient(colors: [Color.rrDyn(0xA47BFF, 0xC4A8FF), Color.rrDyn(0x7A45F0, 0x8E62F5)], startPoint: .top, endPoint: .bottom).opacity(actif ? 1 : 0.88))
     }
     var body: some View {
         let h = abs(CGFloat(valeur) * echelle) * pousse

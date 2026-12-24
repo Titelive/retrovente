@@ -10,28 +10,80 @@ import PhotosUI
 import UniformTypeIdentifiers
 
 extension Color {
-    /// Accent de toute l'app : le bleu du système (Liquid Glass), lisible en clair comme en sombre.
-    static let rrAccent = rrDyn(0xC94A1A, 0xE2582A)
+    /// Accent de toute l'app : orange vif, lisible sur fond clair (≥ 4,5:1 avec du blanc) comme en sombre.
+    static let rrAccent = rrDyn(0xCC3A00, 0xEB5518)
     /// Une couleur pour le mode clair, une pour le mode sombre (bascule seule avec l'apparence).
     static func rrDyn(_ clair: UInt32, _ sombre: UInt32) -> Color {
         Color(nsColor: NSColor(name: nil) { a in a.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? NSColor(hex: sombre) : NSColor(hex: clair) })
     }
-    /// Fond de la page : vert d'eau très pâle en clair, vert sapin nuit en sombre (jamais de gris).
-    static let rrFond = rrDyn(0xEDF9F5, 0x0A110F)
+    /// Fond de la page : crème chaud en clair, nuit violette en sombre (jamais de gris). Voir FondPage pour les halos.
+    static let rrFond = rrDyn(0xFFF7EB, 0x150F26)
     /// Fond de la barre latérale, un cran plus soutenu que la page.
-    static let rrSurface = rrDyn(0xDDF2EA, 0x0F1C18)
-    /// Cartes et lignes : blanc franc posé sur la page, sapin profond en sombre.
-    static let rrCarte = rrDyn(0xFFFFFF, 0x13231E)
-    /// Texte secondaire : vert sapin (contraste ≥ 7:1 sur blanc), vert d'eau en sombre, à la place du gris.
-    static let rrDoux = rrDyn(0x215D4B, 0x8BC9B6)
-    /// Traits et contours discrets : vert d'eau, jamais gris.
-    static let rrTrait = rrDyn(0xC6ECE0, 0x18312A)
-    /// Ombre douce des cartes, teintée de vert sapin.
-    static let rrOmbre = rrDyn(0x0C3B2E, 0x000000)
-    /// Dégradé des boutons et pastilles d'accent (orange brocante → brique).
-    static let rrDegrade = LinearGradient(colors: [Color(nsColor: NSColor(hex: 0xE85A24)), Color(nsColor: NSColor(hex: 0xC2421A))], startPoint: .topLeading, endPoint: .bottomTrailing)
-    static let rrAnis = Color(red: 1.0, green: 0.48, blue: 0.27)
-    static let rrNuit = Color(red: 0.05, green: 0.08, blue: 0.07)
+    static let rrSurface = rrDyn(0xFFE9D6, 0x1E1536)
+    /// Cartes et lignes : blanc franc posé sur la page, violet profond en sombre.
+    static let rrCarte = rrDyn(0xFFFFFF, 0x261B42)
+    /// Texte secondaire : prune (contraste ≥ 7:1 sur blanc), lavande en sombre, à la place du gris.
+    static let rrDoux = rrDyn(0x553285, 0xC9B6FF)
+    /// Traits et contours discrets : pêche en clair, violet en sombre, jamais gris.
+    static let rrTrait = rrDyn(0xFFDDBF, 0x43307A)
+    /// Ombre douce des cartes, teintée de prune.
+    static let rrOmbre = rrDyn(0x4A2080, 0x000000)
+    /// Dégradé des boutons et pastilles d'accent (orange vif → orange profond).
+    static let rrDegrade = LinearGradient(colors: [Color(nsColor: NSColor(hex: 0xF25A1C)), Color(nsColor: NSColor(hex: 0xD63F00))], startPoint: .topLeading, endPoint: .bottomTrailing)
+    static let rrNuit = Color(nsColor: NSColor(hex: 0x150F26))
+}
+
+/// Les couleurs gaies de l'app : chaque rubrique, chaque chiffre a la sienne. `vif` pour les icônes et les textes
+/// (≥ 4,5:1 sur son pastel et sur une carte), `pastel` pour les fonds, `surVif` pour ce qui est posé sur `vif`.
+enum Teinte: CaseIterable {
+    case orange, violet, vert, bleu, rose, jaune
+    var vif: Color {
+        switch self {
+        case .orange: return .rrDyn(0xB23300, 0xFF9466)
+        case .violet: return .rrDyn(0x6A35D9, 0xC4A8FF)
+        case .vert: return .rrDyn(0x1F7318, 0x9BEB7A)
+        case .bleu: return .rrDyn(0x1457C4, 0x8CBCFF)
+        case .rose: return .rrDyn(0xB81A5E, 0xFF9CC4)
+        case .jaune: return .rrDyn(0x8A5000, 0xFFCF4A)
+        }
+    }
+    var pastel: Color {
+        switch self {
+        case .orange: return .rrDyn(0xFFD9BF, 0x4A2412)
+        case .violet: return .rrDyn(0xE0D3FF, 0x3B2873)
+        case .vert: return .rrDyn(0xDDF7B0, 0x24401A)
+        case .bleu: return .rrDyn(0xCFE3FF, 0x1B3260)
+        case .rose: return .rrDyn(0xFFD0E0, 0x4F1B36)
+        case .jaune: return .rrDyn(0xFFE993, 0x4A3806)
+        }
+    }
+    static let surVif = Color.rrDyn(0xFFFFFF, 0x1F1235)
+    /// Couleur d'une entrée du menu : la même que celle de son statut ou de sa rubrique partout ailleurs.
+    static func rubrique(_ id: String?) -> Teinte {
+        switch id {
+        case "en_vente": return .vert
+        case "reserve", "@trophees": return .jaune
+        case "vendu": return .violet
+        case "retire": return .rose
+        case "@bilan": return .bleu
+        default: return .orange
+        }
+    }
+}
+
+/// Fond de la page : la couleur unie et trois halos fixes (pêche, lavande, menthe). De simples dégradés, sans flou à calculer.
+struct FondPage: View {
+    @Environment(\.colorScheme) private var mode
+    var body: some View {
+        let f = mode == .dark ? 0.55 : 0.8
+        ZStack {
+            Color.rrFond
+            halo(.orange, f, .topTrailing); halo(.violet, f, .bottomTrailing); halo(.vert, f * 0.6, .bottomLeading)
+        }
+    }
+    private func halo(_ t: Teinte, _ force: Double, _ ou: UnitPoint) -> some View {
+        RadialGradient(colors: [t.pastel.opacity(force), t.pastel.opacity(0)], center: ou, startRadius: 0, endRadius: 620)
+    }
 }
 
 // MARK: Verre (macOS 26), avec repli sur un matériau flou ailleurs
@@ -170,7 +222,7 @@ struct Connexion: View {
     @State private var enCours = false
     var body: some View {
         ZStack {
-            LinearGradient(colors: [Color.rrNuit, Color(red: 0.07, green: 0.14, blue: 0.12)], startPoint: .topLeading, endPoint: .bottomTrailing)
+            LinearGradient(colors: [Color.rrNuit, Color(nsColor: NSColor(hex: 0x35206B))], startPoint: .topLeading, endPoint: .bottomTrailing)
                 .ignoresSafeArea()
             Circle().fill(Color.rrAccent.opacity(0.35)).frame(width: 420).blur(radius: 120).offset(x: 220, y: -160)
             Circle().fill(Color.indigo.opacity(0.25)).frame(width: 380).blur(radius: 120).offset(x: -260, y: 200)
@@ -244,16 +296,16 @@ struct Accueil: View {
                 }
                 .padding(.horizontal, 10).padding(.vertical, 7).verre(Capsule())
                 .listRowSeparator(.hidden)
-                Section("Mes articles") {
+                Section {
                     ligne(nil, "Tous", "square.grid.2x2", appli.visibles(nil).count)
                     ForEach(Libelles.statuts, id: \.0) { s in
                         ligne(s.0, s.1, s.2, appli.visibles(s.0).count)
                     }
-                }
-                Section("Mon espace") {
+                } header: { Text("Mes articles").fontWeight(.bold).foregroundStyle(Color.rrDoux) }
+                Section {
                     ligne("@trophees", "Trophées", "trophy", Trophees.liste(appli).filter { $0.ok }.count)
                     ligne("@bilan", "Bilan des ventes", "chart.bar", nil)
-                }
+                } header: { Text("Mon espace").fontWeight(.bold).foregroundStyle(Color.rrDoux) }
             }
             .listStyle(.sidebar)
             // Fond neutre : la barre latérale de macOS prend sinon la teinte du fond d'écran (beige sur un fond orangé).
@@ -263,7 +315,7 @@ struct Accueil: View {
             .titeliveSignature(appName: "RetroRevente", appSite: URL(string: "https://retrorevente.fr")) {
                 CarteCompte(appli: appli, actif: filtre == "@compte").padding([.horizontal, .top], 10)
             }
-            .background(ZStack { Color.rrFond; Color.rrSurface }.ignoresSafeArea())
+            .background(LinearGradient(colors: [Color.rrSurface, Color.rrDyn(0xFFDDE8, 0x2A1A4A), Color.rrDyn(0xE8DCFF, 0x241C5A)], startPoint: .top, endPoint: .bottom).ignoresSafeArea())
             .navigationSplitViewColumnWidth(min: 200, ideal: 230)
             .onHover { dedans in
                 // Ouverte au survol : elle se referme quand la souris la quitte.
@@ -316,7 +368,7 @@ struct Accueil: View {
         }
         .onChange(of: appli.choix != nil) { c in if c, filtre != nil, filtre != "en_vente" { filtre = nil } }
         .environment(\.basculerBarre, { withAnimation(.spring(response: 0.35, dampingFraction: 0.9)) { appli.barreCachee.toggle() } })
-        .background(Color.rrFond.ignoresSafeArea())
+        .background(FondPage().ignoresSafeArea())
         .sheet(isPresented: $appli.nouveauOuvert) { Nouveau(appli: appli) }
         .sheet(isPresented: $appli.cartesOuvert) { CartesPhoto(appli: appli) }
         .sheet(item: $appli.depot) { d in FeuilleDepot(appli: appli, depot: d) }
@@ -330,22 +382,22 @@ struct Accueil: View {
     private var titre: String { filtre.flatMap { f in Libelles.statuts.first { $0.0 == f }?.1 } ?? "Tous mes articles" }
     /// Une ligne de la barre latérale : un vrai bouton (la sélection de List ne prenait pas « Tous » ni « Mon espace »).
     private func ligne(_ id: String?, _ nom: String, _ symbole: String, _ n: Int?) -> some View {
-        let actif = filtre == id
+        let actif = filtre == id, teinte = Teinte.rubrique(id)
         return Button { filtre = id; appli.selection = nil; appli.choix = nil } label: {
             HStack {
-                Label { Text(nom) } icon: { Image(systemName: symbole).foregroundStyle(actif ? Color.white : Color.rrAccent) }
+                Label { Text(nom) } icon: { Image(systemName: symbole).foregroundStyle(actif ? Color.white : teinte.vif) }
                 Spacer()
                 if let n = n {
                     Text("\(n)").font(.system(size: 11, weight: .bold, design: .rounded).monospacedDigit())
-                        .foregroundStyle(actif ? Color.white : Color.rrDoux)
+                        .foregroundStyle(actif ? Color.white : teinte.vif)
                         .padding(.horizontal, 7).padding(.vertical, 2)
-                        .background(Capsule().fill(actif ? Color.white.opacity(0.22) : Color.rrAccent.opacity(0.08)))
+                        .background(Capsule().fill(actif ? Color.white.opacity(0.22) : teinte.pastel))
                 }
             }
             .font(.system(size: 13.5, weight: actif ? .semibold : .medium))
             .foregroundStyle(actif ? Color.white : Color.primary)
             .padding(.horizontal, 9).padding(.vertical, 6)
-            // Entrée choisie : pastille dégradé bleu → indigo, légèrement en relief.
+            // Entrée choisie : pastille orange, légèrement en relief.
             .background {
                 if actif {
                     RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color.rrDegrade)
@@ -364,6 +416,7 @@ struct Accueil: View {
 struct CarteCompte: View {
     @ObservedObject var appli: Appli
     var actif = false
+    @Environment(\.colorScheme) private var mode
     var body: some View {
         let tr = Trophees.liste(appli), n = Niveau(appli, trophees: tr)
         Button { appli.compteOuvert = true } label: {
@@ -402,16 +455,17 @@ struct CarteCompte: View {
                 }
                 HStack(spacing: 6) {
                     Text(appli.profil.formule.uppercased()).font(.system(size: 9.5, weight: .black, design: .monospaced)).tracking(0.8)
-                        .foregroundStyle(.white).padding(.horizontal, 8).padding(.vertical, 4).background(Capsule().fill(statut))
+                        .foregroundStyle(Color(nsColor: NSColor(hex: 0x1F1235))).padding(.horizontal, 8).padding(.vertical, 4).background(Capsule().fill(statut))
                     Spacer(minLength: 0)
                     Label("\(tr.filter(\.ok).count)/\(tr.count)", systemImage: "trophy.fill").font(.system(size: 10.5, weight: .bold, design: .rounded))
-                        .foregroundStyle(statut).help("Trophées débloqués")
+                        .foregroundStyle(Color.rrTexteFort).help("Trophées débloqués")
                 }
             }.padding(12).contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         // La carte du membre garde la couleur de son statut (Découverte, Vendeur, Collectionneur, Pass).
-        .verre(RoundedRectangle(cornerRadius: 16), teinte: statut, interactif: true)
+        .background(LinearGradient(colors: [statut.opacity(mode == .dark ? 0.30 : 0.55), statut.opacity(mode == .dark ? 0.12 : 0.22)], startPoint: .topLeading, endPoint: .bottomTrailing), in: RoundedRectangle(cornerRadius: 16))
+        .background(Color.rrCarte, in: RoundedRectangle(cornerRadius: 16))
         .overlay(RoundedRectangle(cornerRadius: 16).stroke(statut.opacity(actif ? 1 : 0.55), lineWidth: actif ? 2 : 1.2))
         .help("Mon compte (⇧⌘K) · Niveau \(n.niv) : \(n.xp) XP")
     }
@@ -438,13 +492,13 @@ struct Niveau {
 }
 
 extension Color {
-    /// Couleur du statut du membre : orange Brocante (Découverte), sauge (Vendeur), laiton (Collectionneur), faïence (Pass).
+    /// Couleur du statut du membre : orange (Découverte), menthe (Vendeur), or (Collectionneur), bleu ciel (Pass), avec du texte prune dessus.
     static func statut(_ id: String) -> Color {
         switch id {
-        case "vendeur": return Color(red: 0.24, green: 0.62, blue: 0.48)
-        case "collectionneur": return Color(red: 0.72, green: 0.51, blue: 0.12)
-        case "pass": return Color(red: 0.35, green: 0.55, blue: 0.78)
-        default: return Color(red: 0.89, green: 0.35, blue: 0.16)   // Découverte : orange Brocante, jamais de gris
+        case "vendeur": return Color(nsColor: NSColor(hex: 0x3ECF9A))
+        case "collectionneur": return Color(nsColor: NSColor(hex: 0xFFBE1A))
+        case "pass": return Color(nsColor: NSColor(hex: 0x5CAEFF))
+        default: return Color(nsColor: NSColor(hex: 0xFF7F45))   // Découverte : orange, jamais de gris
         }
     }
 }
@@ -1482,7 +1536,7 @@ struct Nouveau: View {
 struct Fete: View {
     let titre: String
     @State private var debut = Date()
-    private let couleurs: [Color] = [.rrAccent, .cyan, .indigo, Color(red: 0.73, green: 0.55, blue: 1), .white]
+    private let couleurs: [Color] = Teinte.allCases.map(\.vif) + [.white]
     var body: some View {
         ZStack {
             TimelineView(.animation) { tl in

@@ -241,12 +241,12 @@ enum Libelles {
     static func couleursStatut(_ s: String) -> (fond: Color, texte: Color) {
         func c(_ clair: UInt32, _ sombre: UInt32) -> Color { Color(nsColor: NSColor(name: nil) { a in a.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? NSColor(hex: sombre) : NSColor(hex: clair) }) }
         switch s {
-        case "en_vente": return (c(0xDDF3CF, 0x1D3A14), c(0x1F5410, 0xB5F09A))
-        case "reserve": return (c(0xFFEDBF, 0x3A2E0E), c(0x6A4B00, 0xFFD873))
-        case "vendu": return (c(0x0C1512, 0xFFD5C4), c(0xFFD5C4, 0x0C1512))
-        case "envoye": return (c(0xE3EBFF, 0x16223F), c(0x1F3F8F, 0xA9C1FF))
-        case "recu": return (c(0xD2F1EA, 0x0F3531), c(0x0B5A4E, 0x8EE3CF))
-        default: return (c(0xECE7FF, 0x262040), c(0x4B3A8F, 0xCDBFFF))   // retiré : lavande, jamais de gris
+        case "en_vente": return (c(0xDDF7B0, 0x24401A), c(0x1F5E12, 0xB5F09A))
+        case "reserve": return (c(0xFFE993, 0x4A3806), c(0x6A4400, 0xFFD873))
+        case "vendu": return (c(0x6A35D9, 0xC4A8FF), c(0xFFFFFF, 0x1F1235))
+        case "envoye": return (c(0xCFE3FF, 0x1B3260), c(0x12469E, 0xA9CBFF))
+        case "recu": return (c(0xBDF3E0, 0x0F4038), c(0x0B5A4E, 0x8EF0D6))
+        default: return (c(0xFFD0E0, 0x4F1B36), c(0x9A1450, 0xFFB3D1))   // retiré : rose, jamais de gris
         }
     }
     static func couleurStatut(_ s: String) -> Color { couleursStatut(s).fond }

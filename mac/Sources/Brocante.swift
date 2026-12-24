@@ -4,7 +4,7 @@ import SwiftUI
 
 // MARK: Bouton secondaire
 
-/// Bouton secondaire, discret : capsule de verre neutre (macOS 26), texte vert sapin (blanc cassé en sombre).
+/// Bouton secondaire, discret : capsule de verre neutre (macOS 26), texte prune (blanc cassé en sombre).
 /// L'orange est réservé à l'action principale de l'écran. Avant macOS 26 : capsule claire avec un liseré vert d'eau.
 struct BoutonDiscret: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
@@ -49,8 +49,8 @@ struct BoutonDiscret: ButtonStyle {
 
 // MARK: Sélecteur en pastilles
 
-/// Sélecteur à la place du contrôle segmenté gris : l'option choisie en pastille vert sapin (blanc cassé en sombre),
-/// les autres en texte vert sapin, le tout dans une capsule vert d'eau. Pas d'orange : il reste à l'action principale.
+/// Sélecteur à la place du contrôle segmenté gris : l'option choisie en pastille violette (lavande en sombre),
+/// les autres en texte prune, le tout dans une capsule lavande. Pas d'orange : il reste à l'action principale.
 struct Pastilles<Valeur: Hashable>: View {
     @Binding var selection: Valeur
     let options: [(valeur: Valeur, titre: String?, symbole: String?, aide: String?)]
@@ -74,10 +74,10 @@ struct Pastilles<Valeur: Hashable>: View {
                         if let s = o.symbole { Image(systemName: s).font(.system(size: 12, weight: .bold)) }
                         else { Text(o.titre ?? "").font(.system(size: 12, weight: .bold, design: .rounded)) }
                     }
-                    .foregroundStyle(choisi ? Color.rrFond : Color.rrTexteFort)
+                    .foregroundStyle(choisi ? Teinte.surVif : Color.rrTexteFort)
                     .padding(.horizontal, o.symbole == nil ? 11 : 9).padding(.vertical, 5)
                     .background {
-                        if choisi { Capsule().fill(Color.rrTexteFort).matchedGeometryEffect(id: "choix", in: espace) }
+                        if choisi { Capsule().fill(Teinte.violet.vif).matchedGeometryEffect(id: "choix", in: espace) }
                     }
                     .contentShape(Capsule())
                 }
@@ -87,15 +87,15 @@ struct Pastilles<Valeur: Hashable>: View {
             }
         }
         .padding(3)
-        .background(Capsule().fill(Color.rrTrait.opacity(0.5)))
-        .overlay(Capsule().strokeBorder(Color.rrTrait, lineWidth: 1))
+        .background(Capsule().fill(Teinte.violet.pastel.opacity(0.55)))
+        .overlay(Capsule().strokeBorder(Teinte.violet.pastel, lineWidth: 1))
         .fixedSize()
     }
 }
 
 extension Color {
-    /// Texte fort sans gris : vert sapin très foncé en clair, blanc cassé en sombre.
-    static let rrTexteFort = rrDyn(0x0C1512, 0xF4FBF8)
+    /// Texte fort sans gris : prune très foncé en clair, blanc cassé en sombre.
+    static let rrTexteFort = rrDyn(0x1F1235, 0xF9F5FF)
     /// Rouge, réservé à « Supprimer » : brique foncée en clair (≥ 4,5:1 sur blanc), corail en sombre.
     static let rrDanger = rrDyn(0xB3261E, 0xFF7A6E)
 }
