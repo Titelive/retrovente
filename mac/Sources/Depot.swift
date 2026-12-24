@@ -37,7 +37,7 @@ struct FeuilleDepot: View {
                 Label("Ton annonce est prête", systemImage: "checkmark.seal.fill").font(.headline).foregroundStyle(Color.rrAccent)
                 if payant {
                     Label("Une option payante est cochée sur Le Bon Coin. Vérifie-la avant de publier.", systemImage: "exclamationmark.triangle.fill")
-                        .font(.callout.weight(.semibold)).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
+                        .font(.callout.weight(.semibold)).foregroundStyle(Color.rrAlerte).fixedSize(horizontal: false, vertical: true)
                 } else {
                     Text("**Aucune option payante** n'est cochée. Rien n'est publié tant que tu ne cliques pas sur **« Publier »**.")
                         .font(.callout).foregroundStyle(Color.rrDoux).fixedSize(horizontal: false, vertical: true)
@@ -54,7 +54,7 @@ struct FeuilleDepot: View {
                         .help("Clique « \(bouton) » sur Le Bon Coin")
                 }
             case .aide(let t):
-                Label("Le Bon Coin a besoin de toi", systemImage: "exclamationmark.triangle.fill").font(.headline).foregroundStyle(.orange)
+                Label("Le Bon Coin a besoin de toi", systemImage: "exclamationmark.triangle.fill").font(.headline).foregroundStyle(Color.rrAlerte)
                 Text(t).font(.callout).fixedSize(horizontal: false, vertical: true)
                 Text("**Rien n'a été publié.** Le Bon Coin reste caché : tu peux **réessayer**, ou l'ouvrir pour régler ça toi-même.")
                     .font(.callout).foregroundStyle(Color.rrDoux).fixedSize(horizontal: false, vertical: true)
@@ -147,8 +147,8 @@ struct ChampAdresse: View {
                                  : "Le Bon Coin n'a pas reconnu cette adresse. Corrige-la (une ville avec son code postal suffit), puis continue.")
                 .font(.callout).foregroundStyle(Color.rrDoux).fixedSize(horizontal: false, vertical: true)
                 .help(explication)
-            TextField("Ex. 54000 Nancy", text: $adresse).textFieldStyle(.roundedBorder).onSubmit(continuer)
-            if !erreur.isEmpty { Text(erreur).font(.callout).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true) }
+            TextField("Ex. 54000 Nancy", text: $adresse).textFieldStyle(StyleChamp()).onSubmit(continuer)
+            if !erreur.isEmpty { Text(erreur).font(.callout).foregroundStyle(Color.rrAlerte).fixedSize(horizontal: false, vertical: true) }
             Text("Elle est enregistrée dans **Mon compte**. Le Bon Coin n'affiche que **la ville** aux acheteurs. Rien n'a été publié.").font(.caption).foregroundStyle(Color.rrDoux)
             HStack {
                 Button("Annuler") { appli.fenetre?.annulerCoulisses() }.keyboardShortcut(.cancelAction).boutonVerre()

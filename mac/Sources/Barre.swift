@@ -6,28 +6,30 @@ enum Charte {
     static func rvb(_ hex: UInt32, _ a: CGFloat = 1) -> NSColor {
         NSColor(srgbRed: CGFloat((hex >> 16) & 0xFF) / 255, green: CGFloat((hex >> 8) & 0xFF) / 255, blue: CGFloat(hex & 0xFF) / 255, alpha: a)
     }
-    static let nuit = rvb(0x0C1512)
+    static let nuit = rvb(0x1F1235)
     // « or » : historique, c'est désormais l'orange brocante de retrorevente.fr sur toute l'app.
-    static let or = dyn(rvb(0xC94A1A), rvb(0xFF7A45))
-    static let orClair = rvb(0xFFD5C4)
-    static let encre = rvb(0xE3F8F2)
-    static let gris = rvb(0x8BC9B6)
+    static let or = dyn(rvb(0xD63F00), rvb(0xFF7A45))
+    /// Fond de l'onglet affiché, texte blanc dessus : plus profond que `or` en sombre.
+    static let orFond = dyn(rvb(0xCC3A00), rvb(0xC93F06))
+    static let orClair = rvb(0xFFF3EA)
+    static let encre = rvb(0xF3ECFF)
+    static let gris = rvb(0xC9B6FF)
     /// Liquid Glass (macOS 26) : la barre devient du verre posé sur la page.
     static var verre: Bool { if #available(macOS 26.0, *) { return true }; return false }
     /// Texte de la barre : blanc sur la barre nuit ; sur le verre, la couleur du système (lisible en clair et en sombre).
     static var texte: NSColor { verre ? .labelColor : encre }
     /// Or des icônes : plus soutenu sur verre clair pour rester lisible.
-    static let orIcone = dyn(rvb(0xC94A1A), rvb(0xFF7A45))
+    static let orIcone = dyn(rvb(0xD63F00), rvb(0xFF7A45))
     /// Une couleur pour le clair, une pour le sombre.
     static func dyn(_ clair: NSColor, _ sombre: NSColor) -> NSColor {
         NSColor(name: nil) { a in a.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? sombre : clair }
     }
     /// Texte des onglets sur le verre : noir encre en clair, blanc en sombre (jamais de gris, contraste fort).
-    static let texteVerre = dyn(rvb(0x0C1512), .white)
+    static let texteVerre = dyn(rvb(0x1F1235), .white)
     /// Icônes des onglets non choisis : bleu soutenu en clair, bleu ciel en sombre.
-    static let iconeVerre = dyn(rvb(0xB8420F), rvb(0xFF9A70))
+    static let iconeVerre = dyn(rvb(0xC43A00), rvb(0xFF9A70))
     /// Voile du verre de la barre : il garde le texte lisible quel que soit ce qui défile dessous.
-    static let voileVerre = dyn(NSColor.white.withAlphaComponent(0.45), rvb(0x0A110F, 0.62))
+    static let voileVerre = dyn(NSColor.white.withAlphaComponent(0.45), rvb(0x150F26, 0.62))
 
     static func police(_ taille: CGFloat, _ graisse: NSFont.Weight = .semibold) -> NSFont {
         let f = NSFont.systemFont(ofSize: taille, weight: graisse)
@@ -123,7 +125,7 @@ final class Bouton: NSView {
             }
             return
         }
-        let fond: NSColor? = actif ? (Charte.verre ? Charte.or.withAlphaComponent(appui ? 0.85 : 1) : Charte.or.withAlphaComponent(appui ? 0.26 : 0.18))
+        let fond: NSColor? = actif ? (Charte.verre ? Charte.orFond.withAlphaComponent(appui ? 0.85 : 1) : Charte.or.withAlphaComponent(appui ? 0.26 : 0.18))
             : appui ? Bouton.voile.withAlphaComponent(0.14) : survol && disponible ? Bouton.voile.withAlphaComponent(0.08) : nil
         guard let f = fond else { return }
         f.setFill()

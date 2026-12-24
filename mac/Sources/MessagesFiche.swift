@@ -491,10 +491,10 @@ struct MessagesFiche: View {
         let t = msg.titreAuto.lowercased()
         let (icone, teinte): (String, Color) =
             t.contains("refus") || t.contains("expir") ? ("xmark.circle.fill", .red)
-            : t.contains("offre") && t.contains("accept") ? ("checkmark.seal.fill", .green)
+            : t.contains("offre") && t.contains("accept") ? ("checkmark.seal.fill", Teinte.vert.vif)
             : t.contains("offre") ? ("tag.fill", .blue)
-            : t.contains("vendu") || t.contains("paiement") ? ("eurosign.circle.fill", .green)
-            : t.contains("colis") || t.contains("commande") || t.contains("envoi") ? ("shippingbox.fill", .orange)
+            : t.contains("vendu") || t.contains("paiement") ? ("eurosign.circle.fill", Teinte.vert.vif)
+            : t.contains("colis") || t.contains("commande") || t.contains("envoi") ? ("shippingbox.fill", Color.rrAlerte)
             : ("info.circle.fill", Color.rrAccent)
         return HStack(alignment: .top, spacing: 12) {
             Image(systemName: icone).font(.system(size: 20)).foregroundStyle(teinte)
@@ -529,7 +529,7 @@ struct MessagesFiche: View {
                 Button { Task { await m.proposer() } } label: { Label("Autres idées", systemImage: "arrow.triangle.2.circlepath") }
                     .buttonStyle(.borderless).foregroundStyle(Color.rrAccent).disabled(m.iaCharge)
             }
-            if !m.iaErreur.isEmpty { Text(m.iaErreur).font(.callout).foregroundStyle(.orange) }
+            if !m.iaErreur.isEmpty { Text(m.iaErreur).font(.callout).foregroundStyle(Color.rrAlerte) }
             else if m.fil.dernierMoi && m.reponses.isEmpty && !m.iaCharge { Text("Tu as **répondu en dernier** : je te proposerai une réponse **dès que l'acheteur écrit**.").font(.callout).foregroundStyle(Color.rrDoux) }
             else if !m.resume.isEmpty { Text(Messagerie.enGras(m.resume, nom: acheteurOuvert)).font(.callout).foregroundStyle(Color.rrDoux).lineLimit(2) }
             if !m.reponses.isEmpty {
@@ -576,7 +576,7 @@ struct MessagesFiche: View {
                 .help("Envoie ce message à l'acheteur sur Le Bon Coin (⇧⌘↩)")
                 .scaleEffect(peutEnvoyer ? 1 : 0.92).animation(.spring(response: 0.3, dampingFraction: 0.6), value: peutEnvoyer)
             }
-            if !m.avis.isEmpty { Text(m.avis).font(.callout).foregroundStyle(.orange) }
+            if !m.avis.isEmpty { Text(m.avis).font(.callout).foregroundStyle(Color.rrAlerte) }
         }
         .padding(14)
         .background(Color.rrCarte)

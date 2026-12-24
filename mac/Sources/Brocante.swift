@@ -4,7 +4,7 @@ import SwiftUI
 
 // MARK: Bouton secondaire
 
-/// Bouton secondaire, discret : capsule de verre neutre (macOS 26), texte vert sapin (blanc cassé en sombre).
+/// Bouton secondaire, discret : capsule de verre neutre (macOS 26), texte prune (blanc cassé en sombre).
 /// L'orange est réservé à l'action principale de l'écran. Avant macOS 26 : capsule claire avec un liseré vert d'eau.
 struct BoutonDiscret: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
@@ -22,7 +22,7 @@ struct BoutonDiscret: ButtonStyle {
                 .foregroundStyle(Color.rrTexteFort)
                 .padding(.horizontal, grand ? 16 : 12).padding(.vertical, grand ? 8 : 6)
                 .modifier(FondDiscret(appui: configuration.isPressed, survol: survol))
-                .opacity(actif ? 1 : 0.45)
+                .opacity(actif ? 1 : 0.65)
                 .scaleEffect(configuration.isPressed ? 0.97 : 1)
                 .animation(.spring(response: 0.2, dampingFraction: 0.8), value: configuration.isPressed)
                 .contentShape(Capsule())
@@ -31,10 +31,16 @@ struct BoutonDiscret: ButtonStyle {
     }
     private struct FondDiscret: ViewModifier {
         let appui: Bool; let survol: Bool
+        @Environment(\.colorScheme) private var mode
+        /// Verre clair en mode clair ; en sombre, verre violet (neutre, il virait au gris foncé).
+        private var teinte: Color {
+            mode == .dark ? Color(nsColor: NSColor(hex: 0x6B4BC4)).opacity(appui ? 0.85 : survol ? 0.7 : 0.5)
+                : Color.rrTexteFort.opacity(appui ? 0.14 : survol ? 0.08 : 0)
+        }
         func body(content: Content) -> some View {
             #if compiler(>=6.2)
             if #available(macOS 26.0, *) {
-                content.glassEffect(.regular.tint(Color.rrTexteFort.opacity(appui ? 0.14 : survol ? 0.08 : 0)).interactive(), in: Capsule())
+                content.glassEffect(.regular.tint(teinte).interactive(), in: Capsule())
             } else { repli(content) }
             #else
             repli(content)
@@ -47,10 +53,27 @@ struct BoutonDiscret: ButtonStyle {
     }
 }
 
+// MARK: Champ de texte
+
+/// Champ de texte à la place du cadre du système (presque noir en sombre, contour bleu) : fond doux, contour orange quand on écrit.
+struct StyleChamp: TextFieldStyle {
+    func _body(configuration: TextField<Self._Label>) -> some View { Corps(champ: configuration) }
+    private struct Corps<C: View>: View {
+        let champ: C
+        @FocusState private var actif: Bool
+        var body: some View {
+            champ.textFieldStyle(.plain).focused($actif)
+                .padding(.horizontal, 8).padding(.vertical, 3.5)
+                .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(Color.rrDyn(0xFFF9F1, 0x36285C)))
+                .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(actif ? Color.rrAccent : Color.rrDyn(0xF2C9A6, 0x5A4594), lineWidth: actif ? 2 : 1))
+        }
+    }
+}
+
 // MARK: Sélecteur en pastilles
 
-/// Sélecteur à la place du contrôle segmenté gris : l'option choisie en pastille vert sapin (blanc cassé en sombre),
-/// les autres en texte vert sapin, le tout dans une capsule vert d'eau. Pas d'orange : il reste à l'action principale.
+/// Sélecteur à la place du contrôle segmenté gris : l'option choisie en pastille violette (lavande en sombre),
+/// les autres en texte prune, le tout dans une capsule lavande. Pas d'orange : il reste à l'action principale.
 struct Pastilles<Valeur: Hashable>: View {
     @Binding var selection: Valeur
     let options: [(valeur: Valeur, titre: String?, symbole: String?, aide: String?)]
@@ -74,10 +97,10 @@ struct Pastilles<Valeur: Hashable>: View {
                         if let s = o.symbole { Image(systemName: s).font(.system(size: 12, weight: .bold)) }
                         else { Text(o.titre ?? "").font(.system(size: 12, weight: .bold, design: .rounded)) }
                     }
-                    .foregroundStyle(choisi ? Color.rrFond : Color.rrTexteFort)
+                    .foregroundStyle(choisi ? Teinte.surVif : Color.rrTexteFort)
                     .padding(.horizontal, o.symbole == nil ? 11 : 9).padding(.vertical, 5)
                     .background {
-                        if choisi { Capsule().fill(Color.rrTexteFort).matchedGeometryEffect(id: "choix", in: espace) }
+                        if choisi { Capsule().fill(Teinte.violet.vif).matchedGeometryEffect(id: "choix", in: espace) }
                     }
                     .contentShape(Capsule())
                 }
@@ -87,15 +110,15 @@ struct Pastilles<Valeur: Hashable>: View {
             }
         }
         .padding(3)
-        .background(Capsule().fill(Color.rrTrait.opacity(0.5)))
-        .overlay(Capsule().strokeBorder(Color.rrTrait, lineWidth: 1))
+        .background(Capsule().fill(Teinte.violet.pastel.opacity(0.55)))
+        .overlay(Capsule().strokeBorder(Teinte.violet.pastel, lineWidth: 1))
         .fixedSize()
     }
 }
 
 extension Color {
-    /// Texte fort sans gris : vert sapin très foncé en clair, blanc cassé en sombre.
-    static let rrTexteFort = rrDyn(0x0C1512, 0xF4FBF8)
+    /// Texte fort sans gris : prune très foncé en clair, blanc cassé en sombre.
+    static let rrTexteFort = rrDyn(0x1F1235, 0xF9F5FF)
     /// Rouge, réservé à « Supprimer » : brique foncée en clair (≥ 4,5:1 sur blanc), corail en sombre.
     static let rrDanger = rrDyn(0xB3261E, 0xFF7A6E)
 }

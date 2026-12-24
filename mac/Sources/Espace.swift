@@ -176,15 +176,17 @@ struct CarteTrophee: View {
     @State private var survol = false
     @State private var eclat: CGFloat = -0.6
     @State private var rebond = false
+    /// Une couleur par trophée, à tour de rôle.
+    private var teinte: Teinte { Teinte.allCases[rang % Teinte.allCases.count] }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Text(t.ico).font(.system(size: 34)).grayscale(t.ok ? 0 : 1).opacity(t.ok ? 1 : 0.45)
+                Text(t.ico).font(.system(size: 34)).opacity(t.ok ? 1 : 0.55)
                     .scaleEffect(rebond ? 1.18 : 1).rotationEffect(.degrees(rebond ? -8 : 0))
                 Spacer()
                 if t.ok {
-                    Image(systemName: "checkmark.seal.fill").foregroundStyle(Color.rrAccent).font(.title3)
+                    Image(systemName: "checkmark.seal.fill").foregroundStyle(teinte.vif).font(.title3)
                         .scaleEffect(visible ? 1 : 0.2).opacity(visible ? 1 : 0)
                 }
             }
@@ -193,7 +195,7 @@ struct CarteTrophee: View {
             GeometryReader { g in
                 ZStack(alignment: .leading) {
                     Capsule().fill(Color.rrTrait)
-                    Capsule().fill(t.ok ? Color.rrAccent : Color.rrDoux)
+                    Capsule().fill(t.ok ? teinte.vif : Color.rrDoux)
                         .frame(width: max(t.val > 0 ? 6 : 0, g.size.width * rempli))
                 }
             }.frame(height: 6)
@@ -211,8 +213,8 @@ struct CarteTrophee: View {
                 .clipShape(RoundedRectangle(cornerRadius: 22)).allowsHitTesting(false).blendMode(.plusLighter)
             }
         }
-        .verre(RoundedRectangle(cornerRadius: 22), teinte: t.ok ? .rrAccent : nil)
-        .shadow(color: (t.ok ? Color.rrAccent : Color.black).opacity(survol ? 0.35 : 0), radius: survol ? 14 : 0, y: survol ? 6 : 0)
+        .modifier(FondTrophee(teinte: t.ok ? teinte : nil))
+        .shadow(color: (t.ok ? teinte.vif : Color.rrOmbre).opacity(survol ? 0.35 : 0), radius: survol ? 14 : 0, y: survol ? 6 : 0)
         .scaleEffect(sansMouvement ? 1 : (visible ? (survol ? 1.03 : 1) : 0.92))
         .offset(y: sansMouvement || visible ? 0 : 18)
         .opacity(visible ? 1 : 0)
@@ -260,10 +262,10 @@ struct Bilan: View {
             ScrollView {
                 VStack(spacing: 16) {
                     RangeeAdaptee(colonnes: 2) {
-                        chiffre("Encaissé", Libelles.prix(encaisse), "eurosign.circle")
-                        chiffre("Net (après frais)", Libelles.prix(net), "banknote")
-                        chiffre("Marge", achats > 0 ? Libelles.prix(net - achats) : "—", "chart.line.uptrend.xyaxis")
-                        chiffre(stock > 0 ? "En vente · \(Libelles.prix(stock)) demandés" : "En vente", "\(enVente.count) article\(enVente.count > 1 ? "s" : "")", "tag")
+                        chiffre("Encaissé", Libelles.prix(encaisse), "eurosign", .jaune)
+                        chiffre("Net (après frais)", Libelles.prix(net), "banknote", .violet)
+                        chiffre("Marge", achats > 0 ? Libelles.prix(net - achats) : "—", "chart.line.uptrend.xyaxis", .bleu)
+                        chiffre(stock > 0 ? "En vente · \(Libelles.prix(stock)) demandés" : "En vente", "\(enVente.count) article\(enVente.count > 1 ? "s" : "")", "tag", .vert)
                     }
                     carte("Seuil fiscal \(an)", "building.columns") {
                         if appli.profil.fiscal {
@@ -285,25 +287,34 @@ struct Bilan: View {
                                 Text(a.dateVente).font(.caption.monospacedDigit()).foregroundStyle(Color.rrDoux)
                                 Text(Libelles.prix(a.prixVente)).font(.callout.weight(.bold).monospacedDigit()).foregroundStyle(Color.rrAccent).frame(width: 80, alignment: .trailing)
                             }
-                            Divider()
+                            TraitFin()
                         }
                     }
                 }.padding(22)
             }
         }
     }
-    private func chiffre(_ nom: String, _ valeur: String, _ symbole: String) -> some View {
+    private func chiffre(_ nom: String, _ valeur: String, _ symbole: String, _ teinte: Teinte) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            Image(systemName: symbole).foregroundStyle(Color.rrAccent).font(.title3)
+            Image(systemName: symbole).font(.system(size: 13, weight: .bold)).foregroundStyle(Teinte.surVif)
+                .frame(width: 28, height: 28).background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(teinte.vif))
             Text(valeur).font(.system(size: 22, weight: .heavy, design: .rounded)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
             Text(nom).font(.caption).foregroundStyle(Color.rrDoux)
-        }.padding(16).frame(maxWidth: .infinity, alignment: .leading).verre(RoundedRectangle(cornerRadius: 20))
+        }.padding(16).frame(maxWidth: .infinity, alignment: .leading).fondTeinte(teinte)
     }
     private func jauge(_ nom: String, _ v: Double, _ max: Double, _ f: (Double) -> String) -> some View {
         let r = v / max
         return VStack(alignment: .leading, spacing: 4) {
             Text("\(nom) : \(f(v)) sur \(f(max))").font(.callout)
-            ProgressView(value: Swift.min(1, r)).tint(r >= 1 ? .red : r >= 0.8 ? .orange : .rrAccent)
+            // Jauge dessinée à la main : celle du système restait bleue sur fond gris.
+            GeometryReader { g in
+                ZStack(alignment: .leading) {
+                    Capsule().fill(Teinte.bleu.pastel)
+                    Capsule().fill(r >= 1 ? Color.rrDanger : r >= 0.8 ? Teinte.jaune.vif : Color.rrAccent)
+                        .frame(width: r > 0 ? Swift.max(8, g.size.width * Swift.min(1, r)) : 0)
+                }
+            }.frame(height: 8)
+                .accessibilityElement().accessibilityLabel(nom).accessibilityValue("\(Int((r * 100).rounded())) %")
         }
     }
     private func message(_ r: Double, _ gros: Double) -> String {
@@ -414,10 +425,10 @@ struct MonCompte: View {
                                     if !appli.profil.avatar.isEmpty { Button("Retirer") { Task { _ = await appli.modifierProfil(["avatar": ""]) } }.buttonStyle(.link) }
                                 }
                             }
-                            TextField("Pseudo", text: $pseudo).textFieldStyle(.roundedBorder)
-                            TextField("Code postal et ville (ex. 54000 Nancy)", text: $adresse).textFieldStyle(.roundedBorder)
+                            TextField("Pseudo", text: $pseudo).textFieldStyle(StyleChamp())
+                            TextField("Code postal et ville (ex. 54000 Nancy)", text: $adresse).textFieldStyle(StyleChamp())
                                 .help("Remplit l'adresse de tes annonces Le Bon Coin. Seule la ville est affichée aux acheteurs.")
-                            TextField("Ta page Le Bon Coin (facultatif)", text: $lbc).textFieldStyle(.roundedBorder)
+                            TextField("Ta page Le Bon Coin (facultatif)", text: $lbc).textFieldStyle(StyleChamp())
                             Button("Enregistrer le profil") {
                                 var c: [String: Any] = ["pseudo": pseudo, "lbc": lbc]
                                 if adresse != appli.profil.adresse { c["adresse"] = adresse }
@@ -425,7 +436,7 @@ struct MonCompte: View {
                             }
                                 .boutonVerre(principal: true).disabled(pseudo == appli.profil.pseudo && lbc == appli.profil.lbc && adresse == appli.profil.adresse)
                             if appli.profil.adresse.isEmpty {
-                                Text("Ajoute ton **code postal** et ta **ville** : ils remplissent l'adresse de tes dépôts Le Bon Coin.").font(.caption).foregroundStyle(.orange)
+                                Text("Ajoute ton **code postal** et ta **ville** : ils remplissent l'adresse de tes dépôts Le Bon Coin.").font(.caption).foregroundStyle(Color.rrAlerte)
                             }
                         }
                         formule
@@ -433,18 +444,18 @@ struct MonCompte: View {
                     RangeeAdaptee(alignement: .top) {
                         carte("Adresse e-mail", "envelope") {
                             if !appli.profil.emailOk {
-                                Text("Adresse **pas encore confirmée**.").font(.callout).foregroundStyle(.orange)
+                                Text("Adresse **pas encore confirmée**.").font(.callout).foregroundStyle(Color.rrAlerte)
                                 Button("Renvoyer le lien") { Task { await appli.renvoyerVerification(); info = "Lien de confirmation renvoyé." } }.buttonStyle(.link)
                             }
                             if !appli.profil.emailEnAttente.isEmpty { Text("**En attente de confirmation** : \(appli.profil.emailEnAttente)").font(.callout).foregroundStyle(Color.rrDoux) }
-                            TextField("Nouvelle adresse", text: $email).textFieldStyle(.roundedBorder)
-                            SecureField("Mot de passe actuel", text: $mdpEmail).textFieldStyle(.roundedBorder)
+                            TextField("Nouvelle adresse", text: $email).textFieldStyle(StyleChamp())
+                            SecureField("Mot de passe actuel", text: $mdpEmail).textFieldStyle(StyleChamp())
                             Button("Changer d'adresse") { Task { if let m = await appli.changerEmail(email, motdepasse: mdpEmail) { info = m; email = ""; mdpEmail = "" } } }
                                 .boutonVerre().disabled(email.isEmpty || mdpEmail.isEmpty)
                         }
                         carte("Mot de passe", "key") {
-                            SecureField("Mot de passe actuel", text: $ancien).textFieldStyle(.roundedBorder)
-                            SecureField("Nouveau (8 caractères ou plus)", text: $nouveau).textFieldStyle(.roundedBorder)
+                            SecureField("Mot de passe actuel", text: $ancien).textFieldStyle(StyleChamp())
+                            SecureField("Nouveau (8 caractères ou plus)", text: $nouveau).textFieldStyle(StyleChamp())
                             Button("Changer le mot de passe") { Task { if await appli.changerMotDePasse(ancien: ancien, nouveau: nouveau) { info = "Mot de passe changé."; ancien = ""; nouveau = "" } } }
                                 .boutonVerre().disabled(ancien.isEmpty || nouveau.count < 8)
                         }
@@ -470,7 +481,7 @@ struct MonCompte: View {
                     carte("Supprimer mon compte", "trash") {
                         Text("Tes articles et tes photos seront **effacés définitivement**.").font(.callout).foregroundStyle(Color.rrDoux)
                         RangeeAdaptee(espacement: nil) {
-                            SecureField("Mot de passe", text: $mdpSuppr).textFieldStyle(.roundedBorder).frame(maxWidth: 260)
+                            SecureField("Mot de passe", text: $mdpSuppr).textFieldStyle(StyleChamp()).frame(maxWidth: 260)
                             Button("Supprimer mon compte", role: .destructive) { confirmerSuppression = true }.boutonVerre().disabled(mdpSuppr.isEmpty)
                         }
                     }
@@ -488,14 +499,14 @@ struct MonCompte: View {
             HStack {
                 Text(appli.profil.formule).font(.system(size: 22, weight: .heavy, design: .rounded))
                 Spacer()
-                if !appli.profil.abonnement.isEmpty { Text(appli.profil.resiliation ? "Résiliée" : "Active").font(.caption.weight(.bold)).padding(.horizontal, 8).padding(.vertical, 4).background(appli.profil.resiliation ? Color.orange : Color.green, in: Capsule()).foregroundColor(.white) }
+                if !appli.profil.abonnement.isEmpty { Text(appli.profil.resiliation ? "Résiliée" : "Active").font(.caption.weight(.bold)).padding(.horizontal, 8).padding(.vertical, 4).background(appli.profil.resiliation ? Teinte.jaune.vif : Teinte.vert.vif, in: Capsule()).foregroundStyle(Teinte.surVif) }
             }
             if let m = appli.profil.quotaMax {
                 Text("Articles ce mois-ci : \(appli.profil.quotaUtilise) sur \(m)").font(.callout)
                 ProgressView(value: Double(min(appli.profil.quotaUtilise, m)), total: Double(max(m, 1))).tint(.rrAccent)
             } else { Text("Articles illimités · \(appli.profil.quotaUtilise) ce mois-ci").font(.callout).foregroundStyle(Color.rrDoux) }
             if !appli.profil.finAbonnement.isEmpty { Text("Période en cours jusqu'au \(String(appli.profil.finAbonnement.prefix(10)))").font(.caption).foregroundStyle(Color.rrDoux) }
-            Divider()
+            TraitFin()
             if appli.profil.formuleId == "gratuit" || appli.profil.formuleId == "vendeur" {
                 Pastilles($periode, [("mois", "Au mois"), ("an", "À l'année")])
                 HStack {
@@ -563,16 +574,24 @@ struct ProfilVendeur: View {
             VStack(alignment: .leading, spacing: 6) {
                 Text("**Autre chose que l'IA doit savoir ?** (facultatif)").font(.subheadline)
                 TextField("ex. Pas d'envoi le dimanche, rendez-vous possible à la gare de Metz", text: $note, axis: .vertical)
-                    .lineLimit(2...4).textFieldStyle(.roundedBorder)
+                    .lineLimit(2...4).textFieldStyle(StyleChamp())
             }
             Button("Enregistrer mon profil") {
                 var v: [String: Any] = choix; v["note"] = note
                 Task { if await appli.modifierProfil(["vendeur": v]) { info = "Profil de vendeur enregistré : l'IA en tient compte dans ses réponses."; lire() } }
             }.boutonVerre(principal: true).disabled(!modifie)
         }
-        .padding(18).frame(maxWidth: .infinity, alignment: .leading).verre(RoundedRectangle(cornerRadius: 22))
+        .padding(18).frame(maxWidth: .infinity, alignment: .leading).fondCarte(22)
         .onAppear(perform: lire)
         .onChange(of: appli.profil) { _ in lire() }
     }
     private func lire() { var a = appli.profil.vendeur; note = a["note"] ?? ""; a["note"] = nil; choix = a }
+}
+
+/// Fond d'une carte de trophée : sa couleur une fois gagné, carte simple en attendant.
+private struct FondTrophee: ViewModifier {
+    let teinte: Teinte?
+    @ViewBuilder func body(content: Content) -> some View {
+        if let t = teinte { content.fondTeinte(t, 22) } else { content.fondCarte(22) }
+    }
 }

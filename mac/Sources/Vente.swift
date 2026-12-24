@@ -52,7 +52,7 @@ enum EtatVente {
     var couleurs: (fond: Color, texte: Color) {
         switch self {
         case .enLigne: return Libelles.couleursStatut("en_vente")
-        case .validation, .plusEnLigne: return (Color.orange.opacity(0.16), Color.rrDyn(0x8A4A00, 0xFFC07A))
+        case .validation, .plusEnLigne: return (Color.rrAlerte.opacity(0.16), Color.rrDyn(0x8A4A00, 0xFFC07A))
         case .pasEncore: return (Color.rrTrait, Color.rrDoux)
         case .vendu: return (Color.rrAccent.opacity(0.14), Color.rrAccent)
         }
@@ -82,7 +82,7 @@ enum Carte {
 }
 
 extension View {
-    /// Fond plein d'une carte : blanc franc en clair, sapin profond en sombre, trait vert d'eau et ombre douce.
+    /// Fond plein d'une carte : blanc franc en clair, violet profond en sombre, trait pêche et ombre douce.
     /// (Le verre laissait un bord gauche flou et inégal d'une carte à l'autre.)
     func fondCarte(_ arrondi: CGFloat = Carte.arrondi) -> some View {
         self
@@ -90,10 +90,18 @@ extension View {
                 .shadow(color: Color.rrOmbre.opacity(0.07), radius: 10, y: 3))
             .overlay(RoundedRectangle(cornerRadius: arrondi, style: .continuous).strokeBorder(Color.rrTrait, lineWidth: 1))
     }
+    /// Carte de couleur (chiffres, trophées gagnés) : pastel franc, un peu plus léger vers le bas.
+    func fondTeinte(_ teinte: Teinte, _ arrondi: CGFloat = Carte.arrondi) -> some View {
+        self
+            .background(LinearGradient(colors: [teinte.pastel, teinte.pastel.opacity(0.6)], startPoint: .topLeading, endPoint: .bottomTrailing), in: RoundedRectangle(cornerRadius: arrondi, style: .continuous))
+            .background(RoundedRectangle(cornerRadius: arrondi, style: .continuous).fill(Color.rrCarte)
+                .shadow(color: Color.rrOmbre.opacity(0.10), radius: 10, y: 4))
+            .overlay(RoundedRectangle(cornerRadius: arrondi, style: .continuous).strokeBorder(teinte.vif.opacity(0.22), lineWidth: 1))
+    }
 }
 
 extension Text {
-    /// Phrase d'explication sous un titre : vert sapin, jamais coupée.
+    /// Phrase d'explication sous un titre : prune, jamais coupée.
     func explication() -> some View { self.font(.callout).foregroundStyle(Color.rrDoux).fixedSize(horizontal: false, vertical: true) }
 }
 
