@@ -31,10 +31,16 @@ struct BoutonDiscret: ButtonStyle {
     }
     private struct FondDiscret: ViewModifier {
         let appui: Bool; let survol: Bool
+        @Environment(\.colorScheme) private var mode
+        /// Verre clair en mode clair ; en sombre, verre violet (neutre, il virait au gris foncé).
+        private var teinte: Color {
+            mode == .dark ? Color(nsColor: NSColor(hex: 0x6B4BC4)).opacity(appui ? 0.85 : survol ? 0.7 : 0.5)
+                : Color.rrTexteFort.opacity(appui ? 0.14 : survol ? 0.08 : 0)
+        }
         func body(content: Content) -> some View {
             #if compiler(>=6.2)
             if #available(macOS 26.0, *) {
-                content.glassEffect(.regular.tint(Color.rrTexteFort.opacity(appui ? 0.14 : survol ? 0.08 : 0)).interactive(), in: Capsule())
+                content.glassEffect(.regular.tint(teinte).interactive(), in: Capsule())
             } else { repli(content) }
             #else
             repli(content)
@@ -43,6 +49,23 @@ struct BoutonDiscret: ButtonStyle {
         private func repli(_ c: Content) -> some View {
             c.background(Capsule().fill(Color.rrCarte)).background(Capsule().fill(Color.rrTexteFort.opacity(appui ? 0.12 : survol ? 0.06 : 0)))
                 .overlay(Capsule().strokeBorder(Color.rrTrait, lineWidth: 1))
+        }
+    }
+}
+
+// MARK: Champ de texte
+
+/// Champ de texte à la place du cadre du système (presque noir en sombre, contour bleu) : fond doux, contour orange quand on écrit.
+struct StyleChamp: TextFieldStyle {
+    func _body(configuration: TextField<Self._Label>) -> some View { Corps(champ: configuration) }
+    private struct Corps<C: View>: View {
+        let champ: C
+        @FocusState private var actif: Bool
+        var body: some View {
+            champ.textFieldStyle(.plain).focused($actif)
+                .padding(.horizontal, 8).padding(.vertical, 3.5)
+                .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(Color.rrDyn(0xFFF9F1, 0x36285C)))
+                .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(actif ? Color.rrAccent : Color.rrDyn(0xF2C9A6, 0x5A4594), lineWidth: actif ? 2 : 1))
         }
     }
 }

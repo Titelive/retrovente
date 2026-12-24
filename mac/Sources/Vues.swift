@@ -1029,6 +1029,7 @@ struct Fiche: View {
             if !deux { blocNotes }
         }
         .textFieldStyle(StyleChamp())
+        .tint(Teinte.orange.vif)   // menus et liens lisibles sur les cartes, en clair comme en sombre
         .frame(maxHeight: etire ? .infinity : nil, alignment: .top)
     }
 

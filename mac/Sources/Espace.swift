@@ -176,15 +176,17 @@ struct CarteTrophee: View {
     @State private var survol = false
     @State private var eclat: CGFloat = -0.6
     @State private var rebond = false
+    /// Une couleur par trophée, à tour de rôle.
+    private var teinte: Teinte { Teinte.allCases[rang % Teinte.allCases.count] }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Text(t.ico).font(.system(size: 34)).grayscale(t.ok ? 0 : 1).opacity(t.ok ? 1 : 0.45)
+                Text(t.ico).font(.system(size: 34)).opacity(t.ok ? 1 : 0.55)
                     .scaleEffect(rebond ? 1.18 : 1).rotationEffect(.degrees(rebond ? -8 : 0))
                 Spacer()
                 if t.ok {
-                    Image(systemName: "checkmark.seal.fill").foregroundStyle(Color.rrAccent).font(.title3)
+                    Image(systemName: "checkmark.seal.fill").foregroundStyle(teinte.vif).font(.title3)
                         .scaleEffect(visible ? 1 : 0.2).opacity(visible ? 1 : 0)
                 }
             }
@@ -193,7 +195,7 @@ struct CarteTrophee: View {
             GeometryReader { g in
                 ZStack(alignment: .leading) {
                     Capsule().fill(Color.rrTrait)
-                    Capsule().fill(t.ok ? Color.rrAccent : Color.rrDoux)
+                    Capsule().fill(t.ok ? teinte.vif : Color.rrDoux)
                         .frame(width: max(t.val > 0 ? 6 : 0, g.size.width * rempli))
                 }
             }.frame(height: 6)
@@ -211,8 +213,8 @@ struct CarteTrophee: View {
                 .clipShape(RoundedRectangle(cornerRadius: 22)).allowsHitTesting(false).blendMode(.plusLighter)
             }
         }
-        .verre(RoundedRectangle(cornerRadius: 22), teinte: t.ok ? .rrAccent : nil)
-        .shadow(color: (t.ok ? Color.rrAccent : Color.black).opacity(survol ? 0.35 : 0), radius: survol ? 14 : 0, y: survol ? 6 : 0)
+        .modifier(FondTrophee(teinte: t.ok ? teinte : nil))
+        .shadow(color: (t.ok ? teinte.vif : Color.rrOmbre).opacity(survol ? 0.35 : 0), radius: survol ? 14 : 0, y: survol ? 6 : 0)
         .scaleEffect(sansMouvement ? 1 : (visible ? (survol ? 1.03 : 1) : 0.92))
         .offset(y: sansMouvement || visible ? 0 : 18)
         .opacity(visible ? 1 : 0)
@@ -260,10 +262,10 @@ struct Bilan: View {
             ScrollView {
                 VStack(spacing: 16) {
                     RangeeAdaptee(colonnes: 2) {
-                        chiffre("Encaissé", Libelles.prix(encaisse), "eurosign.circle")
-                        chiffre("Net (après frais)", Libelles.prix(net), "banknote")
-                        chiffre("Marge", achats > 0 ? Libelles.prix(net - achats) : "—", "chart.line.uptrend.xyaxis")
-                        chiffre(stock > 0 ? "En vente · \(Libelles.prix(stock)) demandés" : "En vente", "\(enVente.count) article\(enVente.count > 1 ? "s" : "")", "tag")
+                        chiffre("Encaissé", Libelles.prix(encaisse), "eurosign", .jaune)
+                        chiffre("Net (après frais)", Libelles.prix(net), "banknote", .violet)
+                        chiffre("Marge", achats > 0 ? Libelles.prix(net - achats) : "—", "chart.line.uptrend.xyaxis", .bleu)
+                        chiffre(stock > 0 ? "En vente · \(Libelles.prix(stock)) demandés" : "En vente", "\(enVente.count) article\(enVente.count > 1 ? "s" : "")", "tag", .vert)
                     }
                     carte("Seuil fiscal \(an)", "building.columns") {
                         if appli.profil.fiscal {
@@ -292,18 +294,27 @@ struct Bilan: View {
             }
         }
     }
-    private func chiffre(_ nom: String, _ valeur: String, _ symbole: String) -> some View {
+    private func chiffre(_ nom: String, _ valeur: String, _ symbole: String, _ teinte: Teinte) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            Image(systemName: symbole).foregroundStyle(Color.rrAccent).font(.title3)
+            Image(systemName: symbole).font(.system(size: 13, weight: .bold)).foregroundStyle(Teinte.surVif)
+                .frame(width: 28, height: 28).background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(teinte.vif))
             Text(valeur).font(.system(size: 22, weight: .heavy, design: .rounded)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
             Text(nom).font(.caption).foregroundStyle(Color.rrDoux)
-        }.padding(16).frame(maxWidth: .infinity, alignment: .leading).verre(RoundedRectangle(cornerRadius: 20))
+        }.padding(16).frame(maxWidth: .infinity, alignment: .leading).fondTeinte(teinte)
     }
     private func jauge(_ nom: String, _ v: Double, _ max: Double, _ f: (Double) -> String) -> some View {
         let r = v / max
         return VStack(alignment: .leading, spacing: 4) {
             Text("\(nom) : \(f(v)) sur \(f(max))").font(.callout)
-            ProgressView(value: Swift.min(1, r)).tint(r >= 1 ? .red : r >= 0.8 ? .orange : .rrAccent)
+            // Jauge dessinée à la main : celle du système restait bleue sur fond gris.
+            GeometryReader { g in
+                ZStack(alignment: .leading) {
+                    Capsule().fill(Teinte.bleu.pastel)
+                    Capsule().fill(r >= 1 ? Color.rrDanger : r >= 0.8 ? Teinte.jaune.vif : Color.rrAccent)
+                        .frame(width: r > 0 ? Swift.max(8, g.size.width * Swift.min(1, r)) : 0)
+                }
+            }.frame(height: 8)
+                .accessibilityElement().accessibilityLabel(nom).accessibilityValue("\(Int((r * 100).rounded())) %")
         }
     }
     private func message(_ r: Double, _ gros: Double) -> String {
@@ -570,9 +581,17 @@ struct ProfilVendeur: View {
                 Task { if await appli.modifierProfil(["vendeur": v]) { info = "Profil de vendeur enregistré : l'IA en tient compte dans ses réponses."; lire() } }
             }.boutonVerre(principal: true).disabled(!modifie)
         }
-        .padding(18).frame(maxWidth: .infinity, alignment: .leading).verre(RoundedRectangle(cornerRadius: 22))
+        .padding(18).frame(maxWidth: .infinity, alignment: .leading).fondCarte(22)
         .onAppear(perform: lire)
         .onChange(of: appli.profil) { _ in lire() }
     }
     private func lire() { var a = appli.profil.vendeur; note = a["note"] ?? ""; a["note"] = nil; choix = a }
+}
+
+/// Fond d'une carte de trophée : sa couleur une fois gagné, carte simple en attendant.
+private struct FondTrophee: ViewModifier {
+    let teinte: Teinte?
+    @ViewBuilder func body(content: Content) -> some View {
+        if let t = teinte { content.fondTeinte(t, 22) } else { content.fondCarte(22) }
+    }
 }

@@ -193,6 +193,6 @@ struct ReglagesOffres: View {
                 Text("Elles restent sur Le Bon Coin, et dans la **fiche de l'article** (« Offres écartées »).").font(.callout).foregroundStyle(Color.rrDoux)
             }
         }
-        .padding(18).frame(maxWidth: .infinity, alignment: .leading).verre(RoundedRectangle(cornerRadius: 22))
+        .padding(18).frame(maxWidth: .infinity, alignment: .leading).fondCarte(22)
     }
 }
