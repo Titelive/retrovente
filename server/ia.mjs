@@ -6,6 +6,7 @@ import { ETATS_CARTE, LIB_ETAT_CARTE, ETAT_LBC_DE_CARTE, carteTcgdex, lienCardma
 import { FORMATS_FILM, EDITIONS_FILM, formatFilm } from "./films.mjs";
 import { TYPES_CONNECTE, FOURNI_CONNECTE, typeConnecte, batterieTexte } from "./connectes.mjs";
 import { normaliserProfil, partPlancher, consignesProfil } from "./profil.mjs";
+import "./partie-lot.js";
 import { suggestionsLocales, annonceLotSimple, ligneArticle, majPrixUnitaires, valeurArticle, themeDouteux, MIN_LOT, MAX_LOT } from "./lots.mjs";
 export { ETATS_CARTE };
 export const CATEGORIES = ["jeux", "consoles", "accessoires", "cartes", "films", "connectes", "autres"];
@@ -1095,6 +1096,27 @@ export function offreRefusee(conversation) {
   while ((m = reR.exec(c))) r = m.index;
   return o >= 0 && r > o;
 }
+/** Demande sur une partie d'un lot (partie-lot.js), relue dans le texte de la page : sans l'en-tête de l'annonce (son
+    titre cite déjà des jeux) ni les messages du vendeur. membres : [{ id, titre, prix, ferme, dispo }]. */
+export function partieLot(conversation, membres, { titre = "", mesMessages = [], offre = null, part = 0.85, ferme = false, acheteur = "" } = {}) {
+  if (!Array.isArray(membres) || membres.length < 2) return null;
+  const c = String(conversation || ""), i = c.indexOf("[Conversation]");
+  const miens = (Array.isArray(mesMessages) ? mesMessages : []).map(plat).join(" | "), t = plat(titre);
+  const lignes = (i >= 0 ? c.slice(i + 14) : c).split("\n").map((x) => x.trim()).filter((x) => {
+    const p = plat(x);
+    return p && !BRUIT.test(x) && !(p.length >= 8 && t && (t.startsWith(p) || p.startsWith(t))) && !/^lot (de )?\d+ /.test(p) && !(p.length >= 3 && miens.includes(p));
+  });
+  const P = globalThis.RRPartieLot, d = P.lireFil(lignes.map((texte) => ({ texte })), membres);
+  if (!d) return null;
+  if (d.officielle && prix(offre) != null) d.offre = prix(offre);
+  const l = d.ids.map((id) => membres.find((m) => m.id === id));
+  return { ...d, ...P.conseiller(l, { offre: d.offre, part, ferme, acheteur, soir: estLeSoir() }) };
+}
+function consignePartie(p) {
+  if (!p || (!p.noms.length && !p.partis.length)) return "";
+  const e = (n) => `${n} €`;
+  return `L'ACHETEUR NE VEUT PAS LE LOT ENTIER, seulement ${p.noms.length ? p.noms.join(", ") : "des articles déjà partis"}. Ne raisonne JAMAIS avec le prix du lot entier ni avec son plancher, et ne cite pas les autres articles.${p.partis.length ? ` Plus disponible : ${p.partis.join(", ")} (dis-le).` : ""}${p.somme == null ? " Le prix à l'unité n'est pas connu : ne donne aucun prix, dis que tu lui fais une proposition vite." : ` Prix de ces articles à l'unité : ${e(p.somme)} en tout.${p.offre ? ` Son offre : ${e(p.offre)}.` : " Il n'a pas proposé de prix."} ${p.conseil === "accepter" ? "Elle est bonne : une des réponses l'accepte par message." : p.prix >= p.somme ? `Propose ${e(p.prix)}, sans remise.` : `Propose ${e(p.prix)} dans la contre-offre (jamais moins de ${e(p.plancher)}).`}`}${p.officielle ? " Ne dis pas que tu acceptes l'offre officielle : elle porte sur l'annonce du lot entier." : ""}`;
+}
 export async function repondre(conversation, a = {}, autres = [], contexte = {}) {
   const conv = txt(conversation, 5000);
   const articles = contexte && contexte.lot ? contenuLot(contexte.lot.articles, autres) : [];
@@ -1109,11 +1131,13 @@ export async function repondre(conversation, a = {}, autres = [], contexte = {})
   const refusee = offreRefusee(conversation);
   const montantOffre = refusee ? null : contexte && prix(contexte.offre) != null ? prix(contexte.offre) : vueOffre;
   const pv = normaliserProfil(contexte && contexte.profil), part = partPlancher(pv), ferme = pv.prix === "ferme" || !!(a && a.prixFerme);
-  const ana = analyseOffre(contexte && contexte.lot ? contexte.lot.prix : a.prix, montantOffre, part, ferme);
+  const partie = venteConclue(conversation) || refusee || (contexte && contexte.lot) ? null : partieLot(conversation, contexte && contexte.membres, { titre: a.titre, mesMessages: contexte && contexte.mesMessages, offre: montantOffre, part, ferme, acheteur: contexte && contexte.acheteur });
+  // Une partie du lot : l'écart se compte sur ces articles, pas sur le prix du lot.
+  const ana = partie ? null : analyseOffre(contexte && contexte.lot ? contexte.lot.prix : a.prix, montantOffre, part, ferme);
   const lot = contexte && contexte.lot && prix(contexte.lot.prix) != null ? `L'acheteur négocie un LOT de ${Math.min(20, Number(contexte.lot.n) || 2)} articles au prix total de ${prix(contexte.lot.prix)} € (${ferme ? "le vendeur ne marchande pas : le prix du lot tient" : `prix plancher du lot : ${ana && ana.insultante ? ana.contre : rond(prix(contexte.lot.prix) * part, true)} €`}). Un « lot de N articles » Le Bon Coin regroupe N ANNONCES, et une annonce peut contenir plusieurs jeux : ne corrige jamais l'acheteur sur le nombre de jeux.` : "";
   // Vente déjà conclue (« Vendu ! », offre acceptée, paiement fait) : plus de négociation, on confirme l'envoi ou la remise.
   const conclue = venteConclue(conversation);
-  const offre = conclue ? `LA VENTE EST CONCLUE${montantOffre != null ? ` à ${montantOffre} €` : ""} : l'offre a été acceptée. Ne négocie plus, ne parle plus du prix ni de la disponibilité ; les trois réponses remercient et confirment l'envoi soigné (ou la remise en main propre si c'est ce qui est prévu).` : montantOffre != null ? `Offre officielle reçue par Le Bon Coin : ${montantOffre} €.${ana ? ` Elle est ${ana.ecart > 0 ? `${ana.ecart} % sous` : "au niveau du"} prix affiché (${ana.prix} €) ; plancher : ${ana.plancher} €. ${ana.ferme ? (ana.acceptable ? "Elle est au prix affiché : une des réponses peut l'accepter (bouton « Accepter » du Bon Coin)." : "LE VENDEUR NE MARCHANDE PAS : ne l'accepte pas et ne propose AUCUN autre prix. Une réponse reste ferme au prix affiché, une autre le redit en une phrase très courte, la dernière décline poliment.") : ana.insultante ? `C'EST UNE OFFRE TRÈS BASSE, PRESQUE INSULTANTE : ne l'accepte pas et ne fais qu'un tout petit geste. Une réponse reste ferme au prix affiché, une autre propose ${ana.contre} € et PAS UN EURO DE MOINS (aucun autre chiffre plus bas, ni prix plancher, ni « pour faire un effort »), la dernière décline poliment. Reste courtois, sans te justifier longuement.` : ana.basse ? `C'EST UNE OFFRE TROP BASSE : ne l'accepte pas (pas de réponse « accepter »). Remercie, rappelle gentiment la valeur, et propose ${ana.contre} € dans la contre-offre (jamais moins de ${ana.plancher} €).` : "Elle est acceptable : une des réponses peut l'accepter (bouton « Accepter » du Bon Coin)."}` : ""}` : "";
+  const offre = conclue ? `LA VENTE EST CONCLUE${montantOffre != null ? ` à ${montantOffre} €` : ""} : l'offre a été acceptée. Ne négocie plus, ne parle plus du prix ni de la disponibilité ; les trois réponses remercient et confirment l'envoi soigné (ou la remise en main propre si c'est ce qui est prévu).` : partie ? consignePartie(partie) : montantOffre != null ? `Offre officielle reçue par Le Bon Coin : ${montantOffre} €.${ana ? ` Elle est ${ana.ecart > 0 ? `${ana.ecart} % sous` : "au niveau du"} prix affiché (${ana.prix} €) ; plancher : ${ana.plancher} €. ${ana.ferme ? (ana.acceptable ? "Elle est au prix affiché : une des réponses peut l'accepter (bouton « Accepter » du Bon Coin)." : "LE VENDEUR NE MARCHANDE PAS : ne l'accepte pas et ne propose AUCUN autre prix. Une réponse reste ferme au prix affiché, une autre le redit en une phrase très courte, la dernière décline poliment.") : ana.insultante ? `C'EST UNE OFFRE TRÈS BASSE, PRESQUE INSULTANTE : ne l'accepte pas et ne fais qu'un tout petit geste. Une réponse reste ferme au prix affiché, une autre propose ${ana.contre} € et PAS UN EURO DE MOINS (aucun autre chiffre plus bas, ni prix plancher, ni « pour faire un effort »), la dernière décline poliment. Reste courtois, sans te justifier longuement.` : ana.basse ? `C'EST UNE OFFRE TROP BASSE : ne l'accepte pas (pas de réponse « accepter »). Remercie, rappelle gentiment la valeur, et propose ${ana.contre} € dans la contre-offre (jamais moins de ${ana.plancher} €).` : "Elle est acceptable : une des réponses peut l'accepter (bouton « Accepter » du Bon Coin)."}` : ""}` : "";
   // La ville ou le département de l'acheteur (« À propos de cet acheteur : Moselle ») n'est jamais son nom.
   const lieux = lieuxAcheteur(conversation);
   let qui = txt(contexte && contexte.acheteur, 40).replace(/[^\p{L}\p{N}' .-]/gu, "");
@@ -1143,7 +1167,7 @@ export async function repondre(conversation, a = {}, autres = [], contexte = {})
     LIB_ETAT[a.etat] ? `État : ${LIB_ETAT[a.etat]}` : "", LIB_CONTENU[a.contenu] ? `Contenu : ${LIB_CONTENU[a.contenu]}` : "",
     // Rareté donnée par le vendeur : un argument honnête si le jeu est rare, jamais pour un jeu courant.
     a.categorie !== "cartes" && a.categorie !== "films" && !estObjet(a.categorie) && LIB_RARETE_JEU[a.rareteJeu] ? `Rareté : ${LIB_RARETE_JEU[a.rareteJeu].toLowerCase()}${a.rareteJeu === "rare" || a.rareteJeu === "tres_rare" ? " (peu d'exemplaires en vente : argument possible, une seule fois dans la discussion)" : " (ne le présente jamais comme rare)"}` : "",
-    px != null ? `Prix affiché : ${px} € (${ferme ? "le vendeur ne marchande pas : ne propose jamais d'autre prix" : `prix plancher conseillé : ${Math.min(px, rond(px * part, true))} €, ne jamais proposer moins`})` : "",
+    px != null && partie ? `Prix affiché du LOT ENTIER : ${px} €` : px != null ? `Prix affiché : ${px} € (${ferme ? "le vendeur ne marchande pas : ne propose jamais d'autre prix" : `prix plancher conseillé : ${Math.min(px, rond(px * part, true))} €, ne jamais proposer moins`})` : "",
     a.description ? `Description publiée : ${txt(a.description, 1200)}` : "",
   ].filter(Boolean).join("\n");
   const catalogue = (Array.isArray(autres) ? autres : []).slice(0, 40).map((x) => `- ${txt(x.titre, 120)}${prix(x.prix) != null ? ` : ${prix(x.prix)} €` : ""}${LIB_ETAT[x.etat] ? `, ${LIB_ETAT[x.etat]}` : ""}`).join("\n");
@@ -1153,14 +1177,14 @@ export async function repondre(conversation, a = {}, autres = [], contexte = {})
     reponses: [{ approche: "au_revoir", titre: "Au revoir", texte: "Merci à vous, bonne soirée 🙂" }, { approche: "au_revoir", titre: "Chaleureux", texte: "Merci pour l'échange Garnier, bonne soirée à vous 🙂" }, { approche: "au_revoir", titre: "Porte ouverte", texte: "Merci Garnier, bonne soirée ! N'hésitez pas si vous changez d'avis 🙂" }] };
   // IA simulée : le profil de vendeur se voit quand même (ton diplomate, pas de marchandage).
   if (FAKE() && (ferme || pv.ton === "diplomate")) { const sm = pv.ton === "diplomate";
-    return { ...(ana ? { offre: ana } : {}), ...(sansAvis ? { acheteur: { sansAvis: true } } : {}), resume: "L'acheteur propose 20 €, bien en dessous du prix.", intention: "offre_basse",
+    return { ...(ana ? { offre: ana } : {}), ...(partie ? { partie } : {}), ...(sansAvis ? { acheteur: { sansAvis: true } } : {}), resume: "L'acheteur propose 20 €, bien en dessous du prix.", intention: "offre_basse",
       reponses: [
         ferme ? { approche: "ferme", titre: "Prix ferme", texte: sm ? "Bonjour, et merci beaucoup pour votre proposition ! J'ai fixé ce prix avec soin d'après la cote actuelle, je préfère donc le conserver tel quel. Je vous souhaite une excellente journée 🙂" : "Bonjour, merci pour votre proposition ! Le prix est déjà calé sur la cote actuelle, je le garde tel quel 🙂", gras: ["le conserver tel quel", "le garde tel quel"] }
           : { approche: "contre_offre", titre: "Contre-proposition", texte: "Bonjour, et merci beaucoup pour votre proposition ! 20 €, c'est malheureusement un peu loin de la valeur du jeu. Je serais ravi de vous le céder à 42 €, si cela vous convient 🙂", gras: ["un peu loin de la valeur", "42 €"] },
         { approche: "ferme", titre: ferme ? "Ferme et bref" : "Prix ferme", texte: sm ? "Merci beaucoup pour votre intérêt ! Je me permets de maintenir le prix affiché, il est déjà au plus juste 🙂" : "Merci ! Le prix affiché est ferme 🙂" },
         { approche: "couper_court", titre: "Couper court", texte: sm ? "Merci infiniment pour votre proposition ! Je crains que nous ne puissions pas nous accorder sur ce prix, je vous souhaite de trouver votre bonheur très vite 🙂" : "Merci pour votre proposition ! On ne va pas réussir à s'entendre sur ce prix, bonne recherche à vous 🙂" },
       ] }; }
-  if (FAKE()) return { ...(ana ? { offre: ana } : {}), ...(sansAvis ? { acheteur: { sansAvis: true } } : {}), resume: "L'acheteur propose 20 €, bien en dessous du prix.", intention: "offre_basse",
+  if (FAKE()) return { ...(ana ? { offre: ana } : {}), ...(partie ? { partie } : {}), ...(sansAvis ? { acheteur: { sansAvis: true } } : {}), resume: "L'acheteur propose 20 €, bien en dessous du prix.", intention: "offre_basse",
     reponses: [
       { approche: "contre_offre", titre: "Contre-proposition", texte: "Bonjour, merci pour votre proposition ! 20 €, c'est un peu loin de la valeur du jeu. Je peux vous le faire à 42 € si ça vous va 🙂", gras: ["un peu loin de la valeur", "42 €"] },
       { approche: "ferme", titre: "Prix ferme", texte: "Bonjour, merci pour votre message ! Le prix est déjà calé sur la cote actuelle, je préfère le garder tel quel 🙂" },
@@ -1293,7 +1317,7 @@ LE VENDEUR A ÉCRIT LE DERNIER MESSAGE : il a déjà répondu à la dernière qu
   let resume = phrase(o.resume, 260);
   if (apresMoi && (!resume || /pas (encore )?pr[ée]cis[ée]|s'int[ée]resse [àa] (votre|ton) annonce/i.test(resume))) resume = "Tu as déjà répondu à son dernier message : voici de quoi relancer si besoin.";
   if (/texte (fourni|transmis)|conversation (fournie|transmise)|je ne (vois|trouve)|aucun message de l.acheteur|en-t[êe]tes? de la messagerie|mes consignes|page (fournie|transmise)/i.test(resume)) resume = "Pas de message de l'acheteur lisible ici : voici de quoi lancer l'échange.";
-  return { resume, intention: txt(o.intention, 30), reponses: l, ...(ana && !fin ? { offre: ana } : {}), ...(version ? { version: resumeVersion(version) } : {}), ...(apresMoi ? { apresMoi: true } : {}), ...(sansAvis ? { acheteur: { sansAvis: true } } : {}) };
+  return { resume, intention: txt(o.intention, 30), reponses: l, ...(ana && !fin ? { offre: ana } : {}), ...(partie && !fin ? { partie } : {}), ...(version ? { version: resumeVersion(version) } : {}), ...(apresMoi ? { apresMoi: true } : {}), ...(sansAvis ? { acheteur: { sansAvis: true } } : {}) };
 }
 
 // La conversation parle-t-elle de prix (offre, baisse, « dernier prix », un montant) ? Les boutons et l'encadré de l'annonce ne comptent pas.

@@ -739,7 +739,7 @@ struct Fiche: View {
                                 champs(deux: false, etire: false)
                             }
                             MessagesFiche(appli: appli, m: appli.messagerie, article: article, pleineLargeur: true)
-                                .frame(height: aConversations ? 620 : nil)
+                                .frame(height: aConversations ? (article.estLot ? 800 : 620) : nil)   // lot : place pour la carte « une partie du lot »
                         }
                         .padding(.horizontal, 24).padding(.top, 6).padding(.bottom, 18)
                         .frame(width: geo.size.width)

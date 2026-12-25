@@ -519,8 +519,15 @@ struct MessagesFiche: View {
 
     private var peutEnvoyer: Bool { !m.envoi && !m.brouillon.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 
+    /// L'acheteur ne veut que quelques articles du lot (rien si tu as déjà répondu en dernier).
+    private var demandePartie: DemandePartie? {
+        guard let c = ouverte, !m.fil.dernierMoi, let a = m.articleDe(c, appli), a.estLot else { return nil }
+        return PartieLot.dansFil(m.fil, cle: c.cle, lot: a, appli: appli)
+    }
+
     private var redaction: some View {
         VStack(alignment: .leading, spacing: 10) {
+            if let d = demandePartie { CartePartieLot(demande: d, brouillon: $m.brouillon) }
             HStack(spacing: 8) {
                 Image(systemName: "sparkles").foregroundStyle(Color.rrAccent)
                 Text("L'IA te propose").font(.callout.weight(.heavy))
