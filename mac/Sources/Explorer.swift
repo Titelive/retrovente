@@ -345,7 +345,7 @@ struct Heros: View {
             let largeur = max(1, g.size.width - 2 * marge)
             HStack(spacing: ecart) {
                 ForEach(l) { d in
-                    diapo(d, g.size.height).frame(width: largeur, height: g.size.height)
+                    diapo(d, g.size.height, largeur).frame(width: largeur, height: g.size.height)
                         .allowsHitTesting(d.id == l[i].id).accessibilityHidden(d.id != l[i].id)
                 }
             }
@@ -378,8 +378,11 @@ struct Heros: View {
 
     private func aller(_ l: [Diapo], _ i: Int) { courante = l[(i + l.count) % l.count].id }
 
-    private func diapo(_ d: Diapo, _ h: CGFloat) -> some View {
+    private func diapo(_ d: Diapo, _ h: CGFloat, _ largeur: CGFloat) -> some View {
         let grand = h >= 190
+        // Fenêtre étroite : le décor s'efface plutôt que de passer sous la flèche.
+        let boutons = d.boutons.reduce(CGFloat(8 * (d.boutons.count - 1))) { $0 + CGFloat($1.nom.count) * 7.6 + 54 }
+        let decorVisible = largeur - 2 * Self.retrait + 10 >= max(300, boutons) + 24 + largeurDecor(d, h)
         // Le contenu est posé par-dessus le dégradé : il ne peut jamais élargir la bannière.
         return LinearGradient(colors: d.couleurs.map { Color(nsColor: NSColor(hex: $0)) }, startPoint: .topLeading, endPoint: .bottomTrailing)
         .overlay(alignment: .leading) {
@@ -387,20 +390,28 @@ struct Heros: View {
                 VStack(alignment: .leading, spacing: grand ? 10 : 7) {
                     Text(d.titre).font(.system(size: grand ? 32 : 25, weight: .heavy, design: .rounded)).lineLimit(1).minimumScaleFactor(0.6)
                     Text(LocalizedStringKey(d.texte)).font(.system(size: grand ? 16 : 14)).lineLimit(2)
-                    HStack(spacing: 8) {
-                        ForEach(Array(d.boutons.enumerated()), id: \.offset) { n, b in
-                            Button(action: b.action) { Label(b.nom, systemImage: b.symbole) }.buttonStyle(BoutonHeros(plein: n == 0))
-                        }
-                    }.padding(.top, 4)
+                    ViewThatFits(in: .horizontal) { boutonsDiapo(d, noms: true); boutonsDiapo(d, noms: false) }.padding(.top, 4)
                 }
                 .foregroundStyle(.white).fixedSize(horizontal: false, vertical: true).layoutPriority(1)
                 Spacer(minLength: 0)
-                decor(d, h)
+                if decorVisible { decor(d, h) }
             }
             .padding(.leading, Self.retrait).padding(.trailing, Self.retrait - 10).frame(maxWidth: .infinity)
         }
         .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
     }
+
+    /// Sans la place pour tous les noms, les boutons secondaires gardent leur icône (nom au survol).
+    private func boutonsDiapo(_ d: Diapo, noms: Bool) -> some View {
+        HStack(spacing: 8) {
+            ForEach(Array(d.boutons.enumerated()), id: \.offset) { n, b in
+                Button(action: b.action) {
+                    if noms || n == 0 { Label(b.nom, systemImage: b.symbole) } else { Image(systemName: b.symbole).accessibilityLabel(b.nom) }
+                }.buttonStyle(BoutonHeros(plein: n == 0)).help(b.nom)
+            }
+        }
+    }
+    private func largeurDecor(_ d: Diapo, _ h: CGFloat) -> CGFloat { d.photos.isEmpty ? min(130, h * 0.56) + 24 : h * 1.35 }
 
     /// À droite : des cercles, et les photos des articles concernés en éventail (sinon l'icône).
     private func decor(_ d: Diapo, _ h: CGFloat) -> some View {
@@ -420,7 +431,7 @@ struct Heros: View {
                 }
             }
         }
-        .frame(width: d.photos.isEmpty ? c + 24 : h * 1.35, height: h)
+        .frame(width: largeurDecor(d, h), height: h)
         // Les cercles sont en fond : ils débordent autour sans prendre de place au texte.
         .background {
             ZStack {
