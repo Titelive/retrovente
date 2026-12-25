@@ -9,8 +9,8 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 /// Même carte que la fiche (Vente.swift) : mêmes marges, même arrondi, même en-tête, partout dans l'app.
-private func carte<C: View>(_ titre: String, _ symbole: String, @ViewBuilder _ c: () -> C) -> some View {
-    carteFiche(titre, symbole, c)
+private func carte<C: View>(_ titre: String, _ symbole: String, etire: Bool = false, @ViewBuilder _ c: () -> C) -> some View {
+    carteFiche(titre, symbole, etire: etire, c)
 }
 private func jours(_ a: String, _ b: String) -> Double? {
     let f = ISO8601DateFormatter(); f.formatOptions = [.withFullDate]
@@ -24,7 +24,7 @@ struct Trophees: View {
     #if os(iOS)
     static let largeurMin: CGFloat = 150   // iPhone : deux trophées par ligne
     #else
-    static let largeurMin: CGFloat = 200
+    static let largeurMin: CGFloat = 185
     #endif
     struct T: Identifiable { let groupe, ico, nom, desc: String; let val, max: Int; var id: String { nom }; var ok: Bool { val >= max } }
     @ObservedObject var appli: Appli
@@ -295,8 +295,8 @@ struct Bilan: View {
                     .font(.callout).foregroundStyle(Color.rrDoux)
             }
         }
-        let dernieres = { (nb: Int) in
-            carte("Dernières ventes", "list.bullet") {
+        let dernieres = { (nb: Int, etire: Bool) in
+            carte("Dernières ventes", "list.bullet", etire: etire) {
                 if v.isEmpty { Text("Aucune vente pour l'instant.").foregroundStyle(Color.rrDoux) }
                 ForEach(v.sorted { $0.dateVente > $1.dateVente }.prefix(nb)) { a in
                     HStack {
@@ -314,24 +314,24 @@ struct Bilan: View {
             #if os(macOS)
             // Tout le bilan sur un écran : les ventes mois par mois à gauche, le seuil fiscal et les dernières ventes à droite.
             GeometryReader { g in
-                let large = g.size.width >= 900
+                let large = g.size.width >= 780
                 ScrollView {
                     VStack(spacing: 16) {
                         chiffres
                         if large {
                             HStack(alignment: .top, spacing: 16) {
                                 if !o.isEmpty { GraphiqueVentes(appli: appli, hauteur: max(200, min(520, g.size.height - 320)), etire: true).frame(maxHeight: .infinity) }
-                                VStack(spacing: 16) { fiscal; dernieres(max(3, min(12, Int((g.size.height - 480) / 33)))) }.frame(width: max(340, g.size.width * 0.34))
+                                VStack(spacing: 16) { fiscal; dernieres(max(3, min(12, Int((g.size.height - 480) / 33))), true) }.frame(width: max(300, g.size.width * 0.34))
                             }.fixedSize(horizontal: false, vertical: true)
                         } else {
                             if !o.isEmpty { GraphiqueVentes(appli: appli) }
-                            fiscal; dernieres(6)
+                            fiscal; dernieres(6, false)
                         }
                     }.padding(.horizontal, 28).padding(.top, 8).padding(.bottom, 20)
                 }
             }
             #else
-            ScrollView { VStack(spacing: 16) { chiffres; fiscal; dernieres(12) }.padding(22) }
+            ScrollView { VStack(spacing: 16) { chiffres; fiscal; dernieres(12, false) }.padding(22) }
             #endif
         }
     }

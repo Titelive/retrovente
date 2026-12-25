@@ -824,9 +824,9 @@ struct BadgeRarete: View {
         if n >= 2, let nom = Libelles.rarete[article.rareteJeu] {
             HStack(spacing: 3) {
                 ForEach(0..<(n - 1), id: \.self) { _ in Image(systemName: "diamond.fill").font(.system(size: 7)) }
-                Text(nom).font(.system(size: 11, weight: .heavy, design: .rounded))
+                Text(nom).font(.system(size: 11, weight: .heavy, design: .rounded)).lineLimit(1)
             }
-            .foregroundStyle(texte)
+            .fixedSize().foregroundStyle(texte)
             .padding(.horizontal, 8).frame(height: 22)
             .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(fond).shadow(color: Color.rrOmbre.opacity(0.3), radius: 4, y: 2))
             .help("Rareté : " + nom)

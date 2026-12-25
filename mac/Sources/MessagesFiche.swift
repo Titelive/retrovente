@@ -183,6 +183,8 @@ struct MessagesFiche: View {
     let article: Article
     /// Fiche étroite : les messages passent sous la fiche, sur toute la largeur.
     var pleineLargeur = false
+    /// Fenêtre basse : la liste des acheteurs s'efface pendant qu'on lit une conversation, pour garder la réponse à l'écran.
+    var basse = false
     @State private var consigne = ""
     @State private var aSupprimer: ConversationLbc? = nil
     @State private var aBloquer: ConversationLbc? = nil
@@ -274,7 +276,8 @@ struct MessagesFiche: View {
                     .font(.callout).foregroundStyle(Color.rrDoux)
             }
             // Beaucoup d'acheteurs : la liste défile dans un cadre, la conversation garde la place.
-            if liste.count > 4 {
+            if basse && ouverte != nil { EmptyView() }
+            else if liste.count > 4 {
                 ScrollView { VStack(spacing: 6) { ForEach(liste) { c in ligne(c, avis: avis[c.cle]) } } }.frame(maxHeight: 250)
             } else {
                 VStack(spacing: 6) { ForEach(liste) { c in ligne(c, avis: avis[c.cle]) } }
@@ -385,7 +388,7 @@ struct MessagesFiche: View {
                     .padding(.horizontal, 16).padding(.vertical, 14)
                     .animation(sansMouvement ? nil : .spring(response: 0.35, dampingFraction: 0.85), value: m.fil.messages.count)
                 }
-                .frame(minHeight: 160, maxHeight: .infinity)
+                .frame(minHeight: basse ? 60 : 160, maxHeight: .infinity)
                 .onChange(of: m.fil.messages.count) { _ in if let d = m.fil.messages.last { withAnimation { p.scrollTo(d.id, anchor: .bottom) } } }
                 .onAppear { if let d = m.fil.messages.last { p.scrollTo(d.id, anchor: .bottom) } }
             }
@@ -525,21 +528,45 @@ struct MessagesFiche: View {
         return PartieLot.dansFil(m.fil, cle: c.cle, lot: a, appli: appli)
     }
 
-    private func propositions(etirees: Bool) -> some View {
-        HStack(alignment: .top, spacing: 10) {
+    private func bouton<C: View>(_ r: ReponseIA, _ forme: CGFloat, @ViewBuilder _ contenu: @escaping (Bool) -> C) -> some View {
+        let choisie = m.brouillon == r.texte
+        return Button { withAnimation(.easeOut(duration: 0.15)) { m.brouillon = r.texte } } label: {
+            contenu(choisie)
+                .background(RoundedRectangle(cornerRadius: forme, style: .continuous).fill(choisie ? AnyShapeStyle(Color.rrAccent) : AnyShapeStyle(Color.rrCarte)))
+                .overlay(RoundedRectangle(cornerRadius: forme, style: .continuous).strokeBorder(choisie ? Color.clear : Color.rrTrait))
+                .contentShape(RoundedRectangle(cornerRadius: forme, style: .continuous))
+        }.buttonStyle(.plain)
+    }
+
+    /// Mac : une ligne par réponse, toutes visibles sans faire glisser ; un clic la met en entier dans le message.
+    /// iPhone : des cartes qui glissent.
+    @ViewBuilder private var propositions: some View {
+        #if os(macOS)
+        VStack(spacing: 5) {
             ForEach(m.reponses) { r in
-                let choisie = m.brouillon == r.texte
-                Button { withAnimation(.easeOut(duration: 0.15)) { m.brouillon = r.texte } } label: {
-                    VStack(alignment: .leading, spacing: 5) {
-                        Text(r.titre.isEmpty ? "Réponse" : r.titre).font(.caption.weight(.heavy)).foregroundStyle(choisie ? Color.white : Color.rrAccent)
-                        Text(Messagerie.enGras(r.texte, nom: acheteurOuvert)).font(.caption).foregroundStyle(choisie ? Color.white.opacity(0.92) : Color.rrDoux).lineLimit(4).multilineTextAlignment(.leading)
-                    }
-                    .frame(minWidth: etirees ? 160 : 190, idealWidth: etirees ? 160 : 190, maxWidth: etirees ? .infinity : 190, alignment: .leading).padding(10)
-                    .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(choisie ? AnyShapeStyle(Color.rrAccent) : AnyShapeStyle(Color.rrCarte)))
-                    .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(choisie ? Color.clear : Color.rrTrait))
-                }.buttonStyle(.plain).help("Placer cette réponse dans le message (tu peux la modifier)")
+                bouton(r, 11) { choisie in
+                    HStack(spacing: 8) {
+                        Text(r.titre.isEmpty ? "Réponse" : r.titre).font(.caption.weight(.heavy)).foregroundStyle(choisie ? Color.white : Color.rrAccent).lineLimit(1).fixedSize()
+                        Text(Messagerie.enGras(r.texte, nom: acheteurOuvert)).font(.caption).foregroundStyle(choisie ? Color.white : Color.rrDoux).lineLimit(1).truncationMode(.tail)
+                        Spacer(minLength: 0)
+                    }.padding(.horizontal, 10).frame(height: 28)
+                }.help(r.texte)
             }
-        }.padding(.vertical, 2)
+        }
+        #else
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(alignment: .top, spacing: 10) {
+                ForEach(m.reponses) { r in
+                    bouton(r, 14) { choisie in
+                        VStack(alignment: .leading, spacing: 5) {
+                            Text(r.titre.isEmpty ? "Réponse" : r.titre).font(.caption.weight(.heavy)).foregroundStyle(choisie ? Color.white : Color.rrAccent)
+                            Text(Messagerie.enGras(r.texte, nom: acheteurOuvert)).font(.caption).foregroundStyle(choisie ? Color.white.opacity(0.92) : Color.rrDoux).lineLimit(4).multilineTextAlignment(.leading)
+                        }.frame(width: 190, alignment: .leading).padding(10)
+                    }.help("Placer cette réponse dans le message (tu peux la modifier)")
+                }
+            }.padding(.vertical, 2)
+        }
+        #endif
     }
 
     private var redaction: some View {
@@ -555,14 +582,8 @@ struct MessagesFiche: View {
             }
             if !m.iaErreur.isEmpty { Text(m.iaErreur).font(.callout).foregroundStyle(Color.rrAlerte) }
             else if m.fil.dernierMoi && m.reponses.isEmpty && !m.iaCharge { Text("Tu as **répondu en dernier** : je te proposerai une réponse **dès que l'acheteur écrit**.").font(.callout).foregroundStyle(Color.rrDoux) }
-            else if !m.resume.isEmpty { Text(Messagerie.enGras(m.resume, nom: acheteurOuvert)).font(.callout).foregroundStyle(Color.rrDoux).lineLimit(2) }
-            if !m.reponses.isEmpty {
-                // Côte à côte sur toute la largeur quand elles tiennent, sinon la rangée glisse.
-                ViewThatFits(in: .horizontal) {
-                    propositions(etirees: true)
-                    ScrollView(.horizontal, showsIndicators: false) { propositions(etirees: false) }
-                }
-            }
+            else if !m.resume.isEmpty && !basse { Text(Messagerie.enGras(m.resume, nom: acheteurOuvert)).font(.callout).foregroundStyle(Color.rrDoux).lineLimit(2) }
+            if !m.reponses.isEmpty { propositions }
             HStack(spacing: 8) {
                 Image(systemName: "wand.and.stars").foregroundStyle(Color.rrAccent)
                 TextField("Ta consigne : « propose 40 € »", text: $consigne).textFieldStyle(.plain)

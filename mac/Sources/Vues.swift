@@ -188,7 +188,7 @@ struct EnTete<Boutons: View>: View {
             // Titre et sous-titre sur une ligne chacun (tronqués si la fenêtre est étroite), boutons jamais repliés :
             // un texte écrasé qui passe à la ligne à chaque lettre agrandissait toute la vue au-delà de la fenêtre.
             VStack(alignment: .leading, spacing: 2) {
-                Text(titre).font(.system(size: EnTete.taille, weight: .heavy, design: .rounded)).tracking(-0.4).lineLimit(1).truncationMode(.tail)
+                Text(titre).font(.system(size: EnTete.taille, weight: .heavy, design: .rounded)).tracking(-0.4).lineLimit(1).minimumScaleFactor(0.65).truncationMode(.tail)
                 if !sousTitre.isEmpty { Text(sousTitre).font(.callout).foregroundStyle(Color.rrDoux).lineLimit(1) }
             }.frame(minWidth: 80, alignment: .leading)
             Spacer(minLength: 8)
@@ -713,7 +713,7 @@ struct Fiche: View {
             // Jamais coupé, le moins de défilement possible : large, photos, fiche et messages côte à côte ;
             // si tout ne tient pas, la colonne du milieu passe en onglets.
             GeometryReader { geo in
-                let l = geo.size.width - 56, photos: CGFloat = 260, espace: CGFloat = 18
+                let l = geo.size.width - 56, basse = geo.size.height < 580, photos: CGFloat = 260, espace: CGFloat = 18
                 let messages = colonneMessages, largeurMessages = min(500, max(360, l * 0.3))
                 let aCote = messages && l >= photos + espace + 470 + espace + largeurMessages
                 let photosACote = l >= photos + espace + 430
@@ -724,15 +724,15 @@ struct Fiche: View {
                         if photosACote && (aCote || !messages) {
                             ViewThatFits(in: .vertical) {
                                 champs(deux: centre >= 852, etire: true)
-                                enOnglets([.vendre, .article, .annonce, .cote], centre)
+                                enOnglets([.vendre, .article, .annonce, .cote], centre, basse: basse)
                             }
                         } else {
-                            enOnglets((photosACote ? [] : [.photos]) + [.vendre, .article, .annonce, .cote] + (messages ? [.messages] : []), centre)
+                            enOnglets((photosACote ? [] : [.photos]) + [.vendre, .article, .annonce, .cote] + (messages ? [.messages] : []), centre, basse: basse)
                         }
                     }
                     .frame(width: max(1, centre)).frame(maxHeight: .infinity, alignment: .top)
                     // Messages des acheteurs : la colonne n'existe que si l'article a des messages ou une annonce en ligne.
-                    if aCote { MessagesFiche(appli: appli, m: appli.messagerie, article: article, pleineLargeur: true).frame(width: largeurMessages) }
+                    if aCote { MessagesFiche(appli: appli, m: appli.messagerie, article: article, pleineLargeur: true, basse: basse).frame(width: largeurMessages) }
                 }
                 .padding(.horizontal, 28).padding(.top, 16).padding(.bottom, 18)
                 .frame(width: geo.size.width, height: geo.size.height, alignment: .top)
@@ -818,14 +818,14 @@ struct Fiche: View {
     }
 
     /// La fiche en onglets : un seul groupe de cartes à la fois.
-    private func enOnglets(_ l: [Onglet], _ largeur: CGFloat) -> some View {
+    private func enOnglets(_ l: [Onglet], _ largeur: CGFloat, basse: Bool) -> some View {
         // Une seule colonne : le prix a son propre onglet, pour que Le Bon Coin et eBay tiennent sans défiler.
         let l = largeur >= 852 ? l : l.flatMap { $0 == .vendre ? [.prix, .vendre] : [$0] }
         let choisi = l.contains(onglet) ? onglet : .vendre
         return VStack(alignment: .leading, spacing: 12) {
             Pastilles(Binding(get: { choisi }, set: { onglet = $0 }), l.map { ($0, $0.rawValue) })
             if choisi == .messages {
-                MessagesFiche(appli: appli, m: appli.messagerie, article: article, pleineLargeur: true).frame(maxHeight: .infinity, alignment: .top)
+                MessagesFiche(appli: appli, m: appli.messagerie, article: article, pleineLargeur: true, basse: basse).frame(maxHeight: .infinity, alignment: .top)
             } else {
                 ViewThatFits(in: .vertical) {
                     contenu(choisi, largeur)
@@ -1151,7 +1151,7 @@ struct Fiche: View {
                                         Text("Commun").font(.system(size: 11, weight: .heavy, design: .rounded)).foregroundStyle(Color.rrDoux)
                                             .padding(.horizontal, 8).frame(height: 22).background(RoundedRectangle(cornerRadius: 7).fill(Color.rrTrait))
                                     }
-                                    Text(article.rareteJeu.isEmpty ? "Établie par l'IA à l'enregistrement" : "établie par l'IA").font(.caption).foregroundStyle(Color.rrDoux).lineLimit(1)
+                                    Text(article.rareteJeu.isEmpty ? "Établie par l'IA à l'enregistrement" : article.rangRarete >= 2 ? "" : "établie par l'IA").font(.caption).foregroundStyle(Color.rrDoux).lineLimit(1)
                                 }
                                 .frame(height: 22)
                                 .help("Rareté du jeu sur le marché de l'occasion, estimée par l'IA puis précisée par la cote")
