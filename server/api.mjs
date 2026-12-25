@@ -164,7 +164,7 @@ export function corrigerPhrasesToutesFaites() {
 /* Légendes de photos inventées (« étiquette intacte » sur un Expansion Pak, « pas le Memory Expansion Pak », mauvaise face) :
    corrigées une seule fois au démarrage, dans les légendes et dans le bloc « Photos : » du texte. Même règle que plus haut :
    annonces publiées sur Le Bon Coin et ventes conclues laissées telles quelles, seulement listées dans le journal. */
-const CORRECTION_LEGENDES = "legendes-inventees-2026-12";
+const CORRECTION_LEGENDES = "legendes-inventees-2026-12-tranche";   // nom changé : repassée une fois pour « Côté » → « Tranche »
 const BLOC_PHOTOS = /(\n*Photos :\n)((?:\d+\. [^\n]*(?:\n|$))*)/;
 export function corrigerLegendes() {
   db.exec("CREATE TABLE IF NOT EXISTS corrections (nom TEXT PRIMARY KEY, at TEXT NOT NULL)");
@@ -174,11 +174,16 @@ export function corrigerLegendes() {
     for (const r of db.prepare("SELECT id, user_id, data FROM items").all()) {
       const d = JSON.parse(r.data);
       if (VENDU(d.statut)) continue;
-      const photos = Array.isArray(d.photos) ? d.photos.map((p) => (p && p.legende ? { ...p, legende: ia.legendeSure(p.legende, d) } : p)) : d.photos;
-      const texte = typeof d.texteAnnonce === "string" ? d.texteAnnonce.replace(BLOC_PHOTOS, (_, tete, lignes) => tete + lignes.split("\n").map((x) => {
-        const m = /^(\d+)\. (.*)$/.exec(x); if (!m) return x;
-        const n = ia.legendeSure(m[2], d); return n ? m[1] + ". " + n : null;
-      }).filter((x) => x !== null).join("\n")) : d.texteAnnonce;
+      let photos = d.photos;
+      if (Array.isArray(d.photos)) {
+        const legs = ia.tranchesOpposees(d.photos.map((p) => (p && p.legende ? ia.legendeSure(p.legende, d) : p && p.legende)));
+        photos = d.photos.map((p, k) => (p && p.legende ? { ...p, legende: legs[k] } : p));
+      }
+      const texte = typeof d.texteAnnonce === "string" ? d.texteAnnonce.replace(BLOC_PHOTOS, (_, tete, lignes) => {
+        const l = lignes.split("\n").map((x) => { const m = /^(\d+)\. (.*)$/.exec(x); return m ? { n: m[1], t: ia.legendeSure(m[2], d) } : { brut: x }; });
+        const t = ia.tranchesOpposees(l.map((x) => x.t ?? ""));
+        return tete + l.map((x, k) => (x.brut != null ? x.brut : t[k] ? x.n + ". " + t[k] : null)).filter((x) => x !== null).join("\n");
+      }) : d.texteAnnonce;
       if (texte === d.texteAnnonce && JSON.stringify(photos) === JSON.stringify(d.photos)) continue;
       if (d.annonce) { publiees.push({ id: r.id, titre: d.titre, annonce: d.annonce }); continue; }
       db.prepare("UPDATE items SET data = ? WHERE id = ? AND user_id = ?").run(JSON.stringify({ ...d, photos, texteAnnonce: texte }), r.id, r.user_id);   // sans changer la date de modification
