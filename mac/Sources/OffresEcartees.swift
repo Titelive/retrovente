@@ -25,6 +25,8 @@ enum OffresEcartees {
         let t = c.apercu.isEmpty ? (c.details.last ?? "") : c.apercu
         guard let o = AvisOffre.montant(t), t.range(of: #"refus|accept|expir"#, options: [.regularExpression, .caseInsensitive]) == nil,
               let a = AvisOffre.article(c, appli), let px = a.prixDemande, px > 0, o < px else { return nil }
+        // Sous un lot, un message peut ne viser que quelques articles : son prix ne se compare pas à celui du lot.
+        if PartieLot.aGarder(c, texte: t, lot: a) { return nil }
         if a.prixFerme { return (.prixFerme, a, px) }
         return o < px * (1 - Double(seuil) / 100) ? (.tropBasse, a, px) : nil
     }
@@ -122,7 +124,7 @@ extension Messagerie {
         guard !autoEnCours else { return }
         autoEnCours = true; defer { autoEnCours = false }
         let tienne = ouverte.flatMap { k in conversations.first { $0.cle == k } }
-        var envoyees = 0, refus = 0
+        var envoyees = 0, refus = 0, rendues = 0
         while !fileAuto.isEmpty {
             let auto = fileAuto.removeFirst(), c = auto.conversation
             if auto.texte == nil { OffresEcartees.essais[c.cle, default: 0] += 1 }
@@ -132,6 +134,14 @@ extension Messagerie {
             // Sécurité : seulement dans la bonne conversation, et pas si tu as déjà répondu après l'offre.
             guard nom.isEmpty || f.acheteur.lowercased().contains(nom) || (!f.acheteur.isEmpty && nom.contains(f.acheteur.lowercased())),
                   !f.bloque else { continue }
+            // Offre sur un lot, mais l'acheteur a écrit plus haut qu'il n'en veut qu'une partie : ni réponse ni refus
+            // automatique, la conversation revient dans la liste avec le bon calcul.
+            if let modele = fenetre?.modele, let a = articleDe(c, modele), a.estLot, PartieLot.dansFil(f, cle: c.cle, lot: a, appli: modele) != nil {
+                var x = exceptions; x[c.cle] = OffresEcartees.norme(c.apercu.isEmpty ? (c.details.last ?? "") : c.apercu); exceptions = x
+                var mem = memoire; mem[c.cle] = nil; memoire = mem
+                rendues += 1
+                continue
+            }
             let dernier = f.messages.last { $0.genre == .message && $0.cote != "centre" }
             guard let texte = auto.texte else {
                 // Réponse déjà partie : on refuse seulement si elle est encore le dernier message (tu n'as pas repris la main).
@@ -151,6 +161,7 @@ extension Messagerie {
             }
         }
         if let t = tienne { _ = await appelPage("return await window.rrMessagerie.ouvrir(cle, lignes);", ["cle": t.cle, "lignes": t.lignes]) }
+        if rendues > 0 { Task { await lire() } }
         if refus > 0 {
             fenetre?.modele.message = refus == 1 ? "Offre trop basse refusée sur Le Bon Coin." : "\(refus) offres trop basses refusées sur Le Bon Coin."
         } else if envoyees > 0 {

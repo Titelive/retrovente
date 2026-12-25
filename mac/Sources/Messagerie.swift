@@ -187,6 +187,15 @@ final class Messagerie: NSObject, ObservableObject, WKNavigationDelegate {
             ReponseIA(approche: "ferme", titre: "Proposer l'envoi", texte: "Super ! Si c'est plus simple, je peux aussi l'envoyer avec le paiement sécurisé 🙂"),
         ]
     }
+    /// Capture « messageslot » : un acheteur qui ne veut qu'un article du lot.
+    func demoLot() {
+        etat = .pret
+        let t = "Bonjour, je vous prends zelda ocarrina pour 30 €. Ça vous va ?"
+        conversations = [ConversationLbc(["cle": "c4", "lignes": ["Lot Nintendo 64 : 11 jeux et 1 accessoire, Zelda, Mario, Banjo", "Lucas_R12 - 08:41", t]])]
+        ouverte = "c4"
+        fil = FilLbc(["cle": "c4", "acheteur": "Lucas_R12", "annonce": ["Lot Nintendo 64 : 11 jeux et 1 accessoire, Zelda, Mario, Banjo", "75 €"],
+                      "messages": [["cote": "centre", "texte": "Aujourd'hui"], ["cote": "lui", "texte": t, "meta": "08:41"]]])
+    }
     func arreter() { minuterie?.invalidate(); minuterie = nil }
 
     func recharger() {
@@ -450,7 +459,10 @@ final class Messagerie: NSObject, ObservableObject, WKNavigationDelegate {
         let offre = AvisOffre.montant(c.apercu)
         let qui = c.acheteur.isEmpty ? "" : c.acheteur
         let titre = offre.map { "Nouvelle offre : " + Libelles.prix($0) + (qui.isEmpty ? "" : " de \(qui)") } ?? (qui.isEmpty ? "Nouveau message" : "Message de \(qui)")
-        let corps = c.apercu.isEmpty ? c.nom : "\(c.nom) : \(c.apercu)"
+        // Sous un lot : dire tout de suite quels articles il veut, le titre du lot tromperait.
+        let partie = modele.flatMap { mo in article.flatMap { PartieLot.dansApercu(c, lot: $0, appli: mo) } }
+        let sujet = partie.map { "Une partie du lot (" + $0.articles.map(\.titre).joined(separator: ", ") + ")" } ?? c.nom
+        let corps = c.apercu.isEmpty ? sujet : "\(sujet) : \(c.apercu)"
         modele?.noter(titre, corps, symbole: offre == nil ? "bubble.left.and.bubble.right.fill" : "tag.fill", cible: .messages, article: article?.id, conversation: c.cle)
         if NSApp.isActive, ouverte == c.cle, article != nil, modele?.selection == article?.id { return }
         modele?.alerter(AlerteMessage(cle: c.cle, acheteur: qui, annonce: article?.titre ?? c.nom, texte: c.apercu, image: c.image, offre: offre, article: article?.id))
@@ -682,17 +694,32 @@ struct AvisOffre {
     }
     static func rond(_ x: Double, haut: Bool = false) -> Double { let pas: Double = x >= 100 ? 10 : 5; return max(pas, ((haut ? (x / pas).rounded(.up) : (x / pas).rounded())) * pas) }
 
-    @MainActor static func pour(_ l: [ConversationLbc], appli: Appli) -> [String: AvisOffre] {
-        let v = appli.profil.vendeur, ferme = v["prix"] == "ferme"
+    /// Part du prix sous laquelle on ne descend pas, d'après le profil de vendeur (comme partPlancher sur le serveur).
+    static func part(_ v: [String: String]) -> Double {
         var part = 0.85
         if v["rythme"] == "patient" { part += 0.05 }; if v["rythme"] == "rapide" { part -= 0.05 }; if v["prix"] == "souple" { part -= 0.05 }
-        part = min(0.9, max(0.75, part))
+        return min(0.9, max(0.75, part))
+    }
+    /// Offre sur quelques articles d'un lot : l'avis porte sur ces articles, pas sur le lot.
+    init?(partie d: DemandePartie) {
+        guard let o = d.offre, let s = d.somme, let p = d.prix, let k = d.conseil, k != .prix else { return nil }
+        self.init(offre: o, prix: s, conseil: k == .accepter ? .accepter : .contre, contre: k == .contre ? p : nil,
+                  raison: d.raison + (d.officielle ? " Réponds par message : accepter l'offre vendrait le lot entier." : ""), enAttente: true, nbOffres: 1)
+    }
+    init(offre: Double, prix: Double, conseil: Conseil, contre: Double?, raison: String, enAttente: Bool, nbOffres: Int) {
+        self.offre = offre; self.prix = prix; self.conseil = conseil; self.contre = contre; self.raison = raison; self.enAttente = enAttente; self.nbOffres = nbOffres
+    }
+
+    @MainActor static func pour(_ l: [ConversationLbc], appli: Appli) -> [String: AvisOffre] {
+        let v = appli.profil.vendeur, ferme = v["prix"] == "ferme", part = AvisOffre.part(v)
         var out: [String: AvisOffre] = [:]
         for g in GroupeConversations.ranger(l) {
             guard let a = article(g.conversations[0], appli), let px = a.prixDemande, px > 0 else { continue }
             // Offres de chaque acheteur ; « refusée » ou « acceptée » : déjà traitée, plus de conseil.
             let lues: [(ConversationLbc, Double, Bool)] = g.conversations.compactMap { c in
                 let t = c.apercu.isEmpty ? (c.details.last ?? "") : c.apercu
+                // Une partie du lot seulement : avis à part, hors de la comparaison des offres sur le lot entier.
+                if a.estLot, let d = PartieLot.dansApercu(c, lot: a, appli: appli) { out[c.cle] = AvisOffre(partie: d); return nil }
                 guard let o = montant(t) else { return nil }
                 return (c, o, t.range(of: #"refus|accept|expir"#, options: [.regularExpression, .caseInsensitive]) == nil)
             }

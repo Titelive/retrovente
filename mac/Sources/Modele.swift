@@ -523,7 +523,7 @@ final class Appli: ObservableObject {
 
     func demarrer() async {
         // Captures automatiques (GitHub) : données d'exemple, sans réseau.
-        if let d = ProcessInfo.processInfo.environment["RR_DEMO"], ["articles", "fiche", "fichevente", "ficheebay", "nouveau", "compte", "depot", "gestion", "choixdepot", "fichelot", "adresse", "messages", "alerte"].contains(d) {
+        if let d = ProcessInfo.processInfo.environment["RR_DEMO"], ["articles", "fiche", "fichevente", "ficheebay", "nouveau", "compte", "depot", "gestion", "choixdepot", "fichelot", "adresse", "messages", "messageslot", "alerte"].contains(d) {
             profil = Profil(["email": "demo@retrorevente.fr", "nom": "Titelive", "pseudo": "Titelive", "cree": "2025-06-01T10:00:00Z",
                              "formule": ["nom": "Collectionneur", "id": "collectionneur", "fiscal": true, "abonnement": "collectionneur", "statut": "active"], "quota": ["max": NSNull(), "utilise": 37]])
             var ex: [[String: Any]] = [
@@ -558,6 +558,7 @@ final class Appli: ObservableObject {
             if d == "choixdepot" { choixDepot = true }
             if d == "gestion" { selection = "a1"; gestion = GestionAnnonce(id: "a1", titre: articles.first { $0.id == "a1" }?.titre ?? "", action: .modifier, etape: .pret(bouton: "Valider les modifications")) }
             if d == "messages" || d == "alerte" { selection = "a1"; messagerie.demo(); messagerie.rattacher(self) }
+            if d == "messageslot" { selection = "l1"; annoncesMortes = [:]; messagerie.demoLot(); messagerie.rattacher(self) }
             if d == "alerte" {
                 alertes = [AlerteMessage(cle: "c2", acheteur: "EM54Retro", annonce: "Super Mario 64", texte: "Voici l'offre de EM54Retro : 38 €", image: "", offre: 38, article: "a1"),
                            AlerteMessage(cle: "c3", acheteur: "Evelyne", annonce: "Dracaufeu holo 4/102", texte: "Vous feriez 150 € ?", image: "", offre: nil, article: "a4")]
