@@ -5,7 +5,7 @@
   var d = document, html = d.documentElement, calme = matchMedia("(prefers-reduced-motion: reduce)").matches || html.classList.contains("sans-anim");
   var sys = matchMedia("(prefers-color-scheme: dark)");
   function lu() { try { return localStorage.getItem("rr-theme"); } catch (e) { return null; } }
-  function applique(t) { html.setAttribute("data-theme", t); var m = d.querySelector('meta[name="theme-color"]'); if (m) m.content = t === "dark" ? "#141414" : "#1A1A1A"; }
+  function applique(t) { html.setAttribute("data-theme", t); var m = d.querySelector('meta[name="theme-color"]'); if (m) m.content = t === "dark" ? "#141414" : "#1F1235"; }
   applique(lu() || (sys.matches ? "dark" : "light"));
   sys.addEventListener && sys.addEventListener("change", function (e) { if (!lu()) applique(e.matches ? "dark" : "light"); });
 
