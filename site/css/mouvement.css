@@ -69,3 +69,8 @@
 .mvt .btn{transition-property:background-color,color,box-shadow,transform,scale,opacity}
 .mvt .faq details[open]>:not(summary){animation:faq-ouvre .5s var(--ease)}
 @keyframes faq-ouvre{from{opacity:0;transform:translateY(-10px)}}
+
+/* le film : une couleur par étape, comme les rubriques du site */
+.film-t:nth-child(2) em{color:#FF9CC4}
+.film-t:nth-child(3) em{color:#FFCF4A}
+.film-t:nth-child(4) em{color:#B6EE7E}
