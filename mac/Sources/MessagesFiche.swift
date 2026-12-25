@@ -244,7 +244,8 @@ struct MessagesFiche: View {
     private var bloc: some View {
         let avis = AvisOffre.pour(liste, appli: appli)
         return VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .center, spacing: 8) {
+            // Fenêtre basse, conversation ouverte : l'onglet dit déjà « Messages ».
+            if !(basse && ouverte != nil) { HStack(alignment: .center, spacing: 8) {
                 Label { Text("Messages").font(.headline) } icon: { Image(systemName: "bubble.left.and.bubble.right.fill").foregroundStyle(Color.rrAccent) }
                 Text("\(liste.count) acheteur\(liste.count > 1 ? "s" : "")").font(.caption.weight(.bold)).foregroundStyle(Color.rrDoux)
                 if nonLus > 0 {
@@ -269,7 +270,7 @@ struct MessagesFiche: View {
                 } label: { Image(systemName: "ellipsis.circle").font(.title3) }
                 .menuStyle(.borderlessButton).fixedSize().help("Relire, conversations masquées, offres écartées")
             }
-            .animation(.spring(response: 0.3, dampingFraction: 0.8), value: nonLus)
+            .animation(.spring(response: 0.3, dampingFraction: 0.8), value: nonLus) }
             if m.etat == .connexion { connexion }
             if liste.isEmpty {
                 Text("**\(ecartees.count) offre\(ecartees.count > 1 ? "s" : "") écartée\(ecartees.count > 1 ? "s" : "")** : réponse automatique envoyée. Elles sont dans le menu **…** ci-dessus.")
@@ -388,7 +389,7 @@ struct MessagesFiche: View {
                     .padding(.horizontal, 16).padding(.vertical, 14)
                     .animation(sansMouvement ? nil : .spring(response: 0.35, dampingFraction: 0.85), value: m.fil.messages.count)
                 }
-                .frame(minHeight: basse ? 60 : 160, maxHeight: .infinity)
+                .frame(minHeight: basse ? 60 : 100, maxHeight: .infinity)
                 .onChange(of: m.fil.messages.count) { _ in if let d = m.fil.messages.last { withAnimation { p.scrollTo(d.id, anchor: .bottom) } } }
                 .onAppear { if let d = m.fil.messages.last { p.scrollTo(d.id, anchor: .bottom) } }
             }
@@ -542,7 +543,17 @@ struct MessagesFiche: View {
     /// iPhone : des cartes qui glissent.
     @ViewBuilder private var propositions: some View {
         #if os(macOS)
-        VStack(spacing: 5) {
+        if basse {
+            // Fenêtre basse : les titres seulement, côte à côte ; la conversation garde la hauteur.
+            HStack(spacing: 6) {
+                ForEach(m.reponses) { r in
+                    bouton(r, 14) { choisie in
+                        Text(r.titre.isEmpty ? "Réponse" : r.titre).font(.caption.weight(.heavy)).foregroundStyle(choisie ? Color.white : Color.rrAccent)
+                            .lineLimit(1).minimumScaleFactor(0.8).padding(.horizontal, 8).frame(maxWidth: .infinity).frame(height: 28)
+                    }.help(r.texte)
+                }
+            }
+        } else { VStack(spacing: 5) {
             ForEach(m.reponses) { r in
                 bouton(r, 11) { choisie in
                     HStack(spacing: 8) {
@@ -552,7 +563,7 @@ struct MessagesFiche: View {
                     }.padding(.horizontal, 10).frame(height: 28)
                 }.help(r.texte)
             }
-        }
+        } }
         #else
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(alignment: .top, spacing: 10) {

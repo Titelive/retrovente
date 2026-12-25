@@ -145,13 +145,16 @@ struct Trophees: View {
         VStack(spacing: 0) {
             EnTete(titre: "Ta salle des trophées", sousTitre: "\(n) trophée\(n > 1 ? "s" : "") débloqué\(n > 1 ? "s" : "") sur \(l.count)") { EmptyView() }
             // Une famille à la fois : ses trophées tiennent à l'écran, au lieu d'une longue page.
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 6) { ForEach(Trophees.familles, id: \.self) { f in puce(f, l.filter { $0.groupe == f.nom }) } }
-                    .padding(.horizontal, marge).padding(.vertical, 4)
-            }
+            ViewThatFits(in: .horizontal) {
+                puces(l, courtes: false)
+                puces(l, courtes: true)
+                ScrollView(.horizontal, showsIndicators: false) { puces(l, courtes: false) }
+            }.frame(maxWidth: .infinity, alignment: .leading)
             GeometryReader { g in
                 let tf = l.filter { $0.groupe == famille.nom }, espace: CGFloat = 14, w = g.size.width - 2 * marge
-                let c = Equilibre.colonnes(tf.count, w, mini: Trophees.largeurMin, espace: espace)
+                let bien = Equilibre.colonnes(tf.count, w, mini: Trophees.largeurMin, espace: espace)
+                // Si ça déborde en hauteur, autant de colonnes que possible (la dernière rangée reste centrée).
+                let c = CGFloat(Equilibre.rangees([tf.count], bien)) * 204 > g.size.height ? max(bien, min(tf.count, Equilibre.maximum(w, mini: Trophees.largeurMin, espace: espace))) : bien
                 let largeur = min(300, Equilibre.largeur(w, c, espace: espace))
                 ScrollView {
                     VStack(spacing: espace) {
@@ -170,16 +173,21 @@ struct Trophees: View {
     #else
     private let marge: CGFloat = 28
     #endif
-    private func puce(_ f: Famille, _ tf: [T]) -> some View {
+    private func puces(_ l: [T], courtes: Bool) -> some View {
+        HStack(spacing: courtes ? 4 : 6) { ForEach(Trophees.familles, id: \.self) { f in puce(f, l.filter { $0.groupe == f.nom }, courte: courtes) } }
+            .padding(.horizontal, marge).padding(.vertical, 4)
+    }
+    /// `courte` : le nom seul, pour que toutes les familles tiennent dans une petite fenêtre.
+    private func puce(_ f: Famille, _ tf: [T], courte: Bool) -> some View {
         let choisie = f == famille, k = tf.filter { $0.ok }.count
         return Button { famille = f } label: {
             HStack(spacing: 7) {
-                Image(systemName: f.symbole).font(.system(size: 12, weight: .bold)).foregroundStyle(choisie ? Teinte.surVif : Color.rrAccent)
-                Text(f.nom).font(.system(size: 13, weight: .bold, design: .rounded))
-                Text("\(k)/\(tf.count)").font(.system(size: 11, weight: .bold, design: .rounded).monospacedDigit())
+                if !courte { Image(systemName: f.symbole).font(.system(size: 12, weight: .bold)).foregroundStyle(choisie ? Teinte.surVif : Color.rrAccent) }
+                Text(f.nom).lineLimit(1).fixedSize().font(.system(size: courte ? 12 : 13, weight: .bold, design: .rounded))
+                if !courte { Text("\(k)/\(tf.count)").fixedSize().font(.system(size: 11, weight: .bold, design: .rounded).monospacedDigit()) }
             }
             .foregroundStyle(choisie ? Teinte.surVif : Color.rrTexteFort)
-            .padding(.horizontal, 10).padding(.vertical, 8)
+            .padding(.horizontal, courte ? 8 : 10).padding(.vertical, 8)
             .background(Capsule().fill(choisie ? Teinte.violet.vif : Color.rrCarte))
             .overlay(Capsule().strokeBorder(choisie ? Color.clear : Color.rrTrait, lineWidth: 1))
             .contentShape(Capsule())
