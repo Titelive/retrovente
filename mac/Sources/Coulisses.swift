@@ -60,6 +60,7 @@ extension Fenetre {
         if n.hasPrefix("page ") { return "Le Bon Coin a ouvert une page inattendue." }
         if n.contains("publication non confirmée") { return "Je n'ai pas vu la confirmation du Bon Coin. Regarde dans Mes annonces avant de republier." }
         if n.contains("bouton final") { return "Je ne trouve pas le bouton de publication du Bon Coin." }
+        if n.contains("aide:refus") { return "Le Bon Coin a répondu par une erreur : l'annonce est toujours en ligne." }
         if n.contains("aide:raison") { return "Le Bon Coin demande la raison de la suppression." }
         return r
     }
