@@ -26,6 +26,9 @@
 <link rel="stylesheet" href="/css/rr.css?v=28">
 <script>try{var f=localStorage.getItem("rr-formule");if(/^(vendeur|collectionneur|pass)$/.test(f||"")&&/(^|;\s*)rr_co=1/.test(document.cookie))document.documentElement.setAttribute("data-formule",f)}catch(e){}try{var c=localStorage.getItem("rr-teinte");if(f==="collectionneur"&&/^(anis|menthe|lilas)$/.test(c||"")&&document.documentElement.getAttribute("data-formule")===f)document.documentElement.setAttribute("data-teinte",c)}catch(e){}try{var t=localStorage.getItem("rr-theme");document.documentElement.setAttribute("data-theme",t||(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"))}catch(e){}try{if(localStorage.getItem("rr-anim")==="off")document.documentElement.classList.add("sans-anim")}catch(e){}document.documentElement.classList.add("js")</script>
 <script src="/js/rr.js?v=16" defer></script>
+<link rel="stylesheet" href="/css/mouvement.css?v=1">
+<script>if(!matchMedia("(prefers-reduced-motion: reduce)").matches&&!document.documentElement.classList.contains("sans-anim"))document.documentElement.classList.add("mvt")</script>
+<script src="/js/mouvement.js?v=1" defer onerror="document.documentElement.classList.remove('mvt')"></script>
 <script type="application/ld+json">
 {"@context":"https://schema.org","@graph":[
 {"@type":"WebSite","@id":"https://retrorevente.fr/#site","url":"https://retrorevente.fr/","name":"RetroRevente","inLanguage":"fr-FR"},
@@ -778,6 +781,32 @@ section:is([aria-labelledby="t-comment"],[aria-labelledby="t-atouts"],#complemen
   </div>
 </section>
 
+<section class="film" aria-labelledby="t-film">
+  <h2 class="sr" id="t-film">De la photo à l'annonce, en direct</h2>
+  <div class="film-scene">
+    <div class="film-textes">
+      <p class="film-t"><b>Une <em>simple photo</em>.</b><span>Prise <strong>vite fait</strong>, sur la table du salon.</span></p>
+      <p class="film-t"><b><em>Nettoyée</em> sous tes yeux.</b><span><strong>Reflets atténués</strong>, article redressé, <strong>vrai fond gardé</strong>.</span></p>
+      <p class="film-t"><b>Sa <em>vraie cote</em>.</b><span>D'après les <strong>ventes conclues</strong>, selon l'état et la région.</span></p>
+      <p class="film-t"><b><em>Prête</em> à publier.</b><span>Tu <strong>relis</strong>, tu <strong>publies</strong>. C'est tout.</span></p>
+    </div>
+    <figure class="film-photo">
+      <img class="av" src="/img/exemples/paper-mario-avant.jpg?v=4" alt="Cartouche Paper Mario, photo d'origine prise au téléphone" width="720" height="720" loading="lazy" decoding="async">
+      <img class="ap" src="/img/exemples/paper-mario-apres.jpg?v=4" alt="La même photo, nettoyée et redressée par RetroRevente" width="720" height="720" loading="lazy" decoding="async">
+      <i aria-hidden="true"></i>
+    </figure>
+    <div class="film-cote">
+      <ul class="film-ventes">
+        <li><span>Vendu sur eBay, octobre 2026</span><b>116 €</b></li>
+        <li><span>Vendu sur eBay, septembre 2026</span><b>176 €</b></li>
+        <li><span>Vendu sur eBay, août 2026</span><b>88 €</b></li>
+      </ul>
+      <div class="film-prix"><span>Paper Mario, N64<br>Prix conseillé</span><strong>125 €</strong></div>
+      <div class="film-fin"><a class="btn" href="/app/?inscription">Essayer avec ta photo <span class="fl" aria-hidden="true">→</span></a><small><strong>Exemple réel</strong>, prix indicatif.</small></div>
+    </div>
+  </div>
+</section>
+
 <section class="s mosaique" aria-labelledby="t-mos">
   <div class="wrap">
     <div class="mos-grille rv"><figure class="mo m1"><img src="https://images.unsplash.com/photo-1784897390386-ed76ed8f79d6?auto=format&fit=crop&w=800&h=640&q=70" srcset="https://images.unsplash.com/photo-1784897390386-ed76ed8f79d6?auto=format&fit=crop&w=400&h=320&q=70 400w,https://images.unsplash.com/photo-1784897390386-ed76ed8f79d6?auto=format&fit=crop&w=800&h=640&q=70 800w,https://images.unsplash.com/photo-1784897390386-ed76ed8f79d6?auto=format&fit=crop&w=1200&h=960&q=70 1200w" sizes="(max-width:760px) 50vw, 30vw" alt="Table de brocante couverte d'objets" width="800" height="640" loading="lazy" decoding="async" referrerpolicy="no-referrer"><figcaption>Brocante</figcaption></figure><figure class="mo m2"><img src="https://images.unsplash.com/photo-1720855101081-2f0933765993?auto=format&fit=crop&w=520&h=420&q=70" srcset="https://images.unsplash.com/photo-1720855101081-2f0933765993?auto=format&fit=crop&w=260&h=210&q=70 260w,https://images.unsplash.com/photo-1720855101081-2f0933765993?auto=format&fit=crop&w=520&h=420&q=70 520w,https://images.unsplash.com/photo-1720855101081-2f0933765993?auto=format&fit=crop&w=780&h=630&q=70 780w" sizes="(max-width:760px) 50vw, 30vw" alt="Pile de jeux vidéo sur une table" width="520" height="420" loading="lazy" decoding="async" referrerpolicy="no-referrer"><figcaption>Jeux vidéo</figcaption></figure><figure class="mo m3"><img src="https://images.unsplash.com/photo-1762089423685-60f5cef02cda?auto=format&fit=crop&w=520&h=420&q=70" srcset="https://images.unsplash.com/photo-1762089423685-60f5cef02cda?auto=format&fit=crop&w=260&h=210&q=70 260w,https://images.unsplash.com/photo-1762089423685-60f5cef02cda?auto=format&fit=crop&w=520&h=420&q=70 520w,https://images.unsplash.com/photo-1762089423685-60f5cef02cda?auto=format&fit=crop&w=780&h=630&q=70 780w" sizes="(max-width:760px) 50vw, 30vw" alt="Collection de figurines et de jouets" width="520" height="420" loading="lazy" decoding="async" referrerpolicy="no-referrer"><figcaption>Figurines</figcaption></figure><figure class="mo m4"><img src="https://images.unsplash.com/photo-1786418288597-ed51fa73230c?auto=format&fit=crop&w=520&h=420&q=70" srcset="https://images.unsplash.com/photo-1786418288597-ed51fa73230c?auto=format&fit=crop&w=260&h=210&q=70 260w,https://images.unsplash.com/photo-1786418288597-ed51fa73230c?auto=format&fit=crop&w=520&h=420&q=70 520w,https://images.unsplash.com/photo-1786418288597-ed51fa73230c?auto=format&fit=crop&w=780&h=630&q=70 780w" sizes="(max-width:760px) 50vw, 30vw" alt="Bacs de vinyles chez un disquaire" width="520" height="420" loading="lazy" decoding="async" referrerpolicy="no-referrer"><figcaption>Vinyles</figcaption></figure>
@@ -1129,7 +1158,7 @@ section:is([aria-labelledby="t-comment"],[aria-labelledby="t-atouts"],#complemen
   var tel=document.getElementById("tel"),sc=tel&&tel.parentNode;
   if(tel&&!calme&&!document.documentElement.classList.contains("sans-anim")){
     var mx=0,my=0,sy=0,f=0;
-    var maj=function(){f=0;sc.style.setProperty("--ry",(-24+mx*16+sy*14).toFixed(2)+"deg");sc.style.setProperty("--rx",(9-my*10-sy*6).toFixed(2)+"deg");sc.style.setProperty("--rz",(2-mx*2).toFixed(2)+"deg")};
+    var maj=function(){f=0;sc.style.setProperty("--ry",(-24+mx*16+sy*24).toFixed(2)+"deg");sc.style.setProperty("--rx",(9-my*10-sy*6).toFixed(2)+"deg");sc.style.setProperty("--rz",(2-mx*2).toFixed(2)+"deg")};
     var plan=function(){if(!f)f=requestAnimationFrame(maj)};
     if(matchMedia("(hover:hover)").matches)sc.closest("section").addEventListener("pointermove",function(e){var r=sc.getBoundingClientRect();mx=Math.max(-1,Math.min(1,(e.clientX-r.left-r.width/2)/(r.width)));my=Math.max(-1,Math.min(1,(e.clientY-r.top-r.height/2)/(r.height)));tel.classList.add("suit");plan()});
     sc.closest("section").addEventListener("pointerleave",function(){mx=my=0;tel.classList.remove("suit");plan()});
