@@ -197,7 +197,7 @@ struct EnTete<Boutons: View>: View {
         #if os(iOS)
         .padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 4)
         #else
-        .padding(.horizontal, 28).padding(.top, 20).padding(.bottom, 8)
+        .padding(.horizontal, 28).padding(.top, 6).padding(.bottom, 8)
         #endif
     }
 }
@@ -292,9 +292,7 @@ struct Connexion: View {
 
 struct Accueil: View {
     @ObservedObject var appli: Appli
-    @State private var filtre: String? = "en_vente"
-    @State private var recherche = ""
-    @FocusState private var champRecherche: Bool
+    @State private var filtre: String? = "@accueil"
     private var visibilite: Binding<NavigationSplitViewVisibility> {
         // Barre masquée mais montrée au survol : la vraie colonne s'ouvre et la page se décale (rien n'est recouvert).
         Binding(get: { appli.barreCachee && !appli.barreSurvol ? .detailOnly : .all },
@@ -310,13 +308,7 @@ struct Accueil: View {
 
     @ViewBuilder private var barreLaterale: some View {
             List {
-                HStack(spacing: 6) {
-                    Image(systemName: "magnifyingglass").foregroundStyle(Color.rrDoux)
-                    TextField("Chercher un article (⌘K)", text: $recherche).textFieldStyle(.plain).focused($champRecherche)
-                    if !recherche.isEmpty { Button { recherche = "" } label: { Image(systemName: "xmark.circle.fill") }.buttonStyle(.plain).foregroundStyle(Color.rrDoux) }
-                }
-                .padding(.horizontal, 10).padding(.vertical, 7).verre(Capsule())
-                .listRowSeparator(.hidden)
+                ligne("@accueil", "Accueil", "house", nil)
                 Section {
                     ligne(nil, "Tous", "square.grid.2x2", appli.visibles(nil).count)
                     ForEach(Libelles.statuts, id: \.0) { s in
@@ -334,7 +326,7 @@ struct Accueil: View {
             // En bas : la carte du compte, puis la signature en verre (icône, « par Titelive », café),
             // comme dans toutes les apps de Titelive. La liste s'efface en fondu au-dessus, rien n'est recouvert.
             .titeliveSignature(appName: "RetroRevente", appSite: URL(string: "https://retrorevente.fr")) {
-                CarteCompte(appli: appli, actif: filtre == "@compte").padding([.horizontal, .top], 10)
+                CarteCompte(appli: appli, actif: filtre == "@compte" && appli.selection == nil).padding([.horizontal, .top], 10)
             }
             .background(LinearGradient(colors: [Color.rrSurface, Color.rrDyn(0xFFDDE8, 0x2A1A4A), Color.rrDyn(0xE8DCFF, 0x241C5A)], startPoint: .top, endPoint: .bottom).ignoresSafeArea())
             .navigationSplitViewColumnWidth(min: 200, ideal: 230)
@@ -352,14 +344,16 @@ struct Accueil: View {
         NavigationSplitView(columnVisibility: visibilite) {
             barreLaterale
         } detail: {
-            if filtre == "@trophees" { Trophees(appli: appli) }
+            // La fiche d'abord : ouverte depuis l'accueil ou une liste, « Retour » y ramène.
+            if let id = appli.selection, let a = appli.articles.first(where: { $0.id == id }) {
+                Fiche(appli: appli, article: a, fermer: { appli.selection = nil }).id(id)
+            }
+            else if filtre == "@accueil" { AccueilExplorer(appli: appli, messagerie: appli.messagerie, ouvrir: aller) }
+            else if filtre == "@trophees" { Trophees(appli: appli) }
             else if filtre == "@bilan" { Bilan(appli: appli) }
             else if filtre == "@compte" { MonCompte(appli: appli) }
-            else if let id = appli.selection, let a = appli.articles.first(where: { $0.id == id }) {
-                Fiche(appli: appli, article: a, fermer: { appli.selection = nil }).id(id)
-            } else {
-                Grille(appli: appli, articles: appli.visibles(filtre?.hasPrefix("@") == true ? nil : filtre, recherche), titre: titre,
-                       filtre: filtre?.hasPrefix("@") == true ? nil : filtre)
+            else {
+                Grille(appli: appli, articles: appli.visibles(filtre, appli.recherche), titre: titre, filtre: filtre)
             }
         }
         .overlay(alignment: .leading) {
@@ -383,11 +377,13 @@ struct Accueil: View {
                     .transition(.opacity)
             }
         }
-        .onChange(of: appli.focusRecherche) { _ in
-            if appli.barreCachee { appli.barreCachee = false }
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { champRecherche = true }
+        // Recherche (en haut de la fenêtre) : les résultats remplacent l'écran affiché.
+        .onChange(of: appli.recherche) { t in
+            guard !t.isEmpty else { return }
+            if filtre?.hasPrefix("@") == true { filtre = nil }
+            if appli.selection != nil { appli.selection = nil }
         }
-        .onChange(of: appli.choix != nil) { c in if c, filtre != nil, filtre != "en_vente" { filtre = nil } }
+        .onChange(of: appli.choix != nil) { c in if c { appli.selection = nil; if filtre != nil, filtre != "en_vente" { filtre = nil } } }
         .environment(\.basculerBarre, { withAnimation(.spring(response: 0.35, dampingFraction: 0.9)) { appli.barreCachee.toggle() } })
         .background(FondPage().ignoresSafeArea())
         .sheet(isPresented: $appli.nouveauOuvert) { Nouveau(appli: appli) }
@@ -395,16 +391,19 @@ struct Accueil: View {
         .sheet(item: $appli.depot) { d in FeuilleDepot(appli: appli, depot: d) }
         .sheet(item: $appli.gestion) { g in FeuilleGestion(appli: appli, gestion: g) }
         .sheet(isPresented: $appli.choixDepot) { ChoixDepot(appli: appli) }
-        .onChange(of: filtre) { _ in appli.selection = nil }
-        .onChange(of: appli.compteOuvert) { o in if o { filtre = "@compte"; appli.compteOuvert = false } }
-        .onChange(of: appli.selection) { id in if id != nil, filtre?.hasPrefix("@") == true { filtre = nil } }
-        .onAppear { if let p = appli.page { filtre = p == "tous" ? nil : "@" + p } }
+        .onChange(of: appli.compteOuvert) { o in if o { aller("@compte"); appli.compteOuvert = false } }
+        .onAppear { if let p = appli.page { filtre = p == "tous" ? nil : Libelles.statuts.contains { $0.0 == p } ? p : "@" + p } }
+    }
+    /// Change de rubrique : la fiche, la composition d'un lot et la recherche en cours se ferment.
+    private func aller(_ id: String?) {
+        filtre = id; appli.selection = nil; appli.choix = nil
+        if id?.hasPrefix("@") == true { appli.recherche = "" }
     }
     private var titre: String { filtre.flatMap { f in Libelles.statuts.first { $0.0 == f }?.1 } ?? "Tous mes articles" }
     /// Une ligne de la barre latérale : un vrai bouton (la sélection de List ne prenait pas « Tous » ni « Mon espace »).
     private func ligne(_ id: String?, _ nom: String, _ symbole: String, _ n: Int?) -> some View {
         let actif = filtre == id, teinte = Teinte.rubrique(id)
-        return Button { filtre = id; appli.selection = nil; appli.choix = nil } label: {
+        return Button { aller(id) } label: {
             HStack {
                 Label { Text(nom) } icon: { Image(systemName: symbole).foregroundStyle(actif ? Color.white : teinte.vif) }
                 Spacer()
@@ -593,6 +592,9 @@ struct Fiche: View {
     @State private var lienSaisi = ""
     /// Suivi des conversations de l'article (la fiche n'observe pas la messagerie) : la mise en page en dépend.
     @State private var aConversations = false
+    /// Fenêtre trop petite pour tout montrer : la fiche se range en onglets au lieu de défiler.
+    private enum Onglet: String { case vendre = "Vendre", article = "Article", annonce = "Annonce", cote = "Cote", messages = "Messages", photos = "Photos" }
+    @State private var onglet: Onglet = .vendre
     private var aEnregistrer: Bool { article != original || !aRetirerDePhotos.isEmpty }
 
     private func oublierLien() async {
@@ -699,57 +701,36 @@ struct Fiche: View {
         ficheTelephone
         #else
         VStack(spacing: 0) {
-            HStack {
-                Button(action: fermer) { Label("Mes articles", systemImage: "chevron.left") }.boutonVerre().keyboardShortcut(.cancelAction)
-                Spacer()
-            }.padding(.horizontal, 24).padding(.top, 14)
-            EnTete(titre: article.titre.isEmpty ? "Article" : article.titre, sousTitre: [appli.enAttente(article) ? "En attente de validation par Le Bon Coin" : appli.aPublier(article) ? "À publier : pas encore sur Le Bon Coin" : Libelles.statut(article.statut), article.sousTitre].filter { !$0.isEmpty }.joined(separator: " · ")) {
-                actionsFiche
-            }
-            // La mise en page suit la largeur de la fenêtre, pour que rien ne soit jamais coupé :
-            // large, trois colonnes (photos, fiche, messages) sur un seul écran ; plus étroit, tout défile dans une
-            // seule colonne, photos à côté de la fiche (ou au-dessus), messages en dessous.
+            bandeau
+            // Jamais coupé, le moins de défilement possible : large, photos, fiche et messages côte à côte ;
+            // si tout ne tient pas, la colonne du milieu passe en onglets.
             GeometryReader { geo in
-                let l = geo.size.width - 48
-                let messages = colonneMessages
-                if l >= 260 + 18 + 460 + (messages ? 18 + 360 : 0) {
-                    HStack(alignment: .top, spacing: 18) {
-                        ScrollView(showsIndicators: false) { galerieDeposable }
-                            .frame(width: 260)
-                        // Large : deux sous-colonnes ; plus étroit : une seule. Et si la fenêtre est trop basse, la colonne défile.
-                        ViewThatFits(in: .vertical) {
-                            ViewThatFits(in: .horizontal) { champs(deux: true, etire: true); champs(deux: false, etire: true) }
-                            ScrollView { ViewThatFits(in: .horizontal) { champs(deux: true, etire: false); champs(deux: false, etire: false) } }
-                        }
-                        .frame(minWidth: 460, maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-                        // Messages des acheteurs : la colonne n'existe que si l'article a des messages ou une annonce en ligne.
-                        MessagesFiche(appli: appli, m: appli.messagerie, article: article)
-                    }
-                    .padding(.horizontal, 24).padding(.top, 6).padding(.bottom, 18)
-                } else {
-                    ScrollView {
-                        VStack(alignment: .leading, spacing: 18) {
-                            if l >= 240 + 18 + 400 {
-                                HStack(alignment: .top, spacing: 18) {
-                                    galerieDeposable.frame(width: 240)
-                                    champs(deux: false, etire: false).frame(maxWidth: .infinity)
-                                }
-                            } else {
-                                galerieDeposable.frame(maxWidth: 360).frame(maxWidth: .infinity)
-                                champs(deux: false, etire: false)
+                let l = geo.size.width - 56, photos: CGFloat = 260, espace: CGFloat = 18
+                let messages = colonneMessages, largeurMessages = min(500, max(360, l * 0.3))
+                let aCote = messages && l >= photos + espace + 470 + espace + largeurMessages
+                let photosACote = l >= photos + espace + 430
+                let centre = l - (photosACote ? photos + espace : 0) - (aCote ? largeurMessages + espace : 0)
+                HStack(alignment: .top, spacing: espace) {
+                    if photosACote { ScrollView(showsIndicators: false) { galerieDeposable }.frame(width: photos) }
+                    Group {
+                        if photosACote && (aCote || !messages) {
+                            ViewThatFits(in: .vertical) {
+                                champs(deux: centre >= 852, etire: true)
+                                enOnglets([.vendre, .article, .annonce, .cote], centre)
                             }
-                            MessagesFiche(appli: appli, m: appli.messagerie, article: article, pleineLargeur: true)
-                                .frame(height: aConversations ? (article.estLot ? 800 : 620) : nil)   // lot : place pour la carte « une partie du lot »
+                        } else {
+                            enOnglets((photosACote ? [] : [.photos]) + [.vendre, .article, .annonce, .cote] + (messages ? [.messages] : []), centre)
                         }
-                        .padding(.horizontal, 24).padding(.top, 6).padding(.bottom, 18)
-                        .frame(width: geo.size.width)
                     }
+                    .frame(width: max(1, centre)).frame(maxHeight: .infinity, alignment: .top)
+                    // Messages des acheteurs : la colonne n'existe que si l'article a des messages ou une annonce en ligne.
+                    if aCote { MessagesFiche(appli: appli, m: appli.messagerie, article: article, pleineLargeur: true).frame(width: largeurMessages) }
                 }
+                .padding(.horizontal, 28).padding(.top, 16).padding(.bottom, 18)
+                .frame(width: geo.size.width, height: geo.size.height, alignment: .top)
             }
-            .frame(minHeight: 0, maxHeight: .infinity, alignment: .top)
+            .clipped()
         }
-        .frame(minWidth: 0, minHeight: 0, alignment: .top)
-        .clipped()
         #endif
         }
         // Fiches rechargées (site, autre Mac, lot refait) : la fiche ouverte suit, sauf si elle a des modifications en cours.
@@ -758,6 +739,7 @@ struct Fiche: View {
             article = n; original = n
         }
         .onAppear {
+            if appli.conversationAOuvrir != nil { onglet = .messages }
             original = article; photo = article.photos.first; appli.verif.appli = appli; appli.verif.verifierMaintenant(article)
             #if os(macOS)
             // Clavier : ← → passent d'une photo à l'autre, sauf pendant la saisie d'un texte ou quand la visionneuse est ouverte (elle gère ses flèches).
@@ -774,6 +756,7 @@ struct Fiche: View {
         #if os(macOS)
         .onDisappear { if let c = clavier { NSEvent.removeMonitor(c); clavier = nil } }
         #endif
+        .onChange(of: appli.conversationAOuvrir) { c in if c != nil { onglet = .messages } }
         .onChange(of: appli.enregistrerFiche) { _ in Task { await enregistrer() } }
         .onAppear { aConversations = conversationsMaintenant }
         .onReceive(appli.messagerie.objectWillChange) { _ in
@@ -788,6 +771,77 @@ struct Fiche: View {
                               message: Text("L'annonce « \(article.titreAnnonce.isEmpty ? article.titre : article.titreAnnonce) » sera **retirée du Bon Coin**. Ta fiche RetroRevente **est gardée**."),
                               choix: [ChoixConfirmation(titre: "Supprimer du Bon Coin", destructif: true) { appli.fenetre?.supprimerEnCoulisses(article) }])
     }
+
+    #if os(macOS)
+    /// En haut de la fiche, jusque sous la barre de la fenêtre : la photo, le titre, le prix et le parcours de la vente.
+    private var bandeau: some View {
+        let teinte: Teinte = ["reserve": .jaune, "vendu": .violet, "envoye": .bleu, "recu": .vert, "retire": .rose][article.statut] ?? .vert
+        return VStack(spacing: 12) {
+            HStack(spacing: 16) {
+                Button(action: fermer) { Image(systemName: "chevron.left").font(.system(size: 14, weight: .bold)).frame(width: 16, height: 18) }
+                    .boutonVerre().keyboardShortcut(.cancelAction).help("Retour (Échap)")
+                Vignette(article: article).frame(width: 68, height: 68).background(Color.rrCarte)
+                    .clipShape(RoundedRectangle(cornerRadius: 17, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 17, style: .continuous).strokeBorder(Color.rrCarte, lineWidth: 3))
+                    .shadow(color: Color.rrOmbre.opacity(0.2), radius: 8, y: 3)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(article.titre.isEmpty ? "Article" : article.titre).font(.system(size: 26, weight: .heavy, design: .rounded)).tracking(-0.3)
+                        .lineLimit(1).minimumScaleFactor(0.65).truncationMode(.tail).help(article.titre)
+                    Text(sousTitreFiche).font(.callout.weight(.medium)).foregroundStyle(Color.rrTexteFort).lineLimit(1)
+                }.layoutPriority(-1)
+                Spacer(minLength: 8)
+                resultatPrix.fixedSize()
+                HStack(spacing: 8) { actionsFiche }.lineLimit(1).fixedSize()
+            }
+            ParcoursStatut(statut: $article.statut, enValidation: appli.enAttente(article), aPublier: appli.aPublier(article), compact: true, nu: true)
+        }
+        .padding(.horizontal, 28).padding(.top, 2).padding(.bottom, 12)
+        .background {
+            ZStack {
+                Color.rrCarte
+                LinearGradient(colors: [teinte.pastel, teinte.pastel.opacity(0.55)], startPoint: .topLeading, endPoint: .bottomTrailing)
+                GeometryReader { g in
+                    Circle().fill(Color.rrCarte.opacity(0.35)).frame(width: 300, height: 300).position(x: g.size.width * 0.72, y: 0)
+                    Circle().fill(Color.rrCarte.opacity(0.28)).frame(width: 190, height: 190).position(x: g.size.width * 0.9, y: g.size.height)
+                }
+            }
+            .clipped().ignoresSafeArea(edges: .top)
+        }
+    }
+
+    /// La fiche en onglets : un seul groupe de cartes à la fois.
+    private func enOnglets(_ l: [Onglet], _ largeur: CGFloat) -> some View {
+        let choisi = l.contains(onglet) ? onglet : .vendre
+        return VStack(alignment: .leading, spacing: 12) {
+            Pastilles(Binding(get: { choisi }, set: { onglet = $0 }), l.map { ($0, $0.rawValue) })
+            if choisi == .messages {
+                MessagesFiche(appli: appli, m: appli.messagerie, article: article, pleineLargeur: true).frame(maxHeight: .infinity, alignment: .top)
+            } else {
+                ViewThatFits(in: .vertical) {
+                    contenu(choisi, largeur)
+                    ScrollView(showsIndicators: false) { contenu(choisi, largeur) }
+                }
+            }
+        }
+        .textFieldStyle(StyleChamp()).tint(Teinte.orange.vif)
+        .frame(maxHeight: .infinity, alignment: .top)
+    }
+    @ViewBuilder private func contenu(_ o: Onglet, _ largeur: CGFloat) -> some View {
+        let deux = largeur >= 852
+        switch o {
+        case .photos: galerieDeposable.frame(maxWidth: 340).frame(maxWidth: .infinity)
+        case .vendre: coteACote(deux) { blocPrix } _: { blocVente }
+        case .article: coteACote(deux) { blocArticle } _: { blocNotes }
+        case .annonce: blocAnnonce(etire: true)
+        case .cote: BlocCote(appli: appli, article: $article, original: $original, compact: true)
+        case .messages: EmptyView()
+        }
+    }
+    @ViewBuilder private func coteACote<A: View, B: View>(_ deux: Bool, @ViewBuilder _ a: () -> A, @ViewBuilder _ b: () -> B) -> some View {
+        if deux { HStack(alignment: .top, spacing: 12) { a().frame(maxWidth: .infinity); b().frame(maxWidth: .infinity) } }
+        else { VStack(spacing: 12) { a(); b() } }
+    }
+    #endif
 
     private func ouvrirVisionneuse(_ p: Photo?) {
         guard !article.photos.isEmpty else { return }
@@ -1026,18 +1080,20 @@ struct Fiche: View {
     /// `etire` : l'annonce s'étire jusqu'en bas (sinon, fenêtre trop petite, la colonne défile).
     private func champs(deux: Bool, etire: Bool) -> some View {
         VStack(alignment: .leading, spacing: 12) {
+            #if os(iOS)   // sur Mac, le parcours est dans le bandeau
             ParcoursStatut(statut: $article.statut, enValidation: appli.enAttente(article), aPublier: appli.aPublier(article), compact: true)
+            #endif
             if deux {
                 HStack(alignment: .top, spacing: 12) {
                     VStack(spacing: 12) {
                         blocArticle
                         blocPrix
                         blocNotes
-                    }.frame(minWidth: 430, maxWidth: .infinity)
+                    }.frame(maxWidth: .infinity)
                     VStack(spacing: 12) {
                         blocVente
                         BlocCote(appli: appli, article: $article, original: $original, compact: true)
-                    }.frame(minWidth: 400, maxWidth: .infinity)
+                    }.frame(maxWidth: .infinity)
                 }
             } else {
                 blocArticle
@@ -1056,7 +1112,7 @@ struct Fiche: View {
 
     private var blocNotes: some View {
         bloc("Notes", "note.text") {
-            TextEditor(text: $article.notes).font(.body).frame(minHeight: 44, maxHeight: 90).scrollContentBackground(.hidden)
+            TextEditor(text: $article.notes).font(.body).frame(minHeight: 44, idealHeight: 44, maxHeight: 90).scrollContentBackground(.hidden)
                 .padding(6).background(Color.rrAccent.opacity(0.07), in: RoundedRectangle(cornerRadius: 8))
         }
     }
@@ -1111,9 +1167,10 @@ struct Fiche: View {
                         champ("Frais") { prix($article.frais) }
                     }
                     #if os(macOS)
-                    Spacer(minLength: 0)
-                    #endif
+                    Spacer(minLength: 0)   // le prix en grand et la marge sont dans le bandeau
+                    #else
                     resultatPrix
+                    #endif
                 }
                 if !article.vendu {
                     // La phrase suit l'interrupteur dans le texte de l'annonce, tout de suite (ajoutée ou retirée).
@@ -1365,7 +1422,7 @@ struct Fiche: View {
                 }
                 champ("Titre de l'annonce") { TextField("Repris du titre si vide", text: $article.titreAnnonce) }
                 champ("Texte de l'annonce") {
-                    TextEditor(text: $article.texteAnnonce).font(.body).frame(minHeight: 110, maxHeight: etire ? .infinity : 220).scrollContentBackground(.hidden)
+                    TextEditor(text: $article.texteAnnonce).font(.body).frame(minHeight: 110, idealHeight: 110, maxHeight: etire ? .infinity : 220).scrollContentBackground(.hidden)
                         .padding(6).background(Color.rrAccent.opacity(0.07), in: RoundedRectangle(cornerRadius: 8))
                 }
                 .frame(maxHeight: etire ? .infinity : nil)
@@ -1608,6 +1665,8 @@ struct ParcoursStatut: View {
     var aPublier = false
     /// Fiche sur un seul écran : tout tient sur une ligne (statut, étapes plus petites, bouton Retirer).
     var compact = false
+    /// Dans le bandeau de la fiche : les étapes seules, sans carte ni titre.
+    var nu = false
     private let etapes = ["en_vente", "reserve", "vendu", "envoye", "recu"]
     private var rang: Int? { etapes.firstIndex(of: statut) }
 
@@ -1655,14 +1714,21 @@ struct ParcoursStatut: View {
         .animation(.spring(response: 0.35, dampingFraction: 0.8), value: statut)
     }
     #else
-    private var ligne: some View {
+    @ViewBuilder private var ligne: some View {
+        if nu { etapesLigne } else {
+            etapesLigne.padding(.horizontal, Carte.marge).padding(.vertical, 10).frame(maxWidth: .infinity, alignment: .leading).fondCarte()
+        }
+    }
+    private var etapesLigne: some View {
         let cs = Libelles.couleursStatut(statut)
         return HStack(spacing: 14) {
-            Image(systemName: enValidation ? "hourglass" : aPublier ? "paperplane" : Libelles.symboleStatut(statut)).font(.system(size: 17, weight: .bold))
-                .foregroundStyle(enValidation ? Color.rrAlerte : aPublier ? Color.rrDoux : cs.texte)
-                .frame(width: 38, height: 38).background(enValidation ? Color.rrAlerte.opacity(0.15) : aPublier ? Color.rrTrait : cs.fond, in: RoundedRectangle(cornerRadius: 11))
-            Text(titre).font(.system(size: 18, weight: .heavy, design: .rounded)).lineLimit(1).fixedSize()
-                .help(Libelles.aideStatut(statut))
+            if !nu {
+                Image(systemName: enValidation ? "hourglass" : aPublier ? "paperplane" : Libelles.symboleStatut(statut)).font(.system(size: 17, weight: .bold))
+                    .foregroundStyle(enValidation ? Color.rrAlerte : aPublier ? Color.rrDoux : cs.texte)
+                    .frame(width: 38, height: 38).background(enValidation ? Color.rrAlerte.opacity(0.15) : aPublier ? Color.rrTrait : cs.fond, in: RoundedRectangle(cornerRadius: 11))
+                Text(titre).font(.system(size: 18, weight: .heavy, design: .rounded)).lineLimit(1).fixedSize()
+                    .help(Libelles.aideStatut(statut))
+            }
             HStack(alignment: .top, spacing: 0) {
                 ForEach(Array(etapes.enumerated()), id: \.offset) { i, e in
                     if i > 0 {
@@ -1678,7 +1744,6 @@ struct ParcoursStatut: View {
                 Image(systemName: statut == "retire" ? "arrow.uturn.backward" : "archivebox").font(.system(size: 14, weight: .bold)).frame(width: 18, height: 18)
             }.boutonVerre().help(statut == "retire" ? "Remettre l'article en vente" : "Retirer : plus en vente, l'article reste dans ta liste")
         }
-        .padding(.horizontal, Carte.marge).padding(.vertical, 10).frame(maxWidth: .infinity, alignment: .leading).fondCarte()
         .animation(.spring(response: 0.35, dampingFraction: 0.8), value: statut)
     }
     #endif

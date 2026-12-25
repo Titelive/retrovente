@@ -6,6 +6,7 @@
 import AppKit
 import WebKit
 import SwiftUI
+import Combine
 
 @MainActor
 final class Fenetre: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDelegate {
@@ -276,6 +277,8 @@ final class Fenetre: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDeleg
         let rubrique: Rubrique? = visible == .appli ? .appli : Rubrique.de(lbc.url)
         for (r, b) in onglets { b.actif = r == rubrique }
         let web = visible == .lbc
+        zoneRecherche?.isHidden = web || modele.etat != .connecte
+        zoneRubriques?.isHidden = !web
         precedent?.disponible = web && lbc.canGoBack
         suivant?.disponible = web && lbc.canGoForward
         recharger?.disponible = web || modele.etat == .connecte
@@ -335,7 +338,7 @@ final class Fenetre: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDeleg
         if i.action == #selector(enregistrerFiche(_:)) { return ficheAuPremierPlan }
         return true
     }
-    @objc func chercherArticle(_ s: Any?) { aller(.appli); modele.selection = nil; modele.focusRecherche += 1 }
+    @objc func chercherArticle(_ s: Any?) { aller(.appli); champRecherche?.saisir() }
     @objc func siteWeb(_ s: Any?) { modele.ouvrirSurLeWeb() }
     @objc func tailleReelle(_ s: Any?) { actuel.pageZoom = 1 }
     @objc func agrandir(_ s: Any?) { actuel.pageZoom = min(3, actuel.pageZoom + 0.1) }
@@ -367,6 +370,9 @@ final class Fenetre: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDeleg
     private var boutonCompte: Bouton!
     private var boutonApparence: Bouton!
     private var cloche: Cloche!
+    /// Recherche au centre de la barre ; sur Le Bon Coin, elle laisse la place au bouton de retour à RetroRevente.
+    private var champRecherche: ChampRecherche!
+    private var zoneRecherche: NSView!, zoneRubriques: NSView!
 
     // MARK: Mode clair / sombre (choix gardé ; sans choix, l'app suit macOS)
 
@@ -457,19 +463,30 @@ final class Fenetre: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDeleg
         boutonApparence.bulle = true   // bouton clair / sombre : toujours dans sa capsule en verre « icône | chevron » (règle de toutes les apps Titelive)
         appliquerApparence()
         cloche = Cloche(fenetre: self)
+        champRecherche = ChampRecherche(modele: modele)
+        var recherche: NSView = champRecherche
         var droite: NSView = pile([cloche.bouton, boutonApparence, precedent, suivant, recharger], espace: 2)
         #if compiler(>=6.2)
         if #available(macOS 26.0, *) {
-            rubriques = capsuleDeVerre(rubriques); droite = capsuleDeVerre(droite)
+            rubriques = capsuleDeVerre(rubriques); droite = capsuleDeVerre(droite); recherche = capsuleDeVerre(recherche)
             // Le verre prend l'apparence de la fenêtre (et non celle de la page dessous) : en sombre, texte blanc sur verre sombre.
-            let capsules = [rubriques, droite]
+            let capsules = [rubriques, droite, recherche]
             let suivre: (NSWindow) -> Void = { w in capsules.forEach { $0.appearance = w.effectiveAppearance } }
             suivre(fenetre)
             apparenceBarre = fenetre.observe(\.effectiveAppearance) { w, _ in DispatchQueue.main.async { suivre(w) } }
         }
         #endif
-        for v in [barreLaterale, rubriques, droite] as [NSView] { v.translatesAutoresizingMaskIntoConstraints = false; barre.addSubview(v) }
+        zoneRecherche = recherche; zoneRubriques = rubriques
+        for v in [barreLaterale, rubriques, droite, recherche] as [NSView] { v.translatesAutoresizingMaskIntoConstraints = false; barre.addSubview(v) }
         margeFeux = barreLaterale.leadingAnchor.constraint(equalTo: barre.leadingAnchor, constant: 84)
+        let centreRecherche = recherche.centerXAnchor.constraint(equalTo: barre.centerXAnchor); centreRecherche.priority = .defaultHigh
+        let largeurRecherche = recherche.widthAnchor.constraint(equalToConstant: 380); largeurRecherche.priority = .defaultHigh
+        NSLayoutConstraint.activate([
+            centreRecherche, largeurRecherche, recherche.centerYAnchor.constraint(equalTo: barre.centerYAnchor),
+            recherche.widthAnchor.constraint(greaterThanOrEqualToConstant: 160),
+            recherche.leadingAnchor.constraint(greaterThanOrEqualTo: barreLaterale.trailingAnchor, constant: 12),
+            droite.leadingAnchor.constraint(greaterThanOrEqualTo: recherche.trailingAnchor, constant: 12),
+        ])
         let centre = rubriques.centerXAnchor.constraint(equalTo: barre.centerXAnchor); centre.priority = .defaultHigh
         NSLayoutConstraint.activate([
             margeFeux,

@@ -97,7 +97,7 @@ private struct Raccourcis: View {
 
 // MARK: Annonces de lots à effacer
 
-private struct LotsAEffacer: View {
+struct LotsAEffacer: View {
     @ObservedObject var appli: Appli
     @State private var enCours: Set<String> = []
     private static let mesAnnonces = URL(string: "https://www.leboncoin.fr/compte/part/mes-annonces")!
@@ -213,11 +213,48 @@ private struct Tuiles: View {
     }
 }
 
+#if os(macOS)
+/// Les quatre chiffres de l'accueil du Mac, sur une seule ligne basse ; chacun ouvre son écran.
+struct ChiffresFins: View {
+    static let hauteur: CGFloat = 64
+    @ObservedObject var appli: Appli
+    let ouvrir: (String?) -> Void
+    @State private var calcul = false
+    var body: some View {
+        let o = appli.articles.filter { !$0.estLot }, v = o.filter { $0.vendu }
+        let enc = v.reduce(0) { $0 + ($1.prixVente ?? 0) }
+        HStack(spacing: Presentation.espace) {
+            tuile("En vente", "\(o.filter { $0.statut == "en_vente" }.count)", "tag", .vert, "Voir les articles en vente") { ouvrir("en_vente") }
+            tuile("Vendus", "\(v.count)", "checkmark.seal", .violet, "Voir les articles vendus") { ouvrir("vendu") }
+            tuile("Encaissé", Libelles.prix(enc.rounded()), "eurosign", .jaune, "Voir le bilan des ventes") { ouvrir("@bilan") }
+            tuile("Temps gagné", TempsGagne.hm(TempsGagne.total(appli)), "timer", .orange, "Voir le calcul, étape par étape") { calcul = true }
+                .popover(isPresented: $calcul, arrowEdge: .bottom) { CalculTemps(appli: appli) }
+        }
+    }
+    private func tuile(_ nom: String, _ valeur: String, _ symbole: String, _ teinte: Teinte, _ aide: String, _ action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 12) {
+                Image(systemName: symbole).font(.system(size: 15, weight: .bold)).foregroundStyle(Teinte.surVif)
+                    .frame(width: 36, height: 36).background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(teinte.vif))
+                VStack(alignment: .leading, spacing: 0) {
+                    Chiffre(texte: valeur, taille: 20)
+                    Text(nom).font(.caption.weight(.semibold)).foregroundStyle(Color.rrDoux).lineLimit(1)
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 14).frame(maxWidth: .infinity).frame(height: Self.hauteur).fondTeinte(teinte)
+            .contentShape(RoundedRectangle(cornerRadius: Carte.arrondi))
+        }.buttonStyle(.plain).help(aide)
+    }
+}
+#endif
+
 /// Chiffre qui défile quand il change (macOS 14 et plus).
 private struct Chiffre: View {
     let texte: String
+    var taille: CGFloat = 28
     var body: some View {
-        let t = Text(texte).font(.system(size: 28, weight: .heavy, design: .rounded)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
+        let t = Text(texte).font(.system(size: taille, weight: .heavy, design: .rounded)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
         if #available(macOS 14.0, *) { t.contentTransition(.numericText()).animation(.snappy, value: texte) } else { t }
     }
 }
@@ -271,8 +308,9 @@ private struct MoisVentes: Identifiable {
     func valeur(_ m: String) -> Double { m == "enc" ? enc : m == "ben" ? ben : Double(nb) }
 }
 
-private struct GraphiqueVentes: View {
+struct GraphiqueVentes: View {
     @ObservedObject var appli: Appli
+    var hauteur: CGFloat = 230
     @AppStorage("ventesMesure") private var mesure = "enc"
     @AppStorage("ventesPeriode") private var periode = 12
     @State private var survol: Int? = nil
@@ -384,7 +422,7 @@ private struct GraphiqueVentes: View {
                     }
                 }
             }
-            .frame(height: 230)
+            .frame(height: hauteur)
             .overlay {
                 if sans {
                     VStack(spacing: 4) {

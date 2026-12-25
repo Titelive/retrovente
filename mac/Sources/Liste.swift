@@ -236,6 +236,16 @@ extension Appli {
     }
 }
 
+extension Appli {
+    /// Carte avec ce qu'elle affiche déjà calculé : elle n'observe plus toute l'app, et n'est redessinée que si
+    /// son article, son lot ou la composition d'un lot changent (pas à chaque petit changement ailleurs).
+    func carte(_ a: Article, hauteurPhoto: CGFloat? = nil, compacte: Bool = false) -> CarteArticle {
+        let m = a.estLot ? membres(a) : []
+        return CarteArticle(appli: self, article: a, choix: choix, lotsActifs: lotsActifs(a).map(\.titre),
+                            nbMembres: m.count, sommeMembres: m.reduce(0) { $0 + ($1.valeur ?? 0) }, hauteurPhoto: hauteurPhoto, compacte: compacte)
+    }
+}
+
 // MARK: Vues
 
 struct Grille: View {
@@ -246,7 +256,7 @@ struct Grille: View {
     private let marge: CGFloat = 16
     #else
     private let colonnes = [GridItem(.adaptive(minimum: 200, maximum: 270), spacing: 20, alignment: .top)]
-    private let marge: CGFloat = 24
+    private let marge: CGFloat = 28
     #endif
 
     var body: some View {
@@ -264,6 +274,11 @@ struct Grille: View {
                 Button { appli.nouveauOuvert = true } label: { Label("Nouvel article", systemImage: "plus") }.boutonVerre(principal: true).keyboardShortcut("n").help("Nouvel article (⌘N)")
             }
             #endif
+            #if os(macOS)
+            GeometryReader { g in listeMac(g.size) }
+                .overlay(alignment: .bottom) { if appli.choix != nil { BarreLot(appli: appli).padding(18).transition(.move(edge: .bottom).combined(with: .opacity)) } }
+                .animation(.spring(response: 0.35, dampingFraction: 0.85), value: appli.choix != nil)
+            #else
             ScrollView {
                 // Pile simple : la grille (ou la liste) en dessous est paresseuse, seules les cartes visibles sont construites.
                 VStack(alignment: .leading, spacing: 26) {
@@ -271,14 +286,7 @@ struct Grille: View {
                     if articles.isEmpty && appli.articles.isEmpty && appli.actualise > 0 {
                         EcranChargement(texte: "Chargement de **tes articles**…").frame(maxWidth: .infinity).padding(.top, 60)
                     } else if articles.isEmpty {
-                        VStack(spacing: 12) {
-                            Image(systemName: "shippingbox").font(.system(size: 44, weight: .light)).foregroundStyle(Color.rrAccent)
-                            Text(appli.articles.isEmpty ? "Aucun article pour l'instant" : "Aucun article dans cette catégorie").font(.title3.weight(.semibold))
-                            if appli.articles.isEmpty {
-                                Text("Prends ton premier article **en photo** : l'annonce **se remplit toute seule**.").foregroundStyle(Color.rrDoux)
-                                Button { appli.nouveauOuvert = true } label: { Label("Nouvel article", systemImage: "plus") }.boutonVerre(principal: true).controlSize(.large)
-                            }
-                        }.frame(maxWidth: .infinity).padding(.top, 80)
+                        vide
                     } else {
                         // Une seule grille (ou une seule liste) paresseuse, les groupes en sections : avant, chaque groupe avait
                         // sa propre grille paresseuse DANS une pile paresseuse, et la hauteur estimée des groupes faisait sauter
@@ -304,10 +312,49 @@ struct Grille: View {
             }
             .overlay(alignment: .bottom) { if appli.choix != nil { BarreLot(appli: appli).padding(18).transition(.move(edge: .bottom).combined(with: .opacity)) } }
             .animation(.spring(response: 0.35, dampingFraction: 0.85), value: appli.choix != nil)
+            #endif
         }
         .onAppear { appli.majIdees() }
         .onChange(of: appli.articles) { _ in appli.majIdees() }
     }
+
+    private var vide: some View {
+        VStack(spacing: 12) {
+            Image(systemName: "shippingbox").font(.system(size: 44, weight: .light)).foregroundStyle(Color.rrAccent)
+            Text(appli.articles.isEmpty ? "Aucun article pour l'instant" : "Aucun article dans cette catégorie").font(.title3.weight(.semibold))
+            if appli.articles.isEmpty {
+                Text("Prends ton premier article **en photo** : l'annonce **se remplit toute seule**.").foregroundStyle(Color.rrDoux)
+                Button { appli.nouveauOuvert = true } label: { Label("Nouvel article", systemImage: "plus") }.boutonVerre(principal: true).controlSize(.large)
+            }
+        }.frame(maxWidth: .infinity).padding(.top, 80)
+    }
+
+    #if os(macOS)
+    /// Mac : la présentation s'adapte à la fenêtre pour tout montrer d'un coup (Presentation) ; elle ne défile
+    /// que si même les cartes compactes ne tiennent pas.
+    @ViewBuilder private func listeMac(_ t: CGSize) -> some View {
+        if articles.isEmpty && appli.articles.isEmpty && appli.actualise > 0 {
+            EcranChargement(texte: "Chargement de **tes articles**…").frame(maxWidth: .infinity).padding(.top, 60)
+        } else if articles.isEmpty { vide }
+        else {
+            let gs = appli.grouper(articles), enTetes = !appli.groupe.isEmpty
+            let haut: CGFloat = 8, bas: CGFloat = appli.choix != nil ? 110 : 22
+            let texte: CGFloat = articles.contains { $0.vendu } ? 146 : 126
+            let p = Presentation.choisir(gs.map(\.articles.count), enTetes: enTetes, t.width - 2 * marge, t.height - haut - bas, texte: texte)
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: appli.affichage == "liste" ? 8 : Presentation.espace) {
+                    ForEach(gs) { g in
+                        Section {
+                            if appli.affichage == "liste" {
+                                ForEach(g.articles) { a in LigneArticle(appli: appli, article: a, choix: appli.choix) }
+                            } else { RangeesArticles(appli: appli, articles: g.articles, presentation: p) }
+                        } header: { enteteGroupe(g) }
+                    }
+                }.padding(.horizontal, marge).padding(.top, haut).padding(.bottom, bas)
+            }
+        }
+    }
+    #endif
 
     /// Trier, Grouper, la présentation, Composer un lot (en-tête du Mac, bande qui défile sur iPhone), et Actualiser sur iPhone.
     @ViewBuilder private var commandes: some View {
@@ -327,9 +374,13 @@ struct Grille: View {
         } label: { Label(appli.groupe.isEmpty ? "Grouper" : "Groupés", systemImage: "square.stack.3d.up") }
         .menuStyle(.button).boutonVerre().fixedSize().help("Grouper les articles par support, catégorie, statut ou rareté")
         Pastilles($appli.affichage, symboles: [("tuiles", "square.grid.2x2", "En tuiles"), ("liste", "list.bullet", "En liste")])
+        #if os(macOS)
+        Button { appli.commencerChoix() } label: { Label("Composer un lot", systemImage: "shippingbox") }.boutonVerre().disabled(appli.choix != nil)
+        #else
         if !(filtre == nil || filtre == "en_vente") || appli.articles.filter({ appli.libre($0) && $0.statut != "retire" }).count < 2 {
             Button { appli.commencerChoix() } label: { Label("Composer un lot", systemImage: "shippingbox") }.boutonVerre().disabled(appli.choix != nil)
         }
+        #endif
         #if os(iOS)
         // Sur Mac, le ↻ de la barre de la fenêtre (⌘R) fait déjà tout actualiser et tourne pendant l'actualisation :
         // pas de second bouton ici. Sur iPhone, il n'y a pas cette barre, on le garde.
@@ -338,13 +389,7 @@ struct Grille: View {
         #endif
     }
 
-    /// Carte avec ce qu'elle affiche déjà calculé : elle n'observe plus toute l'app, et n'est redessinée que si
-    /// son article, son lot ou la composition d'un lot changent (pas à chaque petit changement ailleurs).
-    private func carte(_ a: Article) -> some View {
-        let m = a.estLot ? appli.membres(a) : []
-        return CarteArticle(appli: appli, article: a, choix: appli.choix, lotsActifs: appli.lotsActifs(a).map(\.titre),
-                            nbMembres: m.count, sommeMembres: m.reduce(0) { $0 + ($1.valeur ?? 0) })
-    }
+    private func carte(_ a: Article) -> some View { appli.carte(a) }
     @ViewBuilder private func enteteGroupe(_ g: GroupeArticles) -> some View {
         if !g.nom.isEmpty {
             let tot = g.articles.reduce(0) { $0 + ($1.prixAffiche ?? 0) }
@@ -374,6 +419,10 @@ struct CarteArticle: View {
     let lotsActifs: [String]       // titres des lots où l'article est proposé
     let nbMembres: Int
     let sommeMembres: Double
+    /// Mac : hauteur de la photo calculée pour que tout tienne à l'écran (nil : photo carrée).
+    var hauteurPhoto: CGFloat? = nil
+    /// Carte compacte : petite photo à gauche, texte à droite (accueil et longues listes du Mac).
+    var compacte = false
     @State private var survol = false
 
     private var choisi: Bool { choix?.contains(article.id) ?? false }
@@ -387,9 +436,8 @@ struct CarteArticle: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            image
-            texte
+        Group {
+            if compacte { corpsCompact } else { VStack(alignment: .leading, spacing: 0) { image; texte } }
         }
         .background(teinte?.fond ?? Color.rrCarte)
         .background(Color.rrCarte)
@@ -435,8 +483,43 @@ struct CarteArticle: View {
         }
     }
 
+    private var corpsCompact: some View {
+        HStack(spacing: 14) {
+            Vignette(article: article).frame(width: 80, height: 80)
+                .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Color.rrTrait, lineWidth: 1))
+                .overlay(alignment: .bottomLeading) { Sites(article: article, appli: appli).scaleEffect(0.82, anchor: .bottomLeading).padding(5) }
+                .overlay(alignment: .topTrailing) { PastilleMessages(m: appli.messagerie, id: article.id).offset(x: 9, y: -7) }
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(alignment: .top, spacing: 6) {
+                    Text(article.titre).font(.system(size: 14, weight: .bold, design: .rounded)).lineLimit(1)
+                    Spacer(minLength: 0)
+                    if choix != nil, !article.estLot {
+                        Image(systemName: choisi ? "checkmark.circle.fill" : "circle").font(.system(size: 18, weight: .semibold)).foregroundStyle(Color.rrAccent)
+                    } else if article.estLot { PastilleLot(n: nbMembres) }
+                }
+                HStack(spacing: 8) {
+                    Text(sousTitre.isEmpty ? " " : sousTitre).font(.caption).foregroundStyle(Color.rrDoux).lineLimit(1).truncationMode(.tail)
+                    Spacer(minLength: 0)
+                    StatsCarte(article: article).lineLimit(1).fixedSize()
+                }
+                Spacer(minLength: 0)
+                HStack(spacing: 6) {
+                    PrixEnPlace(appli: appli, article: article, actif: choix == nil, taille: 17)
+                    Spacer(minLength: 4)
+                    if choix == nil { BoutonStatut(appli: appli, article: article) }
+                }
+            }.padding(.vertical, 1)
+        }
+        .padding(12).frame(height: 104)
+    }
+
+    @ViewBuilder private var cadrePhoto: some View {
+        if let h = hauteurPhoto { Color.clear.frame(maxWidth: .infinity).frame(height: h) }
+        else { Color.clear.aspectRatio(1, contentMode: .fit) }
+    }
     private var image: some View {
-        Color.clear.aspectRatio(1, contentMode: .fit)
+        cadrePhoto
             .overlay { Vignette(article: article) }
             .clipped()
             .overlay(alignment: .topLeading) { etiquetteHaut.padding(10) }
@@ -582,12 +665,13 @@ struct PrixEnPlace: View {
     let appli: Appli
     let article: Article
     let actif: Bool
+    var taille: CGFloat = 20
     @State private var edition = false
     @State private var texte = ""
     @State private var provisoire: Double?? = nil   // nouveau prix montré pendant l'enregistrement
     @FocusState private var focus: Bool
 
-    private let police = Font.system(size: 20, weight: .heavy, design: .rounded).monospacedDigit()
+    private var police: Font { .system(size: taille, weight: .heavy, design: .rounded).monospacedDigit() }
 
     var body: some View {
         if edition {
