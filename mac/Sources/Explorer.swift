@@ -290,6 +290,8 @@ struct Heros: View {
     let avecIdee: Bool
     let marge: CGFloat
     let ouvrir: (String?) -> Void
+    /// Les flèches près du bord, puis de l'air avant le texte : jamais collées l'une à l'autre.
+    private static let bordFleche: CGFloat = 12, fleche: CGFloat = 30, retrait: CGFloat = bordFleche + fleche + 24
     @State private var courante: String? = nil
     @State private var survol = false
     @State private var lotsAEffacer = false
@@ -359,7 +361,7 @@ struct Heros: View {
                     fleche("chevron.left", "Précédent") { aller(l, i - 1) }
                     Spacer()
                     fleche("chevron.right", "Suivant") { aller(l, i + 1) }
-                }.padding(.horizontal, marge + 12).transition(.opacity)
+                }.padding(.horizontal, marge + Self.bordFleche).transition(.opacity)
             }
         }
         .onHover { h in withAnimation(.easeOut(duration: 0.15)) { survol = h } }
@@ -395,7 +397,7 @@ struct Heros: View {
                 Spacer(minLength: 0)
                 decor(d, h)
             }
-            .padding(.leading, 44).padding(.trailing, 30).frame(maxWidth: .infinity)
+            .padding(.leading, Self.retrait).padding(.trailing, Self.retrait - 10).frame(maxWidth: .infinity)
         }
         .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
     }
@@ -443,7 +445,7 @@ struct Heros: View {
     private func fleche(_ symbole: String, _ aide: String, _ action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: symbole).font(.system(size: 13, weight: .bold)).foregroundStyle(Color(nsColor: NSColor(hex: 0x1F1235)))
-                .frame(width: 30, height: 30).background(Color.white.opacity(0.92), in: Circle()).contentShape(Circle())
+                .frame(width: Self.fleche, height: Self.fleche).background(Color.white.opacity(0.92), in: Circle()).contentShape(Circle())
         }.buttonStyle(.plain).help(aide)
     }
 }
