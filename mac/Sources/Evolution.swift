@@ -71,6 +71,13 @@ struct CarteEvolution: View {
         return min(voulu, fin.addingTimeInterval(-86400))   // au moins un jour de large
     }
 
+    /// Quatre dates au plus sous les courbes, à midi comme les relevés, en partant du dernier jour.
+    private var joursReperes: [Date] {
+        let largeur = fin.timeIntervalSince(debut) / 86400, pas = max(1, Int((largeur / 4).rounded(.up)))
+        return (0..<4).compactMap { Calendar.current.date(byAdding: .day, value: -$0 * pas, to: fin) }
+            .filter { $0.timeIntervalSince(debut) / 86400 >= largeur * 0.05 }
+    }
+
     private func series(_ lire: (StatsSite.Jour) -> Int?) -> [SerieEvolution] {
         Plateforme.allCases.compactMap { p in
             let l = (article.stats[p.rawValue]?.hist ?? []).compactMap { h -> PointEvolution? in
@@ -189,9 +196,9 @@ struct CarteEvolution: View {
         }
         .chartXAxis {
             if dates {
-                AxisMarks(values: .automatic(desiredCount: 4)) { v in
-                    AxisValueLabel(anchor: .top) {   // centrée sous son jour
-                        if let d = v.as(Date.self) { Text(CarteEvolution.texte(d, "d MMM")).font(.caption2).foregroundStyle(Color.rrDoux) }
+                AxisMarks(values: joursReperes) { v in
+                    AxisValueLabel(horizontalSpacing: 0) {   // largeur 1 : le texte dépasse autant à gauche qu'à droite, donc centré sous son jour
+                        if let d = v.as(Date.self) { Text(CarteEvolution.texte(d, "d MMM")).font(.caption2).foregroundStyle(Color.rrDoux).fixedSize().frame(width: 1) }
                     }
                 }
             }
