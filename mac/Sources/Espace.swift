@@ -156,22 +156,26 @@ struct Trophees: View {
                 // Si ça déborde en hauteur, autant de colonnes que possible (la dernière rangée reste centrée).
                 let c = CGFloat(Equilibre.rangees([tf.count], bien)) * 204 > g.size.height ? max(bien, min(tf.count, Equilibre.maximum(w, mini: Trophees.largeurMin, espace: espace))) : bien
                 let largeur = min(300, Equilibre.largeur(w, c, espace: espace))
+                let serre = Trophees.serrees && CGFloat(Equilibre.rangees([tf.count], c)) * 204 > g.size.height
                 ScrollView {
-                    VStack(spacing: espace) {
+                    VStack(spacing: serre ? 10 : espace) {
                         ForEach(Rangee.decouper(tf, c)) { r in
                             HStack(alignment: .top, spacing: espace) {
-                                ForEach(r.elements) { t in CarteTrophee(t: t, rang: tf.firstIndex { $0.nom == t.nom } ?? 0).frame(width: largeur) }
+                                ForEach(r.elements) { t in CarteTrophee(t: t, rang: tf.firstIndex { $0.nom == t.nom } ?? 0, compacte: serre).frame(width: largeur) }
                             }.frame(maxWidth: .infinity)
                         }
-                    }.padding(.horizontal, marge).padding(.top, 12).padding(.bottom, 22)
+                    }.padding(.horizontal, marge).padding(.top, serre ? 8 : 12).padding(.bottom, serre ? 12 : 22)
                 }
             }.id(famille)
         }
     }
     #if os(iOS)
     private let marge: CGFloat = 16
+    private static let serrees = false
     #else
     private let marge: CGFloat = 28
+    /// Mac, petite fenêtre : cartes basses plutôt que défiler.
+    private static let serrees = true
     #endif
     private func puces(_ l: [T], courtes: Bool) -> some View {
         HStack(spacing: courtes ? 4 : 6) { ForEach(Trophees.familles, id: \.self) { f in puce(f, l.filter { $0.groupe == f.nom }, courte: courtes) } }
@@ -199,6 +203,8 @@ struct Trophees: View {
 /// « Réduire les animations » (Réglages Système › Accessibilité) : tout s'affiche directement, sans mouvement.
 struct CarteTrophee: View {
     let t: Trophees.T; let rang: Int
+    /// Carte basse : l'icône à côté du nom, la progression à côté de la barre.
+    var compacte = false
     @Environment(\.accessibilityReduceMotion) private var sansMouvement
     @State private var visible = false
     @State private var rempli = 0.0
@@ -207,30 +213,34 @@ struct CarteTrophee: View {
     @State private var rebond = false
     /// Une couleur par trophée, à tour de rôle.
     private var teinte: Teinte { Teinte.allCases[rang % Teinte.allCases.count] }
+    private var progres: some View { Text("\(t.val) / \(t.max)").font(.caption.monospacedDigit()).foregroundStyle(Color.rrDoux).fixedSize() }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                Text(t.ico).font(.system(size: 34)).opacity(t.ok ? 1 : 0.55)
+        VStack(alignment: .leading, spacing: compacte ? 5 : 8) {
+            HStack(spacing: 8) {
+                Text(t.ico).font(.system(size: compacte ? 24 : 34)).opacity(t.ok ? 1 : 0.55)
                     .scaleEffect(rebond ? 1.18 : 1).rotationEffect(.degrees(rebond ? -8 : 0))
-                Spacer()
+                if compacte { Text(t.nom).font(.system(size: 12, weight: .bold)).lineLimit(2).minimumScaleFactor(0.85) }
+                Spacer(minLength: 0)
                 if t.ok {
                     Image(systemName: "checkmark.seal.fill").foregroundStyle(teinte.vif).font(.title3)
                         .scaleEffect(visible ? 1 : 0.2).opacity(visible ? 1 : 0)
                 }
-            }
-            Text(t.nom).font(.headline)
-            Text(t.desc).font(.callout).foregroundStyle(Color.rrDoux).lineLimit(2, reservesSpace: true)
-            GeometryReader { g in
+            }.frame(height: compacte ? 30 : nil)
+            if !compacte { Text(t.nom).font(.headline) }
+            Text(t.desc).font(compacte ? .system(size: 11) : .callout).foregroundStyle(Color.rrDoux).lineLimit(2, reservesSpace: true).minimumScaleFactor(0.85)
+            HStack(spacing: 8) { GeometryReader { g in
                 ZStack(alignment: .leading) {
                     Capsule().fill(Color.rrTrait)
                     Capsule().fill(t.ok ? teinte.vif : Color.rrDoux)
                         .frame(width: max(t.val > 0 ? 6 : 0, g.size.width * rempli))
                 }
             }.frame(height: 6)
-            Text("\(t.val) / \(t.max)").font(.caption.monospacedDigit()).foregroundStyle(Color.rrDoux)
+                if compacte { progres }
+            }
+            if !compacte { progres }
         }
-        .padding(16)
+        .padding(compacte ? 11 : 16)
         .overlay {
             // Éclat : un reflet doré qui traverse la carte de temps en temps.
             if t.ok && !sansMouvement {

@@ -389,9 +389,14 @@ struct MessagesFiche: View {
                     .padding(.horizontal, 16).padding(.vertical, 14)
                     .animation(sansMouvement ? nil : .spring(response: 0.35, dampingFraction: 0.85), value: m.fil.messages.count)
                 }
+                .modifier(OuvrirEnBas())
                 .frame(minHeight: basse ? 60 : 100, maxHeight: .infinity)
                 .onChange(of: m.fil.messages.count) { _ in if let d = m.fil.messages.last { withAnimation { p.scrollTo(d.id, anchor: .bottom) } } }
-                .onAppear { if let d = m.fil.messages.last { p.scrollTo(d.id, anchor: .bottom) } }
+                .onAppear {
+                    if let d = m.fil.messages.last { p.scrollTo(d.id, anchor: .bottom) }
+                    // Une fois la hauteur connue (petite fenêtre) : le dernier message reste visible.
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { if let d = m.fil.messages.last { p.scrollTo(d.id, anchor: .bottom) } }
+                }
             }
             .background(LinearGradient(colors: [Color.rrAccent.opacity(0.05), .clear], startPoint: .top, endPoint: .bottom))
             if m.ouverteBloquee {
@@ -545,14 +550,8 @@ struct MessagesFiche: View {
         #if os(macOS)
         if basse {
             // Fenêtre basse : les titres seulement, côte à côte ; la conversation garde la hauteur.
-            HStack(spacing: 6) {
-                ForEach(m.reponses) { r in
-                    bouton(r, 14) { choisie in
-                        Text(r.titre.isEmpty ? "Réponse" : r.titre).font(.caption.weight(.heavy)).foregroundStyle(choisie ? Color.white : Color.rrAccent)
-                            .lineLimit(1).minimumScaleFactor(0.8).padding(.horizontal, 8).frame(maxWidth: .infinity).frame(height: 28)
-                    }.help(r.texte)
-                }
-            }
+            // Titres entiers si la place le permet, sinon largeurs égales.
+            ViewThatFits(in: .horizontal) { titresReponses(entiers: true); titresReponses(entiers: false) }
         } else { VStack(spacing: 5) {
             ForEach(m.reponses) { r in
                 bouton(r, 11) { choisie in
@@ -579,6 +578,20 @@ struct MessagesFiche: View {
         }
         #endif
     }
+
+    #if os(macOS)
+    private func titresReponses(entiers: Bool) -> some View {
+        HStack(spacing: 6) {
+            ForEach(m.reponses) { r in
+                bouton(r, 14) { choisie in
+                    Text(r.titre.isEmpty ? "Réponse" : r.titre).font(.caption.weight(.heavy)).foregroundStyle(choisie ? Color.white : Color.rrAccent)
+                        .lineLimit(1).minimumScaleFactor(0.8).fixedSize(horizontal: entiers, vertical: false)
+                        .padding(.horizontal, entiers ? 10 : 8).frame(maxWidth: entiers ? nil : .infinity).frame(height: 28)
+                }.help(r.texte)
+            }
+        }.frame(maxWidth: entiers ? nil : .infinity, alignment: .leading)
+    }
+    #endif
 
     private var redaction: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -626,5 +639,12 @@ struct MessagesFiche: View {
         .padding(14)
         .background(Color.rrCarte)
         .overlay(alignment: .top) { Rectangle().fill(Color.rrTrait).frame(height: 1) }
+    }
+}
+
+/// Une conversation s'ouvre sur son dernier message.
+private struct OuvrirEnBas: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(macOS 14.0, iOS 17.0, *) { content.defaultScrollAnchor(.bottom) } else { content }
     }
 }
