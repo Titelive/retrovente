@@ -702,7 +702,7 @@ const ETAT_SEUL = "Décris l'état réel (usure, rayures, coins, défauts, prés
 const carte0 = (v) => v.categorie === "cartes";
 // Une photo montre l'objet vendu : une partie d'une autre couleur ou d'une autre matière (le dessus rouge d'un Expansion Pak,
 // le capot d'une console) en fait partie. L'IA écrivait « support rouge perforé, pas le Memory Expansion Pak ».
-const UNE_PIECE = "Tout ce que la photo montre de l'objet en fait partie, même une partie d'une autre couleur ou d'une autre matière (le dessus rouge d'un Expansion Pak, le capot d'une console, une trappe) : ne dis jamais qu'une partie « n'est pas » l'objet ni que la photo montre autre chose ; décris seulement la partie montrée et son état. Une étiquette, c'est un autocollant imprimé réellement collé : un texte ou un logo moulé ou gravé dans le plastique n'en est pas une, et si tu n'en vois pas, n'en parle pas.";
+const UNE_PIECE = "Une tranche (bord étroit) se dit toujours « Tranche gauche » ou « Tranche droite », jamais « Côté » : l'objet vu de face, à l'endroit (inscriptions ou étiquette vers soi, lisibles), la tranche gauche est celle de gauche ; si l'objet est tenu à l'envers sur la photo (le haut en bas), inverse. Sur une cartouche ou un accessoire de console posé à plat, « Tranche du haut » et « Tranche du bas » existent aussi. " + "Tout ce que la photo montre de l'objet en fait partie, même une partie d'une autre couleur ou d'une autre matière (le dessus rouge d'un Expansion Pak, le capot d'une console, une trappe) : ne dis jamais qu'une partie « n'est pas » l'objet ni que la photo montre autre chose ; décris seulement la partie montrée et son état. Une étiquette, c'est un autocollant imprimé réellement collé : un texte ou un logo moulé ou gravé dans le plastique n'en est pas une, et si tu n'en vois pas, n'en parle pas.";
 /* Filet de sécurité sur une légende : retire ce qui nie l'objet (« pas le Memory Expansion Pak », « ne fait pas partie »),
    l'étiquette d'un objet qui n'en a pas, et « sans jaunissement ». S'il ne reste que la vue, on garde la vue seule. */
 const NIE_OBJET = /(?:^|\s)(?:pas\s+(?:le|la|les)\s|pas\s+l'|n'est\s+pas\s+(?:le|la|l'|un|une|celui|celle)|ne\s+(?:fait|font)\s+pas\s+partie|autre\s+objet|objet\s+différent)/i;
@@ -716,17 +716,27 @@ function vueExpansionPak(vue, corps) {
   if (/inscription|texte|logo|r[ée]f[ée]rence|[ée]tiquette|nintendo/i.test(corps)) return "Face avant";
   return vue;
 }
+/* Une seule tranche nommée (« Tranche droite ») et une autre légendée « Tranche » tout court : c'est l'autre côté. */
+export function tranchesOpposees(legendes) {
+  const l = [...legendes], vue = (x) => String(x || "").split(" : ")[0].trim().toLowerCase();
+  const nues = l.map((x, i) => (vue(x) === "tranche" ? i : -1)).filter((i) => i >= 0);
+  const g = l.some((x) => vue(x) === "tranche gauche"), d = l.some((x) => vue(x) === "tranche droite");
+  if (nues.length === 1 && g !== d) l[nues[0]] = l[nues[0]].replace(/^Tranche/i, g ? "Tranche droite" : "Tranche gauche");
+  return l;
+}
 export function legendeSure(l, v = {}) {
   const t0 = String(l || "").trim();
   if (!t0) return t0;
   const i0 = t0.indexOf(" : ");
   const t = i0 >= 0 && EXPANSION_PAK.test(String(v.titre || "")) ? vueExpansionPak(t0.slice(0, i0), t0.slice(i0 + 3)) + t0.slice(i0) : t0;
-  const i = t.indexOf(" : "), vue = i >= 0 ? t.slice(0, i) : "", corps = i >= 0 ? t.slice(i + 3) : t;
+  // on dit « tranche », pas « côté » (« Côté gauche » → « Tranche gauche »)
+  const t1 = t.replace(/^(?:vue de\s+|vue\s+)?c[ôo]t[ée](s?)(\s+(?:gauche|droit|du haut|du bas))?(?=\s|$|,)/i, (_, pl, cote) => "Tranche" + (pl ? "s" : "") + (cote ? cote.replace(/droit$/i, "droite") : ""));
+  const i = t1.indexOf(" : "), vue = i >= 0 ? t1.slice(0, i) : "", corps = i >= 0 ? t1.slice(i + 3) : t1;
   const sansEtiq = etiquetteImpossible(v);
   const parts = corps.split(/\s*,\s*/);
   if (parts.some((x) => NIE_OBJET.test(x))) return vue || "";
   const garde = parts.filter((x) => x && !(sansEtiq && /[ée]tiquette/i.test(x)) && !/(?:sans|aucun|aucune|pas de|non)\s+(?:trace\s+de\s+)?jaun/i.test(x));
-  if (garde.length === parts.length) return t;
+  if (garde.length === parts.length) return t1;
   const c = garde.join(", ");
   return vue ? (c ? vue + " : " + c : vue) : c.charAt(0).toUpperCase() + c.slice(1);
 }
@@ -786,7 +796,7 @@ export async function legender(photos, v = {}, trace = null, progres = () => {})
   const vues = objet ? "« Vue de face », « Dos », « Boîtier de charge ouvert », « Écouteurs », « Coussinets », « Arceau », « Écran allumé », « Bracelet », « Connecteur de charge », « Numéro de série masqué », « Boîte d'origine », « Contenu de la boîte », « Accessoires »…"
     : film ? "« Jaquette, face avant », « Dos de la jaquette », « Tranche », « Intérieur du boîtier », « Disque », « Disques », « Steelbook, face avant », « Steelbook, dos », « Fourreau », « Livret », « Contenu du coffret »…"
     : carte ? "« Recto », « Verso », « Coin supérieur gauche », « Bord droit », « Surface holo », « Étiquette de gradation », « Boîtier gradé, dos »…"
-    : v.categorie === "accessoires" || v.categorie === "consoles" ? "« Face avant » = côté avec les inscriptions (nom, logo, références, moulés ou imprimés), « Dos » = côté opposé, « Dessus » = bord du haut, « Dessous », « Connecteur » seulement si les contacts (dorés) se voient, « Tranche » pour un côté étroit, « Boutons », « Câble », « Boîte, face avant », « Notice »…" + (EXPANSION_PAK.test(txt(v.titre, 160)) ? " ; pour l'Expansion Pak : « Face avant » = côté noir avec les inscriptions, « Dessus » = partie rouge, « Dos » = côté avec les grilles de ventilation, « Tranche » = côté étroit tout noir, « Connecteur » = seulement si les contacts dorés du bas se voient" : "")
+    : v.categorie === "accessoires" || v.categorie === "consoles" ? "« Face avant » = côté avec les inscriptions (nom, logo, références, moulés ou imprimés), « Dos » = côté opposé, « Dessus » = bord du haut, « Dessous », « Connecteur » seulement si les contacts (dorés) se voient, « Tranche gauche » ou « Tranche droite » pour un bord étroit (jamais « Côté »), « Boutons », « Câble », « Boîte, face avant », « Notice »…" + (EXPANSION_PAK.test(txt(v.titre, 160)) ? " ; pour l'Expansion Pak : « Face avant » = côté noir avec les inscriptions, « Dessus » = partie rouge, « Dos » = côté avec les grilles de ventilation, « Tranche » = bord étroit tout noir, « Connecteur » = seulement si les contacts dorés du bas se voient" : "")
     : "pour une cartouche (Nintendo 64, Super Nintendo, Game Boy…) : « Face avant » = côté avec la grande étiquette illustrée, « Dos » = côté opposé, « Connecteur », « Tranche », « Dessus » ; pour un jeu en boîtier (Switch, DS, PlayStation, Xbox, GameCube…) : « Jaquette, face avant », « Jaquette, dos », « Tranche gauche », « Tranche droite », « Tranche du haut », « Tranche du bas », « Intérieur du boîtier », « Cartouche » ou « Disque » ; « Boîte, face avant », « Boîte, dos », « Notice »…";
   const defauts = objet ? "rayure sur l'écran ou la coque, trace d'usure, coussinet abîmé ou décollé, bracelet usé, saleté dans les grilles, fissure, bosse…" : film ? "rayure sur le disque, boîtier fendu, jaquette décolorée, steelbook rayé ou cabossé, étiquette de prix…" : carte ? "point blanc sur un bord, coin émoussé, rayure sur l'holo, pli, centrage décalé…" : v.categorie === "accessoires" || v.categorie === "consoles" ? "rayure, fissure, coin abîmé, contacts oxydés, plastique jauni (un gris ou un blanc d'origine qui tire sur le jaune ou le beige, sans que la lumière de la photo l'explique : « plastique légèrement jauni » ou « plastique nettement jauni »)…" : "rayure, étiquette décollée, coin abîmé, plastique jauni (un gris ou un blanc d'origine qui tire sur le jaune ou le beige, sans que la lumière de la photo l'explique : « plastique légèrement jauni » ou « plastique nettement jauni »)…";
   // Une requête par photo (en parallèle) : la légende ne peut pas être attribuée à une autre photo.
@@ -856,6 +866,8 @@ Réponds uniquement par un objet JSON, sans aucun texte avant ni après : ${cart
   // Code : signalé seulement si une photo le montre ; un code gratté sur une photo l'emporte (déjà utilisé).
   const codes = out.map((x) => x.code || "aucun");
   const code = codes.includes("utilise") ? "utilise" : codes.includes("intact") ? "non_utilise" : "";
+  const legs = tranchesOpposees(out.map((x) => x.legende));
+  out.forEach((x, k) => { x.legende = legs[k]; });
   return { legendes: out.map((x) => x.legende), jaunis: out.map((x) => x.jauni), erreurs: out.map((x) => x.erreur), code, defauts: vus, etatMax };
 }
 
