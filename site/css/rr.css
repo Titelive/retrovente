@@ -1,5 +1,5 @@
 /* RetroRevente : charte « Macaron soleil ». Vert anis #FF7A45, noir doux #0C1512, blanc.
-   Logo : macaron soleil + RETRO en étiquette (Outfit, vectorisé). Texte : Sora (moderne et nette).
+   Logo : icône de l'app (étiquette crème, soleil couchant) + RETRO en étiquette (Outfit, vectorisé). Texte : Sora (moderne et nette).
    Touches rétro : Silkscreen (pixel), à petites doses. */
 :root{
   --anis:#FF7A45;--anis-f:#EF5517;--anis-p:#FFD5C4;--anis-rgb:255,122,69;
@@ -234,9 +234,9 @@ html.cmdk-ouvert{overflow:hidden}
 @media(max-width:360px){.nav-cta-court{padding:10px 11px;font-size:13.5px;white-space:nowrap}.nav-cta-court .i{display:none}}
 html.menu-ouvert{overflow:hidden}
 
-/* logo : le macaron soleil tourne au survol, l'étiquette RETRO garde une lueur néon */
+/* logo : l'icône se penche au survol, l'étiquette RETRO garde une lueur néon */
 .logo-svg .macaron{transform-box:fill-box;transform-origin:50% 50%;transition:transform .6s var(--ease)}
-.logo:hover .logo-svg .macaron,.logo:focus-visible .logo-svg .macaron{transform:rotate(30deg)}
+.logo:hover .logo-svg .macaron,.logo:focus-visible .logo-svg .macaron{transform:rotate(-8deg) scale(1.06)}
 .logo-svg .etiquette{transform-box:fill-box;transform-origin:0% 100%;transition:transform .4s var(--ease);filter:drop-shadow(0 0 3px rgba(var(--anis-rgb),.55))}
 .js .logo-svg .etiquette{animation:etiquette-entree .9s .3s var(--ease) both}
 .logo:hover .logo-svg .etiquette,.logo:focus-visible .logo-svg .etiquette{transform:rotate(-3deg)}
