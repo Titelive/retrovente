@@ -4,7 +4,7 @@ import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { handleApi, HttpError, surveillerNeufs, rattraperPrixFerme, corrigerPhrasesToutesFaites } from "./api.mjs";
+import { handleApi, HttpError, surveillerNeufs, rattraperPrixFerme, corrigerPhrasesToutesFaites, corrigerLegendes } from "./api.mjs";
 import { IaError } from "./ia.mjs";
 import { indiceConnexion } from "./auth.mjs";
 import { rappelsAnnuels } from "./stripe.mjs";
@@ -104,6 +104,8 @@ setTimeout(rappels, 60_000).unref(); setInterval(rappels, 6 * 3600_000).unref();
 try { rattraperPrixFerme(); } catch (e) { console.error("prix non négociable", e.message); }
 // Phrases toutes faites de l'IA (étiquette inventée, « sans jaunissement », doublons) : retirées une fois des fiches non publiées.
 try { corrigerPhrasesToutesFaites(); } catch (e) { console.error("phrases toutes faites", e.message); }
+// Légendes de photos inventées (étiquette, « pas le … », mauvaise face) : corrigées une fois dans les fiches non publiées.
+try { corrigerLegendes(); } catch (e) { console.error("légendes", e.message); }
 const neufs = () => surveillerNeufs().catch((e) => console.error("prix neufs", e.message));
 setTimeout(neufs, 5 * 60_000).unref(); setInterval(neufs, 6 * 3600_000).unref();
 

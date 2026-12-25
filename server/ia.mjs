@@ -700,6 +700,36 @@ const CERTAIN = "Affirme seulement ce que la photo montre avec certitude ; n'emp
 // L'état, pas le design : le décor imprimé d'origine (couleurs, bandeau, logo) n'est ni un défaut ni une particularité.
 const ETAT_SEUL = "Décris l'état réel (usure, rayures, coins, défauts, présence du contenu), jamais le décor d'origine : ne parle ni des couleurs, ni du bandeau, ni des logos imprimés (le bandeau rouge d'une jaquette Switch, par exemple, est normal). Ne dis pas qu'une jaquette est « sous film plastique » : c'est le cas de tous les boîtiers. N'écris « étiquette » que pour un autocollant réellement collé (étiquette d'une cartouche, étiquette de prix) : une jaquette ou un boîtier imprimé n'a pas d'étiquette.";
 const carte0 = (v) => v.categorie === "cartes";
+// Une photo montre l'objet vendu : une partie d'une autre couleur ou d'une autre matière (le dessus rouge d'un Expansion Pak,
+// le capot d'une console) en fait partie. L'IA écrivait « support rouge perforé, pas le Memory Expansion Pak ».
+const UNE_PIECE = "Tout ce que la photo montre de l'objet en fait partie, même une partie d'une autre couleur ou d'une autre matière (le dessus rouge d'un Expansion Pak, le capot d'une console, une trappe) : ne dis jamais qu'une partie « n'est pas » l'objet ni que la photo montre autre chose ; décris seulement la partie montrée et son état. Une étiquette, c'est un autocollant imprimé réellement collé : un texte ou un logo moulé ou gravé dans le plastique n'en est pas une, et si tu n'en vois pas, n'en parle pas.";
+/* Filet de sécurité sur une légende : retire ce qui nie l'objet (« pas le Memory Expansion Pak », « ne fait pas partie »),
+   l'étiquette d'un objet qui n'en a pas, et « sans jaunissement ». S'il ne reste que la vue, on garde la vue seule. */
+const NIE_OBJET = /(?:^|\s)(?:pas\s+(?:le|la|les)\s|pas\s+l'|n'est\s+pas\s+(?:le|la|l'|un|une|celui|celle)|ne\s+(?:fait|font)\s+pas\s+partie|autre\s+objet|objet\s+différent)/i;
+const EXPANSION_PAK = /expansion pak|memory expansion/i;
+// Faces de l'Expansion Pak (d'après le vendeur) : l'avant porte les inscriptions, le haut est la partie rouge, l'arrière les grilles de ventilation.
+function vueExpansionPak(vue, corps) {
+  // « Connecteur » seulement si la légende parle des contacts : sinon c'est un côté (photo d'une tranche prise pour le connecteur)
+  if (/connecteur|contacts?/i.test(vue)) return /contacts?|broches?|dor[ée]|circuit|carte [ée]lectronique/i.test(corps) ? vue : "Tranche";
+  if (/rouge/i.test(corps)) return "Dessus";
+  if (/ventilation|fentes|grilles?|ajour/i.test(corps)) return "Dos";
+  if (/inscription|texte|logo|r[ée]f[ée]rence|[ée]tiquette|nintendo/i.test(corps)) return "Face avant";
+  return vue;
+}
+export function legendeSure(l, v = {}) {
+  const t0 = String(l || "").trim();
+  if (!t0) return t0;
+  const i0 = t0.indexOf(" : ");
+  const t = i0 >= 0 && EXPANSION_PAK.test(String(v.titre || "")) ? vueExpansionPak(t0.slice(0, i0), t0.slice(i0 + 3)) + t0.slice(i0) : t0;
+  const i = t.indexOf(" : "), vue = i >= 0 ? t.slice(0, i) : "", corps = i >= 0 ? t.slice(i + 3) : t;
+  const sansEtiq = etiquetteImpossible(v);
+  const parts = corps.split(/\s*,\s*/);
+  if (parts.some((x) => NIE_OBJET.test(x))) return vue || "";
+  const garde = parts.filter((x) => x && !(sansEtiq && /[ée]tiquette/i.test(x)) && !/(?:sans|aucun|aucune|pas de|non)\s+(?:trace\s+de\s+)?jaun/i.test(x));
+  if (garde.length === parts.length) return t;
+  const c = garde.join(", ");
+  return vue ? (c ? vue + " : " + c : vue) : c.charAt(0).toUpperCase() + c.slice(1);
+}
 // Retire d'une légende les mentions de jaunissement (« plastique légèrement jauni »…), en gardant le reste.
 const sansJauni = (l) => {
   if (!/jaun/i.test(l)) return l;
@@ -736,7 +766,7 @@ async function defautsEnsemble(photos, quoi, film, trace) {
   const n = Math.min(photos.length, 8);
   const o = await claude([...photos.slice(0, n).map(image), { type: "text", text: `Ces ${n} photos (dans l'ordre, numérotées à partir de 1) montrent ${quoi}, vendu d'occasion sur Le Bon Coin. Un acheteur va regarder chaque photo de près : relève TOUS les défauts physiques réels de l'objet, même sur une seule photo, en regardant chaque bord et chaque coin.
 Exemples : plastique transparent du boîtier abîmé ou déchiré (celui qui tient la jaquette), boîtier fendu, cassé ou ergot d'attache cassé, jaquette pliée, froissée, déchirée, gondolée ou tachée, coin écrasé, autocollant ou étiquette de prix collé, reste de colle, ${film ? "disque rayé, steelbook cabossé" : "cartouche ou disque rayé, étiquette de cartouche décollée ou déchirée, contacts oxydés"}, notice abîmée.
-Ne compte PAS le décor d'origine (illustrations, logos, bandeau, texte imprimé, PEGI), ni un reflet, une ombre, la mise au point ou le fond de la photo. ${CERTAIN}
+Ne compte PAS le décor d'origine (illustrations, logos, bandeau, texte imprimé, PEGI), ni un reflet, une ombre, la mise au point ou le fond de la photo. Un trait clair et net le long d'une arête, d'une marche ou d'une rainure moulée du plastique (surtout sur un plastique noir) est un reflet de la lumière sur le relief, pas une rayure : une rayure coupe la surface en travers, sans suivre une forme du moulage. ${CERTAIN}
 Écris chaque défaut avec des mots simples qu'un acheteur comprend tout de suite, sans jargon ni image forte (« plastique abîmé », pas « film déchiré en lambeaux ») ; situe-le par rapport à ce que l'acheteur voit et manipule (« près de l'ouverture de la boîte », « coin en haut à droite », « au dos »), jamais par un terme technique comme « charnière ».
 "gravite" : « leger » pour une petite trace qu'il faut chercher, « marque » pour un défaut qu'on voit tout de suite sur la photo, « grave » pour une casse ou une déchirure qui abîme nettement l'objet.
 Réponds uniquement par un objet JSON : {"defauts": [{"photo": 3, "texte": "plastique abîmé près de l'ouverture de la boîte", "gravite": "marque"}]}, "texte" en 4 à 12 mots en français, sans point final ; {"defauts": []} s'il n'y en a aucun.` }], { max: 1800, timeout: 70000, brut: true, trace, model: process.env.CLAUDE_MODEL_FORT || "claude-sonnet-5-5" });
@@ -756,12 +786,12 @@ export async function legender(photos, v = {}, trace = null, progres = () => {})
   const vues = objet ? "« Vue de face », « Dos », « Boîtier de charge ouvert », « Écouteurs », « Coussinets », « Arceau », « Écran allumé », « Bracelet », « Connecteur de charge », « Numéro de série masqué », « Boîte d'origine », « Contenu de la boîte », « Accessoires »…"
     : film ? "« Jaquette, face avant », « Dos de la jaquette », « Tranche », « Intérieur du boîtier », « Disque », « Disques », « Steelbook, face avant », « Steelbook, dos », « Fourreau », « Livret », « Contenu du coffret »…"
     : carte ? "« Recto », « Verso », « Coin supérieur gauche », « Bord droit », « Surface holo », « Étiquette de gradation », « Boîtier gradé, dos »…"
-    : v.categorie === "accessoires" || v.categorie === "consoles" ? "« Vue de face », « Dos », « Dessus », « Dessous », « Connecteur », « Tranche », « Boutons », « Câble », « Boîte, face avant », « Notice »… (ne parle d'étiquette que si un autocollant est réellement collé : un texte moulé dans le plastique n'en est pas une)"
+    : v.categorie === "accessoires" || v.categorie === "consoles" ? "« Face avant » = côté avec les inscriptions (nom, logo, références, moulés ou imprimés), « Dos » = côté opposé, « Dessus » = bord du haut, « Dessous », « Connecteur » seulement si les contacts (dorés) se voient, « Tranche » pour un côté étroit, « Boutons », « Câble », « Boîte, face avant », « Notice »…" + (EXPANSION_PAK.test(txt(v.titre, 160)) ? " ; pour l'Expansion Pak : « Face avant » = côté noir avec les inscriptions, « Dessus » = partie rouge, « Dos » = côté avec les grilles de ventilation, « Tranche » = côté étroit tout noir, « Connecteur » = seulement si les contacts dorés du bas se voient" : "")
     : "pour une cartouche (Nintendo 64, Super Nintendo, Game Boy…) : « Face avant » = côté avec la grande étiquette illustrée, « Dos » = côté opposé, « Connecteur », « Tranche », « Dessus » ; pour un jeu en boîtier (Switch, DS, PlayStation, Xbox, GameCube…) : « Jaquette, face avant », « Jaquette, dos », « Tranche gauche », « Tranche droite », « Tranche du haut », « Tranche du bas », « Intérieur du boîtier », « Cartouche » ou « Disque » ; « Boîte, face avant », « Boîte, dos », « Notice »…";
-  const defauts = objet ? "rayure sur l'écran ou la coque, trace d'usure, coussinet abîmé ou décollé, bracelet usé, saleté dans les grilles, fissure, bosse…" : film ? "rayure sur le disque, boîtier fendu, jaquette décolorée, steelbook rayé ou cabossé, étiquette de prix…" : carte ? "point blanc sur un bord, coin émoussé, rayure sur l'holo, pli, centrage décalé…" : "rayure, étiquette décollée, coin abîmé, plastique jauni (un gris ou un blanc d'origine qui tire sur le jaune ou le beige, sans que la lumière de la photo l'explique : « plastique légèrement jauni » ou « plastique nettement jauni »)…";
+  const defauts = objet ? "rayure sur l'écran ou la coque, trace d'usure, coussinet abîmé ou décollé, bracelet usé, saleté dans les grilles, fissure, bosse…" : film ? "rayure sur le disque, boîtier fendu, jaquette décolorée, steelbook rayé ou cabossé, étiquette de prix…" : carte ? "point blanc sur un bord, coin émoussé, rayure sur l'holo, pli, centrage décalé…" : v.categorie === "accessoires" || v.categorie === "consoles" ? "rayure, fissure, coin abîmé, contacts oxydés, plastique jauni (un gris ou un blanc d'origine qui tire sur le jaune ou le beige, sans que la lumière de la photo l'explique : « plastique légèrement jauni » ou « plastique nettement jauni »)…" : "rayure, étiquette décollée, coin abîmé, plastique jauni (un gris ou un blanc d'origine qui tire sur le jaune ou le beige, sans que la lumière de la photo l'explique : « plastique légèrement jauni » ou « plastique nettement jauni »)…";
   // Une requête par photo (en parallèle) : la légende ne peut pas être attribuée à une autre photo.
   const une = async (p) => {
-    const o = await claude([image(p), { type: "text", text: `Cette photo montre ${quoi}, vendu d'occasion sur Le Bon Coin. Écris une légende courte en français (12 mots au plus) pour CETTE photo : d'abord la vue montrée, à choisir d'après ce qu'on voit réellement (${vues}), puis « : » et l'état de ce qui est montré, ou le défaut s'il y en a un (${defauts}). ${CERTAIN} ${ETAT_SEUL} Pas de point final.
+    const o = await claude([image(p), { type: "text", text: `Cette photo montre ${quoi}, vendu d'occasion sur Le Bon Coin. Écris une légende courte en français (12 mots au plus) pour CETTE photo : d'abord la vue montrée, à choisir d'après ce qu'on voit réellement (${vues}), puis « : » et l'état de ce qui est montré, ou le défaut s'il y en a un (${defauts}). ${CERTAIN} ${ETAT_SEUL} ${UNE_PIECE} Pas de point final.
 ${carte ? "" : `
 Regarde aussi la couleur du plastique (cartouche, console, manette) : un gris ou un blanc d'origine qui tire sur le jaune, le beige ou l'orangé a jauni avec le temps ; le gris d'origine de la Nintendo 64, de la Super Nintendo ou de la Game Boy est un gris neutre, presque sans couleur. Une lumière chaude ou le reflet du bois, d'un mur ou de la main donne une teinte crème à un plastique sain : ce n'est pas du jaunissement. Réponds « leger » ou « net » seulement si une zone du plastique est nettement plus jaune qu'une autre zone éclairée pareil ; dans le doute, ou si l'objet n'est pas en plastique, « non ». Ne parle pas de jaunissement dans la légende : réponds-le seulement dans "jauni".`}
 ${film || objet ? "" : `
@@ -773,7 +803,7 @@ Réponds uniquement par un objet JSON, sans aucun texte avant ni après : ${cart
     const j = carte ? "non" : parmi((o && o.jauni) || (/"jauni"\s*:\s*"(non|leger|net)"/.exec(brut) || [])[1], ["non", "leger", "net"], /nettement jauni/i.test(leg) ? "net" : /jauni/i.test(leg) ? "leger" : "non");
     // Le jaunissement n'est écrit qu'après l'avis d'ensemble (plus fiable) : on l'ôte de la légende photo par photo.
     const code = parmi((o && o.code) || (/"code"\s*:\s*"(aucun|intact|utilise)"/.exec(brut) || [])[1], ["aucun", "intact", "utilise"], "aucun");
-    return { legende: sansJauni(leg).slice(0, 200), jauni: j, code };
+    return { legende: legendeSure(sansJauni(leg), v).slice(0, 200), jauni: j, code };
   };
   // Deux requêtes à la fois au plus, et jusqu'à 3 essais par photo (limite de débit, service surchargé, réponse vide) :
   // six requêtes simultanées dépassaient la limite de l'API, seule la première photo était décrite.
@@ -1561,7 +1591,7 @@ const ETIQUETTE = /[ée]tiquette/i;
 export const SUR_DISQUE = /playstation|\bps ?[1-5]\b|\bpsx\b|\bps one\b|\bpsp\b|game ?cube|dreamcast|saturn|mega[- ]?cd|sega cd|xbox|\bwii\b|wii u|\b3do\b|neo ?geo cd|pc engine cd/i;
 // Étiquette collée : jamais sur une console, un jeu sur disque ou un Expansion Pak (texte moulé dans le plastique noir) ;
 // un autre accessoire peut en avoir une (Controller Pak, Rumble Pak) : seule une photo ou le vendeur le dit.
-export const etiquetteImpossible = (v = {}) => v.categorie === "consoles" || (v.categorie === "jeux" && SUR_DISQUE.test(String(v.plateforme || ""))) || /expansion pak|memory expansion/i.test(String(v.titre || ""));
+export const etiquetteImpossible = (v = {}) => v.categorie === "consoles" || (v.categorie === "jeux" && SUR_DISQUE.test(String(v.plateforme || ""))) || EXPANSION_PAK.test(String(v.titre || ""));
 export const etiquetteIncertaine = (v = {}) => v.categorie === "accessoires";
 const LIGNE_ORIGINE = /^(?:Jeu|Console|Accessoire|Produit|Cartouche|Disque)\s+d'origine(?:\s*\(pas une copie\))?,?\s+(?:testée?s?\s+et\s+fonctionnel(?:le)?s?|non testée?)\.?$/i;
 const FRAG_ORIGINE = /d'origine(?:\s*\(pas une copie\))?,\s+(?:testée?s?\s+et\s+fonctionnel(?:le)?s?|non testée?)/i;
