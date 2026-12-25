@@ -2023,6 +2023,10 @@
     return !p || p === document.body || (z && p.contains(z)) ? null : p;
   }
   var META = /^(?:\d{1,2}[:h]\d{2}|lu|vu|envoy[ée]|re[çc]u|distribu[ée]|lu à .*|vu à .*|envoy[ée] à .*)$/i;
+  // « Bab a écrit : », « Vous avez écrit : » : étiquettes que Le Bon Coin met avant chaque message pour les lecteurs
+  // d'écran. Seulement si elles sont seules dans leur élément : un vrai message qui contient ces mots est gardé.
+  var ETIQUETTE = /^(?:vous avez|[^:!?\n]{1,40} a) écrit\s*:$/i;
+  function estEtiquette(t) { return ETIQUETTE.test((t || "").normalize("NFC").replace(/\s+/g, " ").trim()); }
   function filActuel() {
     var col = colonneConversation(), cr = col.getBoundingClientRect(), z = zoneMessage(), sugg = blocsSuggestions(col), out = [];
     var pane = paneListe();
@@ -2032,6 +2036,7 @@
       if (!t || !e || !visible(e) || (hote && hote.contains(e))) continue;
       if (z && (z === e || z.contains(e))) continue;
       if (pane && pane.contains(e)) continue;
+      if (estEtiquette(e.textContent)) continue;
       if (e.closest("textarea, [contenteditable]")) continue;
       // Libellé de bouton (« Accepter », « Refuser ») : écarté. Une carte d'offre cliquable, elle, est un vrai message.
       var bt = e.closest("button, [role=button]"); if (bt && (bt.innerText || "").trim().length < 40) continue;
@@ -2068,7 +2073,7 @@
     if (!out.length) {
       var brut = texteConversation().split("[Conversation]\n").pop();
       if (pane) (pane.innerText || "").split("\n").forEach(function (l) { l = norm(l); if (l) lignesListe[l] = 1; });
-      out = brut.split(/\n{2,}/).map(function (p) { return p.split("\n").map(function (l) { return l.trim(); }).filter(function (l) { return l && !lignesListe[norm(l)] && !DATE_ENTREE.test(l); }).join("\n"); })
+      out = brut.split(/\n{2,}/).map(function (p) { return p.split("\n").map(function (l) { return l.trim(); }).filter(function (l) { return l && !lignesListe[norm(l)] && !DATE_ENTREE.test(l) && !estEtiquette(l); }).join("\n"); })
         .filter(function (t) { return t && !FICHE.test(t) && norm(t) !== norm(acheteurLu()); })
         .map(function (t) { return { cote: "lui", texte: t, meta: "" }; });
     }

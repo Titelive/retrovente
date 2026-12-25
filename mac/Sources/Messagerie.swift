@@ -65,6 +65,10 @@ struct MessageLbc: Identifiable, Equatable {
     /// Première ligne d'un message automatique Le Bon Coin (« Offre reçue », « Vendu ! »…) et le reste.
     var titreAuto: String { texte.components(separatedBy: "\n").first ?? texte }
     var corpsAuto: String { texte.components(separatedBy: "\n").dropFirst().joined(separator: "\n") }
+    /// « Bab a écrit : », « Vous avez écrit : » seuls dans leur bulle : étiquettes du Bon Coin pour les lecteurs d'écran, pas des messages.
+    var estEtiquette: Bool {
+        texte.precomposedStringWithCanonicalMapping.range(of: #"^(vous avez|[^:!?\n]{1,40} a) écrit\s*:$"#, options: [.regularExpression, .caseInsensitive]) != nil
+    }
     static let premieresLignesAuto = #"^(offre (reçue|acceptée|refusée|expirée|envoyée)|vendu ?!?|paiement.*|colis.*|votre colis.*|achat.*confirm.*|transaction.*|réservé.*|annonce (désactivée|supprimée|expirée))$"#
 }
 
@@ -88,7 +92,7 @@ struct FilLbc: Equatable {
     /// qu'elles signent (qui devient une carte Le Bon Coin), les heures seules deviennent des séparateurs.
     static func ranger(_ l: [MessageLbc]) -> [MessageLbc] {
         var out: [MessageLbc] = []
-        for var m in l where !m.texte.isEmpty {
+        for var m in l where !m.texte.isEmpty && !m.estEtiquette {
             if m.texte.range(of: #"message automatique"#, options: [.regularExpression, .caseInsensitive]) != nil, m.texte.count < 90, !out.isEmpty {
                 out[out.count - 1].genre = .auto
                 continue
