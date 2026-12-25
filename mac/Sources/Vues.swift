@@ -720,7 +720,7 @@ struct Fiche: View {
                 let centre = l - (photosACote ? photos + espace : 0) - (aCote ? largeurMessages + espace : 0)
                 // La courbe des vues, favoris et prix : sous « Où c'est en vente » s'il y a la place, sinon dans son onglet.
                 let enchere = article.formatEbay == "enchere" && !surEbay && !article.vendu   // ses réglages prennent plus de hauteur
-                let courbeDessous = geo.size.height >= (centre >= 852 ? 590 : enchere ? 850 : 760)
+                let courbeDessous = geo.size.height >= (centre >= 852 ? 590 : enchere ? 900 : 810)
                 let vente: [Onglet] = article.aEvolution && !courbeDessous ? [.vendre, .evolution] : [.vendre]
                 HStack(alignment: .top, spacing: espace) {
                     if photosACote { ScrollView(showsIndicators: false) { galerieDeposable }.frame(width: photos) }
