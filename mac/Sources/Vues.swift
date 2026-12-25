@@ -348,7 +348,7 @@ struct Accueil: View {
             if let id = appli.selection, let a = appli.articles.first(where: { $0.id == id }) {
                 Fiche(appli: appli, article: a, fermer: { appli.selection = nil }).id(id)
             }
-            else if filtre == "@accueil" { AccueilExplorer(appli: appli, messagerie: appli.messagerie, ouvrir: aller) }
+            else if filtre == "@accueil" { vitrine }
             else if filtre == "@trophees" { Trophees(appli: appli) }
             else if filtre == "@bilan" { Bilan(appli: appli) }
             else if filtre == "@compte" { MonCompte(appli: appli) }
@@ -393,6 +393,14 @@ struct Accueil: View {
         .sheet(isPresented: $appli.choixDepot) { ChoixDepot(appli: appli) }
         .onChange(of: appli.compteOuvert) { o in if o { aller("@compte"); appli.compteOuvert = false } }
         .onAppear { if let p = appli.page { filtre = p == "tous" ? nil : Libelles.statuts.contains { $0.0 == p } ? p : "@" + p } }
+    }
+    /// L'accueil façon vitrine n'existe que sur Mac (Explorer.swift) ; l'iPhone a ses propres écrans (Telephone.swift).
+    @ViewBuilder private var vitrine: some View {
+        #if os(macOS)
+        AccueilExplorer(appli: appli, messagerie: appli.messagerie, ouvrir: aller)
+        #else
+        EmptyView()
+        #endif
     }
     /// Change de rubrique : la fiche, la composition d'un lot et la recherche en cours se ferment.
     private func aller(_ id: String?) {
