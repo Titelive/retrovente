@@ -183,6 +183,8 @@ struct MessagesFiche: View {
     let article: Article
     /// Fiche étroite : les messages passent sous la fiche, sur toute la largeur.
     var pleineLargeur = false
+    /// Fenêtre basse : la liste des acheteurs s'efface pendant qu'on lit une conversation, pour garder la réponse à l'écran.
+    var basse = false
     @State private var consigne = ""
     @State private var aSupprimer: ConversationLbc? = nil
     @State private var aBloquer: ConversationLbc? = nil
@@ -242,7 +244,8 @@ struct MessagesFiche: View {
     private var bloc: some View {
         let avis = AvisOffre.pour(liste, appli: appli)
         return VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .center, spacing: 8) {
+            // Fenêtre basse, conversation ouverte : l'onglet dit déjà « Messages ».
+            if !(basse && ouverte != nil) { HStack(alignment: .center, spacing: 8) {
                 Label { Text("Messages").font(.headline) } icon: { Image(systemName: "bubble.left.and.bubble.right.fill").foregroundStyle(Color.rrAccent) }
                 Text("\(liste.count) acheteur\(liste.count > 1 ? "s" : "")").font(.caption.weight(.bold)).foregroundStyle(Color.rrDoux)
                 if nonLus > 0 {
@@ -267,14 +270,15 @@ struct MessagesFiche: View {
                 } label: { Image(systemName: "ellipsis.circle").font(.title3) }
                 .menuStyle(.borderlessButton).fixedSize().help("Relire, conversations masquées, offres écartées")
             }
-            .animation(.spring(response: 0.3, dampingFraction: 0.8), value: nonLus)
+            .animation(.spring(response: 0.3, dampingFraction: 0.8), value: nonLus) }
             if m.etat == .connexion { connexion }
             if liste.isEmpty {
                 Text("**\(ecartees.count) offre\(ecartees.count > 1 ? "s" : "") écartée\(ecartees.count > 1 ? "s" : "")** : réponse automatique envoyée. Elles sont dans le menu **…** ci-dessus.")
                     .font(.callout).foregroundStyle(Color.rrDoux)
             }
             // Beaucoup d'acheteurs : la liste défile dans un cadre, la conversation garde la place.
-            if liste.count > 4 {
+            if basse && ouverte != nil { EmptyView() }
+            else if liste.count > 4 {
                 ScrollView { VStack(spacing: 6) { ForEach(liste) { c in ligne(c, avis: avis[c.cle]) } } }.frame(maxHeight: 250)
             } else {
                 VStack(spacing: 6) { ForEach(liste) { c in ligne(c, avis: avis[c.cle]) } }
@@ -385,9 +389,14 @@ struct MessagesFiche: View {
                     .padding(.horizontal, 16).padding(.vertical, 14)
                     .animation(sansMouvement ? nil : .spring(response: 0.35, dampingFraction: 0.85), value: m.fil.messages.count)
                 }
-                .frame(minHeight: 160, maxHeight: .infinity)
+                .modifier(OuvrirEnBas())
+                .frame(minHeight: basse ? 60 : 100, maxHeight: .infinity)
                 .onChange(of: m.fil.messages.count) { _ in if let d = m.fil.messages.last { withAnimation { p.scrollTo(d.id, anchor: .bottom) } } }
-                .onAppear { if let d = m.fil.messages.last { p.scrollTo(d.id, anchor: .bottom) } }
+                .onAppear {
+                    if let d = m.fil.messages.last { p.scrollTo(d.id, anchor: .bottom) }
+                    // Une fois la hauteur connue (petite fenêtre) : le dernier message reste visible.
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { if let d = m.fil.messages.last { p.scrollTo(d.id, anchor: .bottom) } }
+                }
             }
             .background(LinearGradient(colors: [Color.rrAccent.opacity(0.05), .clear], startPoint: .top, endPoint: .bottom))
             if m.ouverteBloquee {
@@ -525,6 +534,65 @@ struct MessagesFiche: View {
         return PartieLot.dansFil(m.fil, cle: c.cle, lot: a, appli: appli)
     }
 
+    private func bouton<C: View>(_ r: ReponseIA, _ forme: CGFloat, @ViewBuilder _ contenu: @escaping (Bool) -> C) -> some View {
+        let choisie = m.brouillon == r.texte
+        return Button { withAnimation(.easeOut(duration: 0.15)) { m.brouillon = r.texte } } label: {
+            contenu(choisie)
+                .background(RoundedRectangle(cornerRadius: forme, style: .continuous).fill(choisie ? AnyShapeStyle(Color.rrAccent) : AnyShapeStyle(Color.rrCarte)))
+                .overlay(RoundedRectangle(cornerRadius: forme, style: .continuous).strokeBorder(choisie ? Color.clear : Color.rrTrait))
+                .contentShape(RoundedRectangle(cornerRadius: forme, style: .continuous))
+        }.buttonStyle(.plain)
+    }
+
+    /// Mac : une ligne par réponse, toutes visibles sans faire glisser ; un clic la met en entier dans le message.
+    /// iPhone : des cartes qui glissent.
+    @ViewBuilder private var propositions: some View {
+        #if os(macOS)
+        if basse {
+            // Fenêtre basse : les titres seulement, côte à côte ; la conversation garde la hauteur.
+            // Titres entiers si la place le permet, sinon largeurs égales.
+            ViewThatFits(in: .horizontal) { titresReponses(entiers: true); titresReponses(entiers: false) }
+        } else { VStack(spacing: 5) {
+            ForEach(m.reponses) { r in
+                bouton(r, 11) { choisie in
+                    HStack(spacing: 8) {
+                        Text(r.titre.isEmpty ? "Réponse" : r.titre).font(.caption.weight(.heavy)).foregroundStyle(choisie ? Color.white : Color.rrAccent).lineLimit(1).fixedSize()
+                        Text(Messagerie.enGras(r.texte, nom: acheteurOuvert)).font(.caption).foregroundStyle(choisie ? Color.white : Color.rrDoux).lineLimit(1).truncationMode(.tail)
+                        Spacer(minLength: 0)
+                    }.padding(.horizontal, 10).frame(height: 28)
+                }.help(r.texte)
+            }
+        } }
+        #else
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(alignment: .top, spacing: 10) {
+                ForEach(m.reponses) { r in
+                    bouton(r, 14) { choisie in
+                        VStack(alignment: .leading, spacing: 5) {
+                            Text(r.titre.isEmpty ? "Réponse" : r.titre).font(.caption.weight(.heavy)).foregroundStyle(choisie ? Color.white : Color.rrAccent)
+                            Text(Messagerie.enGras(r.texte, nom: acheteurOuvert)).font(.caption).foregroundStyle(choisie ? Color.white.opacity(0.92) : Color.rrDoux).lineLimit(4).multilineTextAlignment(.leading)
+                        }.frame(width: 190, alignment: .leading).padding(10)
+                    }.help("Placer cette réponse dans le message (tu peux la modifier)")
+                }
+            }.padding(.vertical, 2)
+        }
+        #endif
+    }
+
+    #if os(macOS)
+    private func titresReponses(entiers: Bool) -> some View {
+        HStack(spacing: 6) {
+            ForEach(m.reponses) { r in
+                bouton(r, 14) { choisie in
+                    Text(r.titre.isEmpty ? "Réponse" : r.titre).font(.caption.weight(.heavy)).foregroundStyle(choisie ? Color.white : Color.rrAccent)
+                        .lineLimit(1).minimumScaleFactor(0.8).fixedSize(horizontal: entiers, vertical: false)
+                        .padding(.horizontal, entiers ? 10 : 8).frame(maxWidth: entiers ? nil : .infinity).frame(height: 28)
+                }.help(r.texte)
+            }
+        }.frame(maxWidth: entiers ? nil : .infinity, alignment: .leading)
+    }
+    #endif
+
     private var redaction: some View {
         VStack(alignment: .leading, spacing: 10) {
             if let d = demandePartie { CartePartieLot(demande: d, brouillon: $m.brouillon) }
@@ -538,28 +606,11 @@ struct MessagesFiche: View {
             }
             if !m.iaErreur.isEmpty { Text(m.iaErreur).font(.callout).foregroundStyle(Color.rrAlerte) }
             else if m.fil.dernierMoi && m.reponses.isEmpty && !m.iaCharge { Text("Tu as **répondu en dernier** : je te proposerai une réponse **dès que l'acheteur écrit**.").font(.callout).foregroundStyle(Color.rrDoux) }
-            else if !m.resume.isEmpty { Text(Messagerie.enGras(m.resume, nom: acheteurOuvert)).font(.callout).foregroundStyle(Color.rrDoux).lineLimit(2) }
-            if !m.reponses.isEmpty {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(alignment: .top, spacing: 10) {
-                        ForEach(m.reponses) { r in
-                            let choisie = m.brouillon == r.texte
-                            Button { withAnimation(.easeOut(duration: 0.15)) { m.brouillon = r.texte } } label: {
-                                VStack(alignment: .leading, spacing: 5) {
-                                    Text(r.titre.isEmpty ? "Réponse" : r.titre).font(.caption.weight(.heavy)).foregroundStyle(choisie ? Color.white : Color.rrAccent)
-                                    Text(Messagerie.enGras(r.texte, nom: acheteurOuvert)).font(.caption).foregroundStyle(choisie ? Color.white.opacity(0.92) : Color.rrDoux).lineLimit(4).multilineTextAlignment(.leading)
-                                }
-                                .frame(width: 190, alignment: .leading).padding(10)
-                                .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(choisie ? AnyShapeStyle(Color.rrAccent) : AnyShapeStyle(Color.rrCarte)))
-                                .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(choisie ? Color.clear : Color.rrTrait))
-                            }.buttonStyle(.plain).help("Placer cette réponse dans le message (tu peux la modifier)")
-                        }
-                    }.padding(.vertical, 2)
-                }
-            }
+            else if !m.resume.isEmpty && !basse { Text(Messagerie.enGras(m.resume, nom: acheteurOuvert)).font(.callout).foregroundStyle(Color.rrDoux).lineLimit(2) }
+            if !m.reponses.isEmpty { propositions }
             HStack(spacing: 8) {
                 Image(systemName: "wand.and.stars").foregroundStyle(Color.rrAccent)
-                TextField("Dis à l'IA quoi répondre (ex. « propose 40 € »)", text: $consigne).textFieldStyle(.plain)
+                TextField("Ta consigne : « propose 40 € »", text: $consigne).textFieldStyle(.plain)
                     .onSubmit { let c = consigne; consigne = ""; Task { await m.proposer(c) } }
             }
             .padding(.horizontal, 12).padding(.vertical, 8)
@@ -588,5 +639,12 @@ struct MessagesFiche: View {
         .padding(14)
         .background(Color.rrCarte)
         .overlay(alignment: .top) { Rectangle().fill(Color.rrTrait).frame(height: 1) }
+    }
+}
+
+/// Une conversation s'ouvre sur son dernier message.
+private struct OuvrirEnBas: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(macOS 14.0, iOS 17.0, *) { content.defaultScrollAnchor(.bottom) } else { content }
     }
 }

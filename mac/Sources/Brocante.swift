@@ -177,3 +177,22 @@ struct FeuilleConfirmation: View {
         .background(Color.rrFond)
     }
 }
+
+/// Interrupteur aux couleurs de l'app : celui du système est gris quand il est éteint.
+struct InterrupteurCouleur: ToggleStyle {
+    func makeBody(configuration c: Configuration) -> some View {
+        Button { withAnimation(.spring(response: 0.25, dampingFraction: 0.85)) { c.isOn.toggle() } } label: {
+            HStack(spacing: 12) {
+                c.label.multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
+                Capsule().fill(c.isOn ? Teinte.violet.vif : Teinte.violet.pastel)
+                    .overlay(Capsule().strokeBorder(Teinte.violet.vif.opacity(c.isOn ? 0 : 0.55), lineWidth: 1))
+                    .overlay(alignment: c.isOn ? .trailing : .leading) {
+                        Circle().fill(c.isOn ? Teinte.surVif : Teinte.violet.vif).frame(width: 16, height: 16).padding(3)
+                    }
+                    .frame(width: 40, height: 22)
+            }.contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityRepresentation { Toggle(isOn: c.$isOn) { c.label }.toggleStyle(.switch) }
+    }
+}

@@ -196,7 +196,7 @@ struct ReglagesOffres: View {
             Label { Text("Offres trop basses").font(.headline) } icon: { Image(systemName: "hand.raised.slash").foregroundStyle(Color.rrAccent) }
             Toggle(isOn: $actif) {
                 Text("**Réponse automatique** et **refus de l'offre** quand elle est trop basse ou que l'article est en **prix non négociable**, et conversation **rangée à part** dans la fiche de l'article.")
-            }.toggleStyle(.switch).tint(Color.rrAccent)
+            }.toggleStyle(InterrupteurCouleur())
             if actif {
                 Stepper(value: $seuil, in: 1...50) {
                     Text("Offre trop basse : plus de **\(seuil) %** sous le prix affiché")

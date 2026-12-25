@@ -266,7 +266,7 @@ struct StatsCarte: View {
                 if let f = article.favorisTotal { Label(StatsTexte.nombre(f), systemImage: "heart") }
             }
             .labelStyle(StatsLabel())
-            .font(.caption.weight(.semibold).monospacedDigit()).foregroundStyle(.secondary)
+            .font(.caption.weight(.semibold).monospacedDigit()).foregroundStyle(Color.rrDoux)
             .help(aide)
         }
     }

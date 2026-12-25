@@ -25,28 +25,32 @@ struct IconeEtiquette: View, Animatable {
             var ficelle = Path(); ficelle.move(to: CGPoint(x: 262, y: 512))
             ficelle.addCurve(to: CGPoint(x: 205, y: 335), control1: CGPoint(x: 150, y: 520), control2: CGPoint(x: 120, y: 400))
             // Liseré foncé sous la ficelle : elle reste visible sur un fond clair.
-            e.stroke(ficelle, with: .color(Self.c(0x0C1512)), style: StrokeStyle(lineWidth: 22, lineCap: .round))
-            e.stroke(ficelle, with: .color(Self.c(0xF4FBF8)), style: StrokeStyle(lineWidth: 12, lineCap: .round))
+            e.stroke(ficelle, with: .color(Self.c(0x8A1450)), style: StrokeStyle(lineWidth: 22, lineCap: .round))
+            e.stroke(ficelle, with: .color(Self.c(0xFFF4E2)), style: StrokeStyle(lineWidth: 13, lineCap: .round))
             // L'étiquette se balance autour de l'œillet.
             e.translateBy(x: 262, y: 512); e.rotate(by: .degrees(balancement)); e.translateBy(x: -262, y: -512)
             var forme = e
-            forme.addFilter(.shadow(color: .black.opacity(0.4), radius: 16, x: 0, y: 12))
-            forme.fill(Self.etiquette, with: .linearGradient(Gradient(colors: [Self.c(0xFF8F5E), Self.c(0xF2672F)]),
+            forme.addFilter(.shadow(color: Self.c(0x8A1450).opacity(0.4), radius: 16, x: 0, y: 12))
+            forme.fill(Self.etiquette, with: .linearGradient(Gradient(colors: [Self.c(0xFFFDF6), Self.c(0xFFEBCF)]),
                                                              startPoint: CGPoint(x: 470, y: 392), endPoint: CGPoint(x: 470, y: 632)))
+            // Liseré orange et rose : sans lui, l'étiquette crème se perd sur un fond clair.
+            e.stroke(Self.etiquette, with: .linearGradient(Gradient(colors: [Self.c(0xFF8A2B), Self.c(0xF23D84)]),
+                                                           startPoint: CGPoint(x: 470, y: 392), endPoint: CGPoint(x: 470, y: 632)), lineWidth: 16)
             // Œillet
             let oeil = Path(ellipseIn: CGRect(x: 238, y: 488, width: 48, height: 48))
-            e.fill(oeil, with: .color(Self.c(0x0C1512)))
-            e.stroke(oeil, with: .color(Self.c(0xFFD9C7)), lineWidth: 6)
-            // Soleil couchant : bandes horizontales (contre-rotation de l'inclinaison).
-            let cx: CGFloat = 530, r: CGFloat = 86
+            e.fill(oeil, with: .color(Self.c(0x8A1450)))
+            e.stroke(oeil, with: .color(Self.c(0xFFF3A3)), lineWidth: 7)
+            // Soleil couchant jaune et rose : bandes crème horizontales (contre-rotation de l'inclinaison).
+            let cx: CGFloat = 530, r: CGFloat = 92
             var sol = e
             sol.translateBy(x: cx, y: 512); sol.rotate(by: .degrees(32)); sol.translateBy(x: -cx, y: -512)
             let disque = Path(ellipseIn: CGRect(x: cx - r, y: 512 - r, width: 2 * r, height: 2 * r))
             sol.clip(to: disque)
-            sol.fill(disque, with: .color(.white))
+            sol.fill(disque, with: .linearGradient(Gradient(colors: [Self.c(0xFFC928), Self.c(0xFF4F8B)]),
+                                                   startPoint: CGPoint(x: cx, y: 512 - r), endPoint: CGPoint(x: cx, y: 512 + r)))
             var y = 512 + r * 0.12, h = r * 0.08
             for _ in 0..<4 {
-                sol.fill(Path(CGRect(x: cx - r - 5, y: y, width: 2 * r + 10, height: h)), with: .color(Self.c(0x0C1512)))
+                sol.fill(Path(CGRect(x: cx - r - 5, y: y, width: 2 * r + 10, height: h)), with: .color(Self.c(0xFFF4E2)))
                 y += h + r * 0.11; h += r * 0.04
             }
         }

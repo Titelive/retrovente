@@ -9,8 +9,8 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 /// Même carte que la fiche (Vente.swift) : mêmes marges, même arrondi, même en-tête, partout dans l'app.
-private func carte<C: View>(_ titre: String, _ symbole: String, @ViewBuilder _ c: () -> C) -> some View {
-    carteFiche(titre, symbole, c)
+private func carte<C: View>(_ titre: String, _ symbole: String, etire: Bool = false, @ViewBuilder _ c: () -> C) -> some View {
+    carteFiche(titre, symbole, etire: etire, c)
 }
 private func jours(_ a: String, _ b: String) -> Double? {
     let f = ISO8601DateFormatter(); f.formatOptions = [.withFullDate]
@@ -24,10 +24,11 @@ struct Trophees: View {
     #if os(iOS)
     static let largeurMin: CGFloat = 150   // iPhone : deux trophées par ligne
     #else
-    static let largeurMin: CGFloat = 200
+    static let largeurMin: CGFloat = 185
     #endif
     struct T: Identifiable { let groupe, ico, nom, desc: String; let val, max: Int; var id: String { nom }; var ok: Bool { val >= max } }
     @ObservedObject var appli: Appli
+    @State private var famille = Trophees.familles[0]
 
     /// Familles de trophées, dans l'ordre d'affichage (mêmes familles et mêmes symboles que le site).
     struct Famille: Hashable { let nom, symbole: String }
@@ -143,26 +144,58 @@ struct Trophees: View {
         let l = Trophees.liste(appli), n = l.filter { $0.ok }.count
         VStack(spacing: 0) {
             EnTete(titre: "Ta salle des trophées", sousTitre: "\(n) trophée\(n > 1 ? "s" : "") débloqué\(n > 1 ? "s" : "") sur \(l.count)") { EmptyView() }
-            ScrollView {
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: Trophees.largeurMin, maximum: 280), spacing: 16, alignment: .top)], alignment: .leading, spacing: 16) {
-                    ForEach(Trophees.familles, id: \.self) { f in
-                        let tf = l.filter { $0.groupe == f.nom }, k = tf.filter { $0.ok }.count
-                        Section {
-                            ForEach(tf) { t in CarteTrophee(t: t, rang: l.firstIndex { $0.nom == t.nom } ?? 0) }
-                        } header: {
-                            HStack(spacing: 10) {
-                                Image(systemName: f.symbole).foregroundStyle(Color.rrAccent).font(.title3)
-                                Text(f.nom).font(.title3.weight(.semibold))
-                                Spacer()
-                                Text("\(k) / \(tf.count)").font(.callout.monospacedDigit()).foregroundStyle(k == tf.count ? AnyShapeStyle(Color.rrAccent) : AnyShapeStyle(Color.rrDoux))
-                                    .padding(.horizontal, 10).padding(.vertical, 4)
-                                    .background(Capsule().strokeBorder(k == tf.count ? Color.rrAccent : Color.rrTrait))
-                            }.padding(.top, f.nom == Trophees.familles[0].nom ? 0 : 14).padding(.bottom, 2)
+            // Une famille à la fois : ses trophées tiennent à l'écran, au lieu d'une longue page.
+            ViewThatFits(in: .horizontal) {
+                puces(l, courtes: false)
+                puces(l, courtes: true)
+                ScrollView(.horizontal, showsIndicators: false) { puces(l, courtes: false) }
+            }.frame(maxWidth: .infinity, alignment: .leading)
+            GeometryReader { g in
+                let tf = l.filter { $0.groupe == famille.nom }, espace: CGFloat = 14, w = g.size.width - 2 * marge
+                let bien = Equilibre.colonnes(tf.count, w, mini: Trophees.largeurMin, espace: espace)
+                // Si ça déborde en hauteur, autant de colonnes que possible (la dernière rangée reste centrée).
+                let c = CGFloat(Equilibre.rangees([tf.count], bien)) * 204 > g.size.height ? max(bien, min(tf.count, Equilibre.maximum(w, mini: Trophees.largeurMin, espace: espace))) : bien
+                let largeur = min(300, Equilibre.largeur(w, c, espace: espace))
+                let serre = Trophees.serrees && CGFloat(Equilibre.rangees([tf.count], c)) * 204 > g.size.height
+                ScrollView {
+                    VStack(spacing: serre ? 10 : espace) {
+                        ForEach(Rangee.decouper(tf, c)) { r in
+                            HStack(alignment: .top, spacing: espace) {
+                                ForEach(r.elements) { t in CarteTrophee(t: t, rang: tf.firstIndex { $0.nom == t.nom } ?? 0, compacte: serre).frame(width: largeur) }
+                            }.frame(maxWidth: .infinity)
                         }
-                    }
-                }.padding(22)
-            }
+                    }.padding(.horizontal, marge).padding(.top, serre ? 8 : 12).padding(.bottom, serre ? 12 : 22)
+                }
+            }.id(famille)
         }
+    }
+    #if os(iOS)
+    private let marge: CGFloat = 16
+    private static let serrees = false
+    #else
+    private let marge: CGFloat = 28
+    /// Mac, petite fenêtre : cartes basses plutôt que défiler.
+    private static let serrees = true
+    #endif
+    private func puces(_ l: [T], courtes: Bool) -> some View {
+        HStack(spacing: courtes ? 4 : 6) { ForEach(Trophees.familles, id: \.self) { f in puce(f, l.filter { $0.groupe == f.nom }, courte: courtes) } }
+            .padding(.horizontal, marge).padding(.vertical, 4)
+    }
+    /// `courte` : le nom seul, pour que toutes les familles tiennent dans une petite fenêtre.
+    private func puce(_ f: Famille, _ tf: [T], courte: Bool) -> some View {
+        let choisie = f == famille, k = tf.filter { $0.ok }.count
+        return Button { famille = f } label: {
+            HStack(spacing: 7) {
+                if !courte { Image(systemName: f.symbole).font(.system(size: 12, weight: .bold)).foregroundStyle(choisie ? Teinte.surVif : Color.rrAccent) }
+                Text(f.nom).lineLimit(1).fixedSize().font(.system(size: courte ? 12 : 13, weight: .bold, design: .rounded))
+                if !courte { Text("\(k)/\(tf.count)").fixedSize().font(.system(size: 11, weight: .bold, design: .rounded).monospacedDigit()) }
+            }
+            .foregroundStyle(choisie ? Teinte.surVif : Color.rrTexteFort)
+            .padding(.horizontal, courte ? 8 : 10).padding(.vertical, 8)
+            .background(Capsule().fill(choisie ? Teinte.violet.vif : Color.rrCarte))
+            .overlay(Capsule().strokeBorder(choisie ? Color.clear : Color.rrTrait, lineWidth: 1))
+            .contentShape(Capsule())
+        }.buttonStyle(.plain).accessibilityAddTraits(choisie ? .isSelected : [])
     }
 }
 
@@ -170,6 +203,8 @@ struct Trophees: View {
 /// « Réduire les animations » (Réglages Système › Accessibilité) : tout s'affiche directement, sans mouvement.
 struct CarteTrophee: View {
     let t: Trophees.T; let rang: Int
+    /// Carte basse : l'icône à côté du nom, la progression à côté de la barre.
+    var compacte = false
     @Environment(\.accessibilityReduceMotion) private var sansMouvement
     @State private var visible = false
     @State private var rempli = 0.0
@@ -178,30 +213,34 @@ struct CarteTrophee: View {
     @State private var rebond = false
     /// Une couleur par trophée, à tour de rôle.
     private var teinte: Teinte { Teinte.allCases[rang % Teinte.allCases.count] }
+    private var progres: some View { Text("\(t.val) / \(t.max)").font(.caption.monospacedDigit()).foregroundStyle(Color.rrDoux).fixedSize() }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                Text(t.ico).font(.system(size: 34)).opacity(t.ok ? 1 : 0.55)
+        VStack(alignment: .leading, spacing: compacte ? 5 : 8) {
+            HStack(spacing: 8) {
+                Text(t.ico).font(.system(size: compacte ? 24 : 34)).opacity(t.ok ? 1 : 0.55)
                     .scaleEffect(rebond ? 1.18 : 1).rotationEffect(.degrees(rebond ? -8 : 0))
-                Spacer()
+                if compacte { Text(t.nom).font(.system(size: 12, weight: .bold)).lineLimit(2).minimumScaleFactor(0.85) }
+                Spacer(minLength: 0)
                 if t.ok {
                     Image(systemName: "checkmark.seal.fill").foregroundStyle(teinte.vif).font(.title3)
                         .scaleEffect(visible ? 1 : 0.2).opacity(visible ? 1 : 0)
                 }
-            }
-            Text(t.nom).font(.headline)
-            Text(t.desc).font(.callout).foregroundStyle(Color.rrDoux).lineLimit(2, reservesSpace: true)
-            GeometryReader { g in
+            }.frame(height: compacte ? 30 : nil)
+            if !compacte { Text(t.nom).font(.headline) }
+            Text(t.desc).font(compacte ? .system(size: 11) : .callout).foregroundStyle(Color.rrDoux).lineLimit(2, reservesSpace: true).minimumScaleFactor(0.85)
+            HStack(spacing: 8) { GeometryReader { g in
                 ZStack(alignment: .leading) {
                     Capsule().fill(Color.rrTrait)
                     Capsule().fill(t.ok ? teinte.vif : Color.rrDoux)
                         .frame(width: max(t.val > 0 ? 6 : 0, g.size.width * rempli))
                 }
             }.frame(height: 6)
-            Text("\(t.val) / \(t.max)").font(.caption.monospacedDigit()).foregroundStyle(Color.rrDoux)
+                if compacte { progres }
+            }
+            if !compacte { progres }
         }
-        .padding(16)
+        .padding(compacte ? 11 : 16)
         .overlay {
             // Éclat : un reflet doré qui traverse la carte de temps en temps.
             if t.ok && !sansMouvement {
@@ -257,41 +296,61 @@ struct Bilan: View {
         let gros = va.map { $0.prixVente ?? 0 }.max() ?? 0
         let enVente = o.filter { ["en_vente", "reserve"].contains($0.statut) }
         let stock = enVente.reduce(0) { $0 + ($1.prixDemande ?? 0) }
+        let chiffres = RangeeAdaptee(colonnes: 2) {
+            chiffre("Encaissé", Libelles.prix(encaisse), "eurosign", .jaune)
+            chiffre("Net (après frais)", Libelles.prix(net), "banknote", .violet)
+            chiffre("Marge", achats > 0 ? Libelles.prix(net - achats) : "—", "chart.line.uptrend.xyaxis", .bleu)
+            chiffre(stock > 0 ? "En vente · \(Libelles.prix(stock)) demandés" : "En vente", "\(enVente.count) article\(enVente.count > 1 ? "s" : "")", "tag", .vert)
+        }
+        let fiscal = carte("Seuil fiscal \(an)", "building.columns") {
+            if appli.profil.fiscal {
+                jauge("Ventes", Double(va.count), 30, { String(Int($0)) })
+                jauge("Montant", mt, 2000, { Libelles.prix($0) })
+                jauge("Objet le plus cher", gros, 5000, { Libelles.prix($0) })
+                Text(message(Swift.max(Double(va.count) / 30, mt / 2000), gros)).font(.callout).foregroundStyle(Color.rrDoux)
+            } else {
+                Text("Avec la formule **Collectionneur**, RetroRevente suit tes ventes de l'année et **te prévient avant d'atteindre les seuils** (30 ventes ou 2 000 €).")
+                    .font(.callout).foregroundStyle(Color.rrDoux)
+            }
+        }
+        let dernieres = { (nb: Int, etire: Bool) in
+            carte("Dernières ventes", "list.bullet", etire: etire) {
+                if v.isEmpty { Text("Aucune vente pour l'instant.").foregroundStyle(Color.rrDoux) }
+                ForEach(v.sorted { $0.dateVente > $1.dateVente }.prefix(nb)) { a in
+                    HStack {
+                        Text(a.titre).lineLimit(1)
+                        Spacer()
+                        Text(a.dateVente).font(.caption.monospacedDigit()).foregroundStyle(Color.rrDoux)
+                        Text(Libelles.prix(a.prixVente)).font(.callout.weight(.bold).monospacedDigit()).foregroundStyle(Color.rrAccent).frame(width: 80, alignment: .trailing)
+                    }
+                    TraitFin()
+                }
+            }
+        }
         return VStack(spacing: 0) {
             EnTete(titre: "Bilan des ventes", sousTitre: "\(v.count) vente\(v.count > 1 ? "s" : "") en tout") { EmptyView() }
-            ScrollView {
-                VStack(spacing: 16) {
-                    RangeeAdaptee(colonnes: 2) {
-                        chiffre("Encaissé", Libelles.prix(encaisse), "eurosign", .jaune)
-                        chiffre("Net (après frais)", Libelles.prix(net), "banknote", .violet)
-                        chiffre("Marge", achats > 0 ? Libelles.prix(net - achats) : "—", "chart.line.uptrend.xyaxis", .bleu)
-                        chiffre(stock > 0 ? "En vente · \(Libelles.prix(stock)) demandés" : "En vente", "\(enVente.count) article\(enVente.count > 1 ? "s" : "")", "tag", .vert)
-                    }
-                    carte("Seuil fiscal \(an)", "building.columns") {
-                        if appli.profil.fiscal {
-                            jauge("Ventes", Double(va.count), 30, { String(Int($0)) })
-                            jauge("Montant", mt, 2000, { Libelles.prix($0) })
-                            jauge("Objet le plus cher", gros, 5000, { Libelles.prix($0) })
-                            Text(message(Swift.max(Double(va.count) / 30, mt / 2000), gros)).font(.callout).foregroundStyle(Color.rrDoux)
+            #if os(macOS)
+            // Tout le bilan sur un écran : les ventes mois par mois à gauche, le seuil fiscal et les dernières ventes à droite.
+            GeometryReader { g in
+                let large = g.size.width >= 780
+                ScrollView {
+                    VStack(spacing: 16) {
+                        chiffres
+                        if large {
+                            HStack(alignment: .top, spacing: 16) {
+                                if !o.isEmpty { GraphiqueVentes(appli: appli, hauteur: max(200, min(520, g.size.height - 320)), etire: true).frame(maxHeight: .infinity) }
+                                VStack(spacing: 16) { fiscal; dernieres(max(3, min(12, Int((g.size.height - 480) / 33))), true) }.frame(width: max(300, g.size.width * 0.34))
+                            }.fixedSize(horizontal: false, vertical: true)
                         } else {
-                            Text("Avec la formule **Collectionneur**, RetroRevente suit tes ventes de l'année et **te prévient avant d'atteindre les seuils** (30 ventes ou 2 000 €).")
-                                .font(.callout).foregroundStyle(Color.rrDoux)
+                            if !o.isEmpty { GraphiqueVentes(appli: appli) }
+                            fiscal; dernieres(6, false)
                         }
-                    }
-                    carte("Dernières ventes", "list.bullet") {
-                        if v.isEmpty { Text("Aucune vente pour l'instant.").foregroundStyle(Color.rrDoux) }
-                        ForEach(v.sorted { $0.dateVente > $1.dateVente }.prefix(12)) { a in
-                            HStack {
-                                Text(a.titre).lineLimit(1)
-                                Spacer()
-                                Text(a.dateVente).font(.caption.monospacedDigit()).foregroundStyle(Color.rrDoux)
-                                Text(Libelles.prix(a.prixVente)).font(.callout.weight(.bold).monospacedDigit()).foregroundStyle(Color.rrAccent).frame(width: 80, alignment: .trailing)
-                            }
-                            TraitFin()
-                        }
-                    }
-                }.padding(22)
+                    }.padding(.horizontal, 28).padding(.top, 8).padding(.bottom, 20)
+                }
             }
+            #else
+            ScrollView { VStack(spacing: 16) { chiffres; fiscal; dernieres(12, false) }.padding(22) }
+            #endif
         }
     }
     private func chiffre(_ nom: String, _ valeur: String, _ symbole: String, _ teinte: Teinte) -> some View {
@@ -407,85 +466,96 @@ struct MonCompte: View {
     @State private var periode = "mois"
     @State private var confirmerSuppression = false
     @AppStorage("retirerDePhotos") private var retirerDePhotos = true
+    /// Le compte est rangé en quatre onglets courts, au lieu d'une longue page.
+    @State private var onglet = "profil"
 
     var body: some View {
         VStack(spacing: 0) {
             EnTete(titre: "Mon compte", sousTitre: appli.profil.email) {
                 Button(role: .destructive) { Task { await appli.deconnecter() } } label: { Label("Me déconnecter", systemImage: "rectangle.portrait.and.arrow.right") }.boutonVerre()
             }
+            ScrollView(.horizontal, showsIndicators: false) {
+                Pastilles($onglet, [("profil", "Profil"), ("vendeur", "Vendeur"), ("liens", "Connexions"), ("securite", "Sécurité")])
+                    .padding(.horizontal, 28).padding(.vertical, 2)
+            }
             ScrollView {
                 VStack(spacing: 16) {
                     if !info.isEmpty { Text(info).font(.callout).padding(12).frame(maxWidth: .infinity, alignment: .leading).verre(RoundedRectangle(cornerRadius: 14), teinte: .rrAccent) }
-                    RangeeAdaptee(alignement: .top) {
-                        carte("Profil", "person") {
-                            HStack(spacing: 14) {
-                                Avatar(profil: appli.profil, taille: 64)
-                                VStack(alignment: .leading, spacing: 6) {
-                                    Button("Changer la photo…") { choisirAvatar() }.boutonVerre()
-                                    if !appli.profil.avatar.isEmpty { Button("Retirer") { Task { _ = await appli.modifierProfil(["avatar": ""]) } }.buttonStyle(.link) }
+                    if onglet == "profil" {
+                        RangeeAdaptee(alignement: .top) {
+                            carte("Profil", "person") {
+                                HStack(spacing: 14) {
+                                    Avatar(profil: appli.profil, taille: 64)
+                                    VStack(alignment: .leading, spacing: 6) {
+                                        Button("Changer la photo…") { choisirAvatar() }.boutonVerre()
+                                        if !appli.profil.avatar.isEmpty { Button("Retirer") { Task { _ = await appli.modifierProfil(["avatar": ""]) } }.buttonStyle(.link) }
+                                    }
+                                }
+                                TextField("Pseudo", text: $pseudo).textFieldStyle(StyleChamp())
+                                TextField("Code postal et ville (ex. 54000 Nancy)", text: $adresse).textFieldStyle(StyleChamp())
+                                    .help("Remplit l'adresse de tes annonces Le Bon Coin. Seule la ville est affichée aux acheteurs.")
+                                TextField("Ta page Le Bon Coin (facultatif)", text: $lbc).textFieldStyle(StyleChamp())
+                                Button("Enregistrer le profil") {
+                                    var c: [String: Any] = ["pseudo": pseudo, "lbc": lbc]
+                                    if adresse != appli.profil.adresse { c["adresse"] = adresse }
+                                    Task { if await appli.modifierProfil(c) { info = "Profil enregistré." } }
+                                }
+                                    .boutonVerre(principal: true).disabled(pseudo == appli.profil.pseudo && lbc == appli.profil.lbc && adresse == appli.profil.adresse)
+                                if appli.profil.adresse.isEmpty {
+                                    Text("Ajoute ton **code postal** et ta **ville** : ils remplissent l'adresse de tes dépôts Le Bon Coin.").font(.caption).foregroundStyle(Color.rrAlerte)
                                 }
                             }
-                            TextField("Pseudo", text: $pseudo).textFieldStyle(StyleChamp())
-                            TextField("Code postal et ville (ex. 54000 Nancy)", text: $adresse).textFieldStyle(StyleChamp())
-                                .help("Remplit l'adresse de tes annonces Le Bon Coin. Seule la ville est affichée aux acheteurs.")
-                            TextField("Ta page Le Bon Coin (facultatif)", text: $lbc).textFieldStyle(StyleChamp())
-                            Button("Enregistrer le profil") {
-                                var c: [String: Any] = ["pseudo": pseudo, "lbc": lbc]
-                                if adresse != appli.profil.adresse { c["adresse"] = adresse }
-                                Task { if await appli.modifierProfil(c) { info = "Profil enregistré." } }
+                            formule
+                        }
+                    } else if onglet == "vendeur" {
+                        ProfilVendeur(appli: appli, info: $info)
+                        ReglagesOffres()
+                    } else if onglet == "liens" {
+                        carte("Le Bon Coin", "bolt.fill") {
+                            let branche = !(Stockage.partage.texte("cle") ?? "").isEmpty
+                            Text(branche ? LocalizedStringKey("**Branché** : remplissage du dépôt et réponses IA aux acheteurs actifs.") : "Pas encore branché.").font(.callout)
+                            Button(branche ? "Rebrancher" : "Brancher maintenant") { Task { await appli.brancherLeBonCoin(force: true); info = "Le Bon Coin est branché." } }.boutonVerre()
+                        }
+                        carte("E-mails de vente", "envelope.badge") { CarteMails(appli: appli) }
+                        carte("App Photos", "photo.on.rectangle.angled") {
+                            Toggle("Retirer de Photos les photos d'un article, une fois son annonce publiée", isOn: $retirerDePhotos)
+                            #if os(iOS)
+                            let systeme = "L'iPhone"
+                            #else
+                            let systeme = "macOS"
+                            #endif
+                            Text("Seulement **à la fin, une fois l'annonce publiée** sur Le Bon Coin. \(systeme) te demande de confirmer, et la photo reste **30 jours** dans « Supprimés récemment ».")
+                                .font(.caption).foregroundStyle(Color.rrDoux).fixedSize(horizontal: false, vertical: true)
+                        }
+                    } else {
+                        RangeeAdaptee(alignement: .top) {
+                            carte("Adresse e-mail", "envelope") {
+                                if !appli.profil.emailOk {
+                                    Text("Adresse **pas encore confirmée**.").font(.callout).foregroundStyle(Color.rrAlerte)
+                                    Button("Renvoyer le lien") { Task { await appli.renvoyerVerification(); info = "Lien de confirmation renvoyé." } }.buttonStyle(.link)
+                                }
+                                if !appli.profil.emailEnAttente.isEmpty { Text("**En attente de confirmation** : \(appli.profil.emailEnAttente)").font(.callout).foregroundStyle(Color.rrDoux) }
+                                TextField("Nouvelle adresse", text: $email).textFieldStyle(StyleChamp())
+                                SecureField("Mot de passe actuel", text: $mdpEmail).textFieldStyle(StyleChamp())
+                                Button("Changer d'adresse") { Task { if let m = await appli.changerEmail(email, motdepasse: mdpEmail) { info = m; email = ""; mdpEmail = "" } } }
+                                    .boutonVerre().disabled(email.isEmpty || mdpEmail.isEmpty)
                             }
-                                .boutonVerre(principal: true).disabled(pseudo == appli.profil.pseudo && lbc == appli.profil.lbc && adresse == appli.profil.adresse)
-                            if appli.profil.adresse.isEmpty {
-                                Text("Ajoute ton **code postal** et ta **ville** : ils remplissent l'adresse de tes dépôts Le Bon Coin.").font(.caption).foregroundStyle(Color.rrAlerte)
+                            carte("Mot de passe", "key") {
+                                SecureField("Mot de passe actuel", text: $ancien).textFieldStyle(StyleChamp())
+                                SecureField("Nouveau (8 caractères ou plus)", text: $nouveau).textFieldStyle(StyleChamp())
+                                Button("Changer le mot de passe") { Task { if await appli.changerMotDePasse(ancien: ancien, nouveau: nouveau) { info = "Mot de passe changé."; ancien = ""; nouveau = "" } } }
+                                    .boutonVerre().disabled(ancien.isEmpty || nouveau.count < 8)
                             }
                         }
-                        formule
-                    }
-                    RangeeAdaptee(alignement: .top) {
-                        carte("Adresse e-mail", "envelope") {
-                            if !appli.profil.emailOk {
-                                Text("Adresse **pas encore confirmée**.").font(.callout).foregroundStyle(Color.rrAlerte)
-                                Button("Renvoyer le lien") { Task { await appli.renvoyerVerification(); info = "Lien de confirmation renvoyé." } }.buttonStyle(.link)
+                        carte("Supprimer mon compte", "trash") {
+                            Text("Tes articles et tes photos seront **effacés définitivement**.").font(.callout).foregroundStyle(Color.rrDoux)
+                            RangeeAdaptee(espacement: nil) {
+                                SecureField("Mot de passe", text: $mdpSuppr).textFieldStyle(StyleChamp()).frame(maxWidth: 260)
+                                Button("Supprimer mon compte", role: .destructive) { confirmerSuppression = true }.boutonVerre().disabled(mdpSuppr.isEmpty)
                             }
-                            if !appli.profil.emailEnAttente.isEmpty { Text("**En attente de confirmation** : \(appli.profil.emailEnAttente)").font(.callout).foregroundStyle(Color.rrDoux) }
-                            TextField("Nouvelle adresse", text: $email).textFieldStyle(StyleChamp())
-                            SecureField("Mot de passe actuel", text: $mdpEmail).textFieldStyle(StyleChamp())
-                            Button("Changer d'adresse") { Task { if let m = await appli.changerEmail(email, motdepasse: mdpEmail) { info = m; email = ""; mdpEmail = "" } } }
-                                .boutonVerre().disabled(email.isEmpty || mdpEmail.isEmpty)
-                        }
-                        carte("Mot de passe", "key") {
-                            SecureField("Mot de passe actuel", text: $ancien).textFieldStyle(StyleChamp())
-                            SecureField("Nouveau (8 caractères ou plus)", text: $nouveau).textFieldStyle(StyleChamp())
-                            Button("Changer le mot de passe") { Task { if await appli.changerMotDePasse(ancien: ancien, nouveau: nouveau) { info = "Mot de passe changé."; ancien = ""; nouveau = "" } } }
-                                .boutonVerre().disabled(ancien.isEmpty || nouveau.count < 8)
                         }
                     }
-                    ProfilVendeur(appli: appli, info: $info)
-                    ReglagesOffres()
-                    carte("Le Bon Coin", "bolt.fill") {
-                        let branche = !(Stockage.partage.texte("cle") ?? "").isEmpty
-                        Text(branche ? LocalizedStringKey("**Branché** : remplissage du dépôt et réponses IA aux acheteurs actifs.") : "Pas encore branché.").font(.callout)
-                        Button(branche ? "Rebrancher" : "Brancher maintenant") { Task { await appli.brancherLeBonCoin(force: true); info = "Le Bon Coin est branché." } }.boutonVerre()
-                    }
-                    carte("E-mails de vente", "envelope.badge") { CarteMails(appli: appli) }
-                    carte("App Photos", "photo.on.rectangle.angled") {
-                        Toggle("Retirer de Photos les photos d'un article, une fois son annonce publiée", isOn: $retirerDePhotos)
-                        #if os(iOS)
-                        let systeme = "L'iPhone"
-                        #else
-                        let systeme = "macOS"
-                        #endif
-                        Text("Seulement **à la fin, une fois l'annonce publiée** sur Le Bon Coin. \(systeme) te demande de confirmer, et la photo reste **30 jours** dans « Supprimés récemment ».")
-                            .font(.caption).foregroundStyle(Color.rrDoux).fixedSize(horizontal: false, vertical: true)
-                    }
-                    carte("Supprimer mon compte", "trash") {
-                        Text("Tes articles et tes photos seront **effacés définitivement**.").font(.callout).foregroundStyle(Color.rrDoux)
-                        RangeeAdaptee(espacement: nil) {
-                            SecureField("Mot de passe", text: $mdpSuppr).textFieldStyle(StyleChamp()).frame(maxWidth: 260)
-                            Button("Supprimer mon compte", role: .destructive) { confirmerSuppression = true }.boutonVerre().disabled(mdpSuppr.isEmpty)
-                        }
-                    }
-                }.padding(22)
+                }.padding(.horizontal, 28).padding(.vertical, 16)
             }
         }
         .onAppear { pseudo = appli.profil.pseudo; lbc = appli.profil.lbc; adresse = appli.profil.adresse
@@ -506,7 +576,7 @@ struct MonCompte: View {
                 ProgressView(value: Double(min(appli.profil.quotaUtilise, m)), total: Double(max(m, 1))).tint(.rrAccent)
             } else { Text("Articles illimités · \(appli.profil.quotaUtilise) ce mois-ci").font(.callout).foregroundStyle(Color.rrDoux) }
             if !appli.profil.finAbonnement.isEmpty { Text("Période en cours jusqu'au \(String(appli.profil.finAbonnement.prefix(10)))").font(.caption).foregroundStyle(Color.rrDoux) }
-            TraitFin()
+            if ["gratuit", "vendeur"].contains(appli.profil.formuleId) || appli.profil.client { TraitFin() }
             if appli.profil.formuleId == "gratuit" || appli.profil.formuleId == "vendeur" {
                 Pastilles($periode, [("mois", "Au mois"), ("an", "À l'année")])
                 HStack {

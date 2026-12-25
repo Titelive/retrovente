@@ -502,7 +502,7 @@ final class Appli: ObservableObject {
     var ideesCle = ""
     @Published var choix: [String]? = nil      // articles choisis pour un lot (nil : pas de composition en cours)
     @Published var choixTheme: IdeeLot? = nil
-    @Published var focusRecherche = 0          // ⌘K : place le curseur dans la recherche
+    @Published var recherche = ""              // Mac : champ de recherche en haut de la fenêtre (⌘K)
     @Published var enregistrerFiche = 0        // ⌘↩ (menu Fichier) : enregistre la fiche ouverte
     @Published var message: String? = nil      // petit message de confirmation (statut changé, lot créé…)
     var dernierChargement = Date.distantPast
@@ -549,7 +549,20 @@ final class Appli: ObservableObject {
                 ex[0]["stats"] = ["lbc": ["vues": 128, "favoris": 7, "at": demoIl(2), "hist": [["j": demoJour(6), "v": 96, "f": 4], ["j": demoJour(0), "v": 128, "f": 7]]],
                                   "ebay": ["vues": 61, "favoris": 4, "at": demoIl(3), "hist": [["j": demoJour(6), "v": 40, "f": 2], ["j": demoJour(0), "v": 61, "f": 4]]]] as [String: Any]
             }
+            // RR_DEMO_NB : complète la liste jusqu'à ce nombre d'articles (présentation des longues listes).
+            if let nb = Int(ProcessInfo.processInfo.environment["RR_DEMO_NB"] ?? "") {
+                let jeux = ["Banjo-Kazooie", "Mario Kart 64", "GoldenEye 007", "Diddy Kong Racing", "Paper Mario", "Lylat Wars", "Yoshi's Story", "Donkey Kong 64"]
+                for i in 0..<max(0, nb - ex.count) {
+                    let vendu = i % 2 == 1
+                    var x: [String: Any] = ["id": "n\(i)", "titre": jeux[i % jeux.count], "plateforme": "Nintendo 64", "contenu": "seul", "prixDemande": 20 + 5 * (i % 9),
+                                            "statut": vendu ? "vendu" : "en_vente", "modifie": "0", "cree": "2026-09-01"]
+                    if vendu { x["prixVente"] = 18 + 5 * (i % 9); x["dateVente"] = demoJour(Double(i * 6)) }
+                    ex.append(x)
+                }
+            }
             articles = ex.map(Article.init); etat = .connecte
+            idees = [IdeeLot(["theme": "Mario", "type": "série", "raison": "Une série se vend mieux réunie.", "articles": ["a1", "a2"], "cote": ["conseille": 78, "somme": 84, "ajust": -0.07]]),
+                     IdeeLot(["theme": "Rareware", "type": "studio", "raison": "Les fans les cherchent ensemble.", "articles": ["a9", "a2"], "cote": ["conseille": 210, "somme": 224, "ajust": -0.06]])]
             if d == "fiche" { selection = "a1"; annoncesMortes = ["a1": articles.first { $0.id == "a1" }?.annonce ?? ""] }
             else if d == "fichevente" || d == "ficheebay" { selection = "a1"; annoncesMortes = [:] }
             else if d == "fichelot" { selection = "l1"; annoncesMortes = ["l1": articles.first { $0.id == "l1" }?.annonce ?? ""] }
@@ -566,7 +579,7 @@ final class Appli: ObservableObject {
             if d == "adresse" { selection = "a3"; depot = DepotEnCours(id: "a3", titre: articles.first { $0.id == "a3" }?.titre ?? "", etape: .adresse("")) }
             if d == "depot" { selection = "a1"; depot = DepotEnCours(id: "a1", titre: articles.first { $0.id == "a1" }?.titre ?? "", etape: .pret(bouton: "Déposer sans booster mon annonce", payant: false)) }
             barreCachee = ProcessInfo.processInfo.environment["RR_DEMO_BARRE"] == "cachee"
-            if ["trophees", "bilan", "compte", "tous"].contains(ProcessInfo.processInfo.environment["RR_DEMO_PAGE"] ?? "") { page = ProcessInfo.processInfo.environment["RR_DEMO_PAGE"] }
+            if ["accueil", "trophees", "bilan", "compte", "tous", "en_vente", "vendu"].contains(ProcessInfo.processInfo.environment["RR_DEMO_PAGE"] ?? "") { page = ProcessInfo.processInfo.environment["RR_DEMO_PAGE"] }
             return
         }
         do { try await chargerProfil(); etat = .connecte

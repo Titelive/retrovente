@@ -1,6 +1,7 @@
 // La barre du haut : verre neutre, icônes au trait bleues (accent du système), onglet actif en pastille bleue.
 import AppKit
 import QuartzCore
+import Combine
 
 enum Charte {
     static func rvb(_ hex: UInt32, _ a: CGFloat = 1) -> NSColor {
@@ -223,6 +224,55 @@ final class Bouton: NSView {
     }
     override var mouseDownCanMoveWindow: Bool { false }
     override func accessibilityPerformPress() -> Bool { if disponible { action() }; return true }
+}
+
+/// Champ de recherche de la barre du haut : cherche dans tous les articles pendant la frappe. ⌘K y place le curseur, Échap l'efface.
+final class ChampRecherche: NSView, NSTextFieldDelegate {
+    /// Un clic dans le champ écrit, il ne déplace pas la fenêtre.
+    private final class Champ: NSTextField { override var mouseDownCanMoveWindow: Bool { false } }
+    private let modele: Appli
+    private let champ = Champ()
+    private var suivi: AnyCancellable?
+
+    init(modele: Appli) {
+        self.modele = modele
+        super.init(frame: .zero)
+        translatesAutoresizingMaskIntoConstraints = false
+        let loupe = NSImageView(); loupe.image = Charte.symbole("magnifyingglass", 13); loupe.contentTintColor = Charte.verre ? Charte.iconeVerre : Charte.or
+        champ.isBordered = false; champ.drawsBackground = false; champ.focusRingType = .none
+        champ.font = Charte.police(13, .medium); champ.textColor = Charte.verre ? Charte.texteVerre : Charte.encre
+        champ.usesSingleLineMode = true; champ.lineBreakMode = .byTruncatingTail; champ.cell?.isScrollable = true
+        champ.placeholderAttributedString = NSAttributedString(string: "Chercher un article (⌘K)", attributes: [
+            .font: Charte.police(13, .medium), .foregroundColor: Charte.verre ? Charte.dyn(Charte.rvb(0x553285), Charte.rvb(0xC9B6FF)) : Charte.gris])
+        champ.delegate = self
+        champ.setAccessibilityLabel("Chercher un article")
+        for v in [loupe, champ] as [NSView] { v.translatesAutoresizingMaskIntoConstraints = false; addSubview(v) }
+        champ.setContentHuggingPriority(.defaultLow, for: .horizontal)
+        champ.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        NSLayoutConstraint.activate([
+            heightAnchor.constraint(equalToConstant: 30),
+            loupe.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 10), loupe.centerYAnchor.constraint(equalTo: centerYAnchor), loupe.widthAnchor.constraint(equalToConstant: 16),
+            champ.leadingAnchor.constraint(equalTo: loupe.trailingAnchor, constant: 7), champ.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -10),
+            champ.centerYAnchor.constraint(equalTo: centerYAnchor),
+        ])
+        // Effacée ailleurs (changement de rubrique) : le champ suit.
+        suivi = modele.$recherche.receive(on: DispatchQueue.main).sink { [weak self] t in
+            guard let c = self?.champ, c.stringValue != t else { return }
+            c.stringValue = t
+        }
+    }
+    required init?(coder: NSCoder) { fatalError() }
+
+    func saisir() { window?.makeFirstResponder(champ); champ.currentEditor()?.selectAll(nil) }
+    override func mouseDown(with event: NSEvent) { saisir() }
+    override var mouseDownCanMoveWindow: Bool { false }
+    func controlTextDidChange(_ n: Notification) { modele.recherche = champ.stringValue.trimmingCharacters(in: .whitespaces) }
+    func control(_ c: NSControl, textView: NSTextView, doCommandBy s: Selector) -> Bool {
+        if s == #selector(NSResponder.cancelOperation(_:)) {
+            champ.stringValue = ""; modele.recherche = ""; window?.makeFirstResponder(nil); return true
+        }
+        return false
+    }
 }
 
 /// Fond de la barre du haut : nuit, avec un filet en bas. Les zones vides déplacent la fenêtre (comme une barre de titre).
