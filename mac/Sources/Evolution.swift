@@ -51,7 +51,8 @@ struct CarteEvolution: View {
     /// Un jour, placé à midi (jamais décalé d'un jour par le fuseau horaire).
     private static func date(_ j: String) -> Date? { lecture.date(from: j + " 12") }
     private static func texte(_ d: Date, _ modele: String) -> String {
-        let f = DateFormatter(); f.locale = Locale(identifier: "fr_FR"); f.dateFormat = modele; return f.string(from: d)
+        let f = DateFormatter(); f.locale = Locale(identifier: "fr_FR"); f.dateFormat = modele
+        return f.string(from: d).replacingOccurrences(of: "\\b1 ", with: "1er ", options: .regularExpression)   // « 1er décembre »
     }
     private static func couleur(_ p: Plateforme) -> Color { p == .lbc ? .rrDyn(0xB23300, 0xF27B47) : .rrDyn(0x1457C4, 0x5F9BF0) }
     private static let couleurPrix = Color.rrDyn(0x6A35D9, 0xA886F5)
@@ -134,7 +135,7 @@ struct CarteEvolution: View {
                 Label(titre, systemImage: icone).labelStyle(StatsLabel()).font(.caption.weight(.semibold)).foregroundStyle(Color.rrDoux)
                 ForEach(l) { s in
                     HStack(spacing: 6) {
-                        if l.count > 1, let p = s.site { PastillePlateforme(p: p).scaleEffect(0.85, anchor: .leading) }
+                        if l.count > 1, let p = s.site { PastillePlateforme(p: p).scaleEffect(0.85, anchor: .leading).frame(width: 38, alignment: .leading) }
                         Text((survol.map { s.valeur($0) } ?? s.points.last?.valeur).map(ecrire) ?? "—")
                             .font((l.count > 1 ? Font.callout : .title3).weight(.heavy).monospacedDigit()).foregroundStyle(Color.rrTexteFort)
                     }
@@ -189,7 +190,7 @@ struct CarteEvolution: View {
         .chartXAxis {
             if dates {
                 AxisMarks(values: .automatic(desiredCount: 4)) { v in
-                    AxisValueLabel {
+                    AxisValueLabel(anchor: .top) {   // centrée sous son jour
                         if let d = v.as(Date.self) { Text(CarteEvolution.texte(d, "d MMM")).font(.caption2).foregroundStyle(Color.rrDoux) }
                     }
                 }
