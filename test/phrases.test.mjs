@@ -82,13 +82,14 @@ test("légendes : ni étiquette inventée, ni « pas le … », et les bonnes fa
   assert.equal(legendeSure("Dessus : coque noire à fentes de ventilation, sans défaut", pak), "Dos : coque noire à fentes de ventilation, sans défaut");
   assert.equal(legendeSure("Face avant : support rouge perforé, pas le Memory Expansion Pak", pak), "Dessus");
   assert.equal(legendeSure("Connecteur : aucun défaut relevé sur les contacts", pak), "Connecteur : aucun défaut relevé sur les contacts");
+  assert.equal(legendeSure("Connecteur : plastique noir en bon état", pak), "Tranche : plastique noir en bon état");
   // une cartouche garde son étiquette, et « pas une rayure » n'est pas un objet nié
   assert.equal(legendeSure("Face avant : étiquette propre", { categorie: "jeux", plateforme: "Nintendo 64" }), "Face avant : étiquette propre");
   assert.equal(legendeSure("Manette, face avant : pas une rayure", { categorie: "accessoires" }), "Manette, face avant : pas une rayure");
 
   db.prepare("INSERT OR IGNORE INTO users (id, email, pass, created) VALUES (902, 'lg@test.fr', 'x', '2026-01-01')").run();
   const ins = db.prepare("INSERT INTO items (id, user_id, data, created, updated) VALUES (?, 902, ?, '2026-01-01', '2026-01-01')");
-  const texte = "Memory Expansion Pak.\nRemise en main propre ou envoi.\nPrix ferme, non négociable.\n\nPhotos :\n1. Dos : étiquette intacte, plastique propre\n2. Face avant : support rouge perforé, pas le Memory Expansion Pak\n3. Connecteur : plastique noir en bon état";
+  const texte = "Memory Expansion Pak.\nRemise en main propre ou envoi.\nPrix ferme, non négociable.\n\nPhotos :\n1. Dos : étiquette intacte, plastique propre\n2. Face avant : support rouge perforé, pas le Memory Expansion Pak\n3. Connecteur : plastique noir en bon état\n4. Connecteur : aucun défaut relevé sur les contacts";
   const d = { ...pak, statut: "en_vente", prixFerme: true, texteAnnonce: texte, photos: [{ id: "p0", legende: "Dos : étiquette intacte, plastique propre" }, { id: "p1", legende: "Face avant : support rouge perforé, pas le Memory Expansion Pak" }] };
   ins.run("lg1", JSON.stringify(d));
   ins.run("lg2", JSON.stringify({ ...d, annonce: "https://www.leboncoin.fr/ad/consoles/9" }));
@@ -97,7 +98,7 @@ test("légendes : ni étiquette inventée, ni « pas le … », et les bonnes fa
   assert.deepEqual(r.publiees.map((x) => x.id).filter((id) => id.startsWith("lg")), ["lg2"]);
   const lu = JSON.parse(db.prepare("SELECT data FROM items WHERE id = 'lg1'").get().data);
   assert.deepEqual(lu.photos.map((p) => p.legende), ["Face avant : plastique propre", "Dessus"]);
-  assert.equal(lu.texteAnnonce, "Memory Expansion Pak.\nRemise en main propre ou envoi.\nPrix ferme, non négociable.\n\nPhotos :\n1. Face avant : plastique propre\n2. Dessus\n3. Connecteur : plastique noir en bon état");
+  assert.equal(lu.texteAnnonce, "Memory Expansion Pak.\nRemise en main propre ou envoi.\nPrix ferme, non négociable.\n\nPhotos :\n1. Face avant : plastique propre\n2. Dessus\n3. Tranche : plastique noir en bon état\n4. Connecteur : aucun défaut relevé sur les contacts");
   assert.equal(JSON.parse(db.prepare("SELECT data FROM items WHERE id = 'lg2'").get().data).texteAnnonce, texte);
   assert.equal(corrigerLegendes(), null);
 });
