@@ -139,7 +139,7 @@ globalThis.RRPartieLot = (function () {
     else {
       var ecart = Math.round((somme - of) / somme * 100);
       r.conseil = "contre"; r.prix = contre;
-      r.raison = "Son offre est " + ecart + " % sous le prix de " + pour + " (" + euros(somme) + ")." + (contre >= somme ? " Tu tiens à ton prix." : contre > plancher ? " On coupe la poire en deux : " + euros(contre) + "." : " Ne descends pas sous " + euros(plancher) + ".");
+      r.raison = "Son offre est " + ecart + " % sous le prix " + (dispo.length > 1 ? "de " + pour : "affiché") + " (" + euros(somme) + ")." + (contre >= somme ? " Tu tiens à ton prix." : contre > plancher ? " On coupe la poire en deux : " + euros(contre) + "." : " Ne descends pas sous " + euros(plancher) + ".");
     }
     var nom = prenom(o.acheteur), lignes = [(o.soir ? "Bonsoir" : "Bonjour") + (nom ? " " + nom : "") + " ! 😊"];
     if (r.partis.length) lignes.push(et(r.partis) + (r.partis.length > 1 ? " ne sont plus disponibles." : " n'est plus disponible."));
