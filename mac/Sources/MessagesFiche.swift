@@ -325,31 +325,37 @@ struct MessagesFiche: View {
 
     private func initiale(_ c: ConversationLbc) -> String { String((c.acheteur.isEmpty ? c.nom : c.acheteur).prefix(1)).uppercased() }
 
+    /// Pseudo, note et nombre d'avis, date : le message garde toute sa ligne, le montant d'une offre reste lisible.
+    private func titreLigne(_ c: ConversationLbc, nouveau: Bool) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
+            Text(c.acheteur.isEmpty ? c.nom : c.acheteur).font(.system(size: 13.5, weight: c.nonLu ? .heavy : .bold, design: .rounded)).lineLimit(1)
+            if let p = m.profil(c) { NoteAcheteur(profil: p, court: true) }
+            if c.nonLu && nouveau {
+                Text("Nouveau").font(.caption2.weight(.heavy)).foregroundStyle(.white)
+                    .padding(.horizontal, 6).padding(.vertical, 1).background(Capsule().fill(Color.rrAccent))
+            }
+            if m.bloques.contains(c.cle) {
+                Label("Bloqué", systemImage: "nosign").font(.caption2.weight(.bold)).foregroundStyle(.red)
+                    .padding(.horizontal, 6).padding(.vertical, 2).background(Color.red.opacity(0.1), in: Capsule())
+            }
+            Spacer(minLength: 4)
+            Text(c.date).font(.caption2.weight(c.nonLu ? .bold : .medium)).foregroundStyle(c.nonLu ? Color.rrAccent : Color.rrDoux).lineLimit(1).fixedSize()
+        }
+    }
+
     private func ligne(_ c: ConversationLbc, avis: AvisOffre?) -> some View {
         let active = m.ouverte == c.cle
         return Button { if active { m.fermerConversation() } else { ouvrir(c) } } label: {
             HStack(alignment: .center, spacing: 12) {
-                AvatarAcheteur(profil: m.profil(c), initiale: initiale(c), taille: 38, vif: c.nonLu)
+                AvatarAcheteur(profil: m.profil(c), initiale: initiale(c), taille: 38, vif: c.nonLu, anneau: c.nonLu)
                 VStack(alignment: .leading, spacing: 3) {
-                    HStack(alignment: .firstTextBaseline, spacing: 6) {
-                        Text(c.acheteur.isEmpty ? c.nom : c.acheteur).font(.system(size: 13.5, weight: c.nonLu ? .heavy : .bold, design: .rounded)).lineLimit(1)
-                        if c.nonLu {
-                            Text("Nouveau").font(.caption2.weight(.heavy)).foregroundStyle(.white)
-                                .padding(.horizontal, 6).padding(.vertical, 1).background(Capsule().fill(Color.rrAccent))
-                        }
-                        if m.bloques.contains(c.cle) {
-                            Label("Bloqué", systemImage: "nosign").font(.caption2.weight(.bold)).foregroundStyle(.red)
-                                .padding(.horizontal, 6).padding(.vertical, 2).background(Color.red.opacity(0.1), in: Capsule())
-                        }
-                        Spacer(minLength: 4)
-                        Text(c.date).font(.caption2.weight(c.nonLu ? .bold : .medium)).foregroundStyle(c.nonLu ? Color.rrAccent : Color.rrDoux).lineLimit(1)
+                    // Colonne étroite : « Nouveau » s'efface le premier (l'anneau et le gras le disent déjà), puis le pseudo se coupe.
+                    ViewThatFits(in: .horizontal) {
+                        titreLigne(c, nouveau: true)
+                        titreLigne(c, nouveau: false)
                     }
-                    // Note et nombre d'avis sur la ligne du message : la liste ne prend pas plus de hauteur.
-                    HStack(alignment: .firstTextBaseline, spacing: 7) {
-                        if let p = m.profil(c) { NoteAcheteur(profil: p, court: true) }
-                        Text(Messagerie.enGras(c.apercu.isEmpty ? (c.details.last ?? "") : c.apercu, nom: c.acheteur)).font(.callout)
-                            .foregroundStyle(c.nonLu ? Color.primary : Color.rrDoux).lineLimit(1)
-                    }
+                    Text(Messagerie.enGras(c.apercu.isEmpty ? (c.details.last ?? "") : c.apercu, nom: c.acheteur)).font(.callout)
+                        .foregroundStyle(c.nonLu ? Color.primary : Color.rrDoux).lineLimit(1)
                     // Avis sur l'offre : accepter, contre-proposition ou refuser (rien ne part sans ton clic).
                     if let a = avis, a.enAttente {
                         Label(a.titre, systemImage: a.symbole).font(.caption2.weight(.heavy)).foregroundStyle(a.couleur)

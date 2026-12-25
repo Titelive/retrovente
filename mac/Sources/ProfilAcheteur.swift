@@ -58,6 +58,8 @@ extension Messagerie {
 struct AvatarAcheteur: View {
     let profil: ProfilAcheteur?, initiale: String, taille: CGFloat
     var vif = false
+    /// Non lu : un anneau, car la photo recouvre le rond orange.
+    var anneau = false
     var body: some View {
         Circle().fill(vif ? AnyShapeStyle(Color.rrDegrade) : AnyShapeStyle(Color.rrAccent.opacity(0.16)))
             .overlay(Text(initiale).font(.system(size: taille * 0.4, weight: .heavy, design: .rounded)).foregroundStyle(vif ? Color.white : Color.rrAccent))
@@ -69,6 +71,7 @@ struct AvatarAcheteur: View {
                 }
             }
             .frame(width: taille, height: taille)
+            .overlay { if anneau { Circle().strokeBorder(Color.rrAccent, lineWidth: 2.5) } }
             .accessibilityHidden(true)
     }
 }
