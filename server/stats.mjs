@@ -3,10 +3,11 @@
    vues et de mises en favori (eBay : « observateurs »). L'app Mac les relève en arrière-plan, l'extension quand la
    personne passe sur ces pages ; RetroRevente les range dans la fiche de l'article dont le lien correspond :
      stats: { lbc: { url, vues, favoris, at, hist: [{ j, v, f }] }, ebay: { … } }
-   « hist » garde une valeur par jour (30 jours) pour dire ce qui a bougé cette semaine. */
+   « hist » garde une valeur par jour (90 jours) : ce qui a bougé cette semaine, et la courbe de la fiche (app Mac).
+   « histPrix: [{ j, p }] », à part dans la fiche, garde les changements du prix demandé (voir majHistPrix). */
 
 export const SITES_STATS = ["lbc", "ebay"];
-const JOURS_HIST = 30;
+const JOURS_HIST = 90, MAX_HIST_PRIX = 60;
 
 /** Identifiant numérique de l'annonce dans son lien (Le Bon Coin : /ad/<catégorie>/<id>, eBay : /itm/[titre/]<id>). */
 export function idAnnonce(site, url) {
@@ -114,4 +115,20 @@ export function evolution(e, n = 7, quand = new Date()) {
   const limite = jourAvant(quand, n), base = e.hist.find((h) => h.j >= limite) || null;
   if (!base) return null;
   return { vues: e.vues != null && base.v != null ? e.vues - base.v : null, favoris: e.favoris != null && base.f != null ? e.favoris - base.f : null, depuis: base.j };
+}
+
+/* ===== Prix demandé au fil du temps =====
+   Une entrée par changement (la dernière valeur du jour). Une fiche d'avant ce suivi commence au jour de sa dernière
+   modification : son prix n'a pas pu changer depuis sans la modifier. Rien n'est supposé avant cette date. */
+/** avant : { prixDemande, histPrix, modifie } de la fiche en base (null à la création) ; prix : le nouveau prix demandé. */
+export function majHistPrix(avant, prix, quand = new Date()) {
+  const j = quand.toISOString().slice(0, 10), a = avant || {};
+  let h = (Array.isArray(a.histPrix) ? a.histPrix : []).filter((x) => x && x.j && x.p != null);
+  if (!h.length && a.prixDemande != null) h = [{ j: String(a.modifie || "").slice(0, 10) || j, p: a.prixDemande }];
+  if (prix != null && (!h.length || h[h.length - 1].p !== prix)) {
+    h = h.filter((x) => x.j !== j);
+    // changé puis remis le même jour : il n'a pas bougé
+    if (!h.length || h[h.length - 1].p !== prix) h.push({ j, p: prix });
+  }
+  return h.slice(-MAX_HIST_PRIX);
 }

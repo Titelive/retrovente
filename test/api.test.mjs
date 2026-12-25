@@ -1086,3 +1086,20 @@ test("vignette des cartes (?t=v) : faite une fois par le service photo, gardée,
   assert.equal((await call("DELETE", "/api/objets/" + o.id, null, c)).status, 200);
   assert.equal(fs.readdirSync(f, { recursive: true }).filter((x) => String(x).endsWith(".v.jpg")).length, avant - 1);
 });
+
+test("historique du prix demandé : création, fiche modifiée, relevé de l'annonce ; jamais écrit par le client", async () => {
+  const c = await compte("histprix@retro.fr"), url = "https://www.leboncoin.fr/ad/jeux_video/2874599991", auj = new Date().toISOString().slice(0, 10);
+  const lire = async (id) => (await call("GET", "/api/objets", null, c)).json.objets.find((x) => x.id === id);
+  const a = (await call("POST", "/api/objets", { objet: { titre: "Conker", prixDemande: 185, annonce: url, histPrix: [{ j: "2020-01-01", p: 1 }] } }, c)).json.objet;
+  assert.deepEqual(a.histPrix, [{ j: auj, p: 185 }]);
+  // une fiche d'avant le suivi, modifiée pour la dernière fois le 1er novembre
+  const vieillir = () => { const d = JSON.parse(db.prepare("SELECT data FROM items WHERE id = ?").get(a.id).data); delete d.histPrix; d.prixDemande = 185; db.prepare("UPDATE items SET data = ?, updated = ? WHERE id = ?").run(JSON.stringify(d), "2026-11-01T10:00:00.000Z", a.id); };
+  vieillir();
+  await call("POST", "/api/stats", { site: "lbc", annonces: [{ id: "2874599991", vues: 5, favoris: 1, prix: 185 }] }, c);
+  assert.deepEqual((await lire(a.id)).histPrix, [{ j: "2026-11-01", p: 185 }]);
+  await call("PUT", "/api/objets/" + a.id, { objet: { prixDemande: 180, histPrix: [] } }, c);
+  assert.deepEqual((await lire(a.id)).histPrix, [{ j: "2026-11-01", p: 185 }, { j: auj, p: 180 }]);
+  vieillir();
+  await call("POST", "/api/stats", { site: "lbc", annonces: [{ id: "2874599991", vues: 6, favoris: 1, prix: 175 }] }, c);
+  assert.deepEqual((await lire(a.id)).histPrix, [{ j: "2026-11-01", p: 185 }, { j: auj, p: 175 }]);
+});

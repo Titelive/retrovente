@@ -16,7 +16,7 @@ import * as stripe from "./stripe.mjs";
 import { IDS_TRANSPORTEURS, numeroSuivi, devinerTransporteur, suiviAuto, etatLaPoste } from "./colis.mjs";
 import { coteLot, repartir, resumeLot, annonceLotSimple, majPhrasePrix, majPrixUnitaires, majPrixCite, sansPrixLigne, suggestionsLocales, rondLot, valeurArticle, MIN_LOT, MAX_LOT } from "./lots.mjs";
 import { normaliserProfil, lireProfil } from "./profil.mjs";
-import { SITES_STATS, idAnnonce, lignesStats, majStats, garderStats, associerAnnonces } from "./stats.mjs";
+import { SITES_STATS, idAnnonce, lignesStats, majStats, garderStats, associerAnnonces, majHistPrix } from "./stats.mjs";
 
 const { txt, prix, jour, parmi, lien } = ia;
 const STATUTS = ["en_vente", "reserve", "vendu", "envoye", "recu", "retire"];
@@ -208,18 +208,19 @@ function enregistrerStats(uid, b) {
   const champ = site === "ebay" ? "annonceEbay" : "annonce", parId = new Map(l.map((x) => [x.id, x]));
   const quand = new Date(), faits = [], liees = [], prixMaj = [];
   tx(() => {
-    const lignes = db.prepare("SELECT id, data FROM items WHERE user_id = ?").all(uid).map((r) => ({ id: r.id, d: JSON.parse(r.data) }));
+    const lignes = db.prepare("SELECT id, data, updated FROM items WHERE user_id = ?").all(uid).map((r) => ({ id: r.id, modifie: r.updated, d: JSON.parse(r.data) }));
     const enLigne = (d) => ["en_vente", "reserve"].includes(d.statut);
     const dejaLiees = new Set(lignes.map((r) => idAnnonce(site, r.d[champ])).filter(Boolean));
     const libres = lignes.filter((r) => enLigne(r.d) && !r.d[champ]).map((r) => ({ id: r.id, titre: r.d.titre, titreAnnonce: r.d.titreAnnonce, prixDemande: r.d.prixDemande }));
     const asso = associerAnnonces(l.filter((x) => !dejaLiees.has(x.id)), libres);
-    for (const { id, d } of lignes) {
+    for (const { id, modifie, d } of lignes) {
       const nouveau = asso.get(id), url = d[champ] || (nouveau ? nouveau.url : ""), x = url && parId.get(idAnnonce(site, url));
       if (!x) continue;
       let modifiee = false;
       if (nouveau) { d[champ] = url; modifiee = true; liees.push({ id, titre: d.titre || "" }); }
       // le prix affiché sur l'annonce en ligne est celui que voient les acheteurs : la fiche le suit
       if (x.prix != null && enLigne(d) && (d.prixDemande == null || Math.round(d.prixDemande) !== x.prix)) {
+        d.histPrix = majHistPrix({ ...d, modifie }, x.prix, quand);
         prixMaj.push({ id, titre: d.titre || "", avant: d.prixDemande ?? null, apres: x.prix });
         d.prixDemande = x.prix; modifiee = true;
       }
@@ -229,6 +230,7 @@ function enregistrerStats(uid, b) {
       // stats identiques et relevé récent (moins d'une heure) : rien à écrire pour elles
       const statsPareilles = !n || (avant && avant.url === url && avant.vues === n.vues && avant.favoris === n.favoris && quand - new Date(avant.at) < 3600e3);
       if (!statsPareilles) d.stats = { ...st, [site]: n };
+      if (!d.histPrix) d.histPrix = majHistPrix({ ...d, modifie }, d.prixDemande, quand);   // fiche d'avant le suivi du prix
       if (statsPareilles && !modifiee) { faits.push(id); continue; }
       // un relevé de stats seul ne compte pas comme une modification de la fiche ; un lien ou un prix repris, si
       if (modifiee) db.prepare("UPDATE items SET data = ?, updated = ? WHERE id = ? AND user_id = ?").run(JSON.stringify(d), now(), id, uid);
@@ -375,7 +377,12 @@ const getItem = (uid, id) => { const r = db.prepare("SELECT * FROM items WHERE u
 /* ===== Lots ===== */
 const ID = /^[a-f0-9]{16}$/;
 const VENDU = (st) => st === "vendu" || st === "envoye" || st === "recu";
-const ecrire = (uid, it) => { const { id, cree: _c, modifie: _m, ...data } = it; db.prepare("UPDATE items SET data = ?, updated = ? WHERE id = ? AND user_id = ?").run(JSON.stringify(data), now(), id, uid); };
+/** Historique du prix demandé d'une fiche sur le point d'être réécrite, d'après ce qui est en base. */
+const histPrixDe = (uid, id, prixDemande) => {
+  const r = db.prepare("SELECT data, updated FROM items WHERE id = ? AND user_id = ?").get(id, uid);
+  return majHistPrix(r && { ...JSON.parse(r.data), modifie: r.updated }, prixDemande);
+};
+const ecrire = (uid, it) => { const { id, cree: _c, modifie: _m, ...data } = it; data.histPrix = histPrixDe(uid, id, data.prixDemande); db.prepare("UPDATE items SET data = ?, updated = ? WHERE id = ? AND user_id = ?").run(JSON.stringify(data), now(), id, uid); };
 const estLot = (it) => Array.isArray(it && it.articles);
 /* Un article peut être dans plusieurs lots à la fois tant qu'il n'est pas vendu : il porte la liste de ses lots (« lots »).
    Quand il se vend (à l'unité ou avec un de ses lots), il quitte les autres, et y revient si la vente est annulée (« exLots »). */
@@ -428,6 +435,7 @@ function modifierObjet(uid, avant, b) {
   }
   // Article seul : le prix cité dans l'annonce suit le nouveau prix demandé.
   else if (it.texteAnnonce && avant.prixDemande !== it.prixDemande) it.texteAnnonce = majPrixCite(it.texteAnnonce, avant.prixDemande, it.prixDemande);
+  it.histPrix = histPrixDe(uid, avant.id, it.prixDemande);
   db.prepare("UPDATE items SET data = ?, updated = ? WHERE id = ? AND user_id = ?").run(JSON.stringify(it), now(), avant.id, uid);
   let lots = [];
   if (estLot(it)) lots = tx(() => suivreLot(uid, { ...it, id: avant.id }, avant));
@@ -885,7 +893,7 @@ export async function handleApi(req) {
       if (it[champ] !== url || prixChange) {
         const r = db.prepare("SELECT data FROM items WHERE id = ? AND user_id = ?").get(it.id, eu.id), d = JSON.parse(r.data);
         d[champ] = url;
-        if (prixChange) d.prixDemande = nouveauPrix;
+        if (prixChange) { d.histPrix = histPrixDe(eu.id, it.id, nouveauPrix); d.prixDemande = nouveauPrix; }
         db.prepare("UPDATE items SET data = ?, updated = ? WHERE id = ? AND user_id = ?").run(JSON.stringify(d), now(), it.id, eu.id);
       }
       return { status: 200, json: { ok: true, url, prix: nouveauPrix != null ? nouveauPrix : (it.prixDemande != null ? Math.round(it.prixDemande) : null), prixChange }, headers: CORS };
@@ -1096,6 +1104,7 @@ function adresseVendeur(t) {
     const item = tx(() => {
       needQuota(u);
       const it = nettoyer(b.objet || {}, null);
+      it.histPrix = majHistPrix(null, it.prixDemande);
       db.prepare("INSERT INTO items(id, user_id, data, created, updated) VALUES (?, ?, ?, ?, ?)").run(id, u.id, JSON.stringify(it), now(), now());
       bump(u.id, "ajout");
       return it;
@@ -1201,6 +1210,7 @@ function adresseVendeur(t) {
       const membres = articlesPourLot(u.id, b.articles), r = resumeLot(membres), c = coteLot(membres, theme);
       const a = annonceLotSimple(membres, c.conseille, theme);
       const it = { ...nettoyer({ titre: a.titre, categorie: r.categorie, plateforme: r.plateforme, etat: r.etat, prixDemande: c.conseille, titreAnnonce: a.titre, texteAnnonce: a.description, statut: "en_vente" }, null), annonceGeneree: a.description, contenu: "", articles: membres.map((m) => m.id), theme };
+      it.histPrix = majHistPrix(null, it.prixDemande);
       db.prepare("INSERT INTO items(id, user_id, data, created, updated) VALUES (?, ?, ?, ?, ?)").run(id, u.id, JSON.stringify(it), now(), now());
       for (const m of membres) { ajouterAuLot(m, id); ecrire(u.id, m); }
       return it;
