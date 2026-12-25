@@ -1157,11 +1157,40 @@
     return c;
   }
   // L'encadré de l'annonce discutée (à côté de la conversation : « Lot de 2 articles · 203 € » ou titre et prix).
-  function texteEncadre() {
-    var c = colonneConversation(), t = "", x = c.nextElementSibling;
-    while (x) { t += "\n" + (x.innerText || ""); x = x.nextElementSibling; }
-    if (!t.trim() && c.parentElement) { var y = c.parentElement.nextElementSibling; while (y) { t += "\n" + (y.innerText || ""); y = y.nextElementSibling; } }
-    return t.slice(0, 1500);
+  function blocsEncadre() {
+    var c = colonneConversation(), suivants = function (x) { var l = []; while ((x = x.nextElementSibling)) l.push(x); return l; };
+    var l = suivants(c);
+    return !l.some(function (x) { return (x.innerText || "").trim(); }) && c.parentElement ? suivants(c.parentElement) : l;
+  }
+  function texteEncadre() { return blocsEncadre().map(function (x) { return "\n" + (x.innerText || ""); }).join("").slice(0, 1500); }
+  // Profil de l'acheteur, en haut de l'encadré : photo ronde, pseudo, puis « ★ 5 (46) » (rien du tout sans avis).
+  // { nom, avatar, note, avis } ; avis 0 seulement si la fiche est bien chargée et ne montre aucune note ; null : illisible.
+  function profilLu() {
+    var blocs = blocsEncadre(), lignes = texteEncadre().split("\n").map(function (x) { return x.replace(/\s+/g, " ").trim(); }).filter(Boolean);
+    // Le haut de la fiche seulement : la suite est l'annonce, puis sa description, où « 5 (2) » ne serait pas une note.
+    var nom = lignes.find(function (x) { return x.length > 1 && !/^en ligne$/i.test(x); }) || "", d = lignes.indexOf(nom);
+    if (!nom) return null;
+    var haut = lignes.slice(d + 1, d + 5).join(" "), m = /^(?:en ligne )?[★*]?\s*([0-5](?:[.,]\d{1,2})?)\s*\(\s*(\d[\d\s]*)\s*\)/i.exec(haut);
+    var p = { nom: nom, avatar: "", note: null, avis: null };
+    if (m) { p.avis = parseInt(m[2].replace(/\s/g, ""), 10); if (p.avis) p.note = parseFloat(m[1].replace(",", ".")); }
+    else if (/[àa] propos de cet acheteur/i.test(colonneConversation().innerText || "") && lignes.some(function (x) { return /\d\s?€/.test(x); })) p.avis = 0;
+    // La photo de l'annonce, plus bas, a des coins à peine arrondis : seule une image ronde est un avatar.
+    var rond = function (x, w) {
+      for (var k = 0; x && k < 4; x = x.parentElement, k++) {
+        var r = x.getBoundingClientRect(), b = getComputedStyle(x).borderTopLeftRadius;
+        if (r.width > w * 1.3 + 4) return false;
+        if (/%/.test(b) ? parseFloat(b) >= 40 : parseFloat(b) >= w * 0.4) return true;
+      }
+      return false;
+    };
+    blocs.some(function (b) {
+      return [].some.call(b.querySelectorAll("img"), function (i) {
+        var r = i.getBoundingClientRect(), u = i.currentSrc || i.src || "";
+        if (r.width < 28 || r.width > 130 || Math.abs(r.width - r.height) > 6 || !/^https:/.test(u) || !rond(i, r.width)) return false;
+        p.avatar = u; return true;
+      });
+    });
+    return p;
   }
   var entier = function (v) { var n = Math.round(parseFloat(String(v).replace(/\s/g, "").replace(",", "."))); return isFinite(n) && n > 0 ? n : null; };
   // Contenu d'un lot : quand la fenêtre « Lot de 2 articles » est ouverte, on lit ses lignes (une image et un titre
@@ -2023,6 +2052,10 @@
     return !p || p === document.body || (z && p.contains(z)) ? null : p;
   }
   var META = /^(?:\d{1,2}[:h]\d{2}|lu|vu|envoy[ée]|re[çc]u|distribu[ée]|lu à .*|vu à .*|envoy[ée] à .*)$/i;
+  // « Bab a écrit : », « Vous avez écrit : » : étiquettes que Le Bon Coin met avant chaque message pour les lecteurs
+  // d'écran. Seulement si elles sont seules dans leur élément : un vrai message qui contient ces mots est gardé.
+  var ETIQUETTE = /^(?:vous avez|[^:!?\n]{1,40} a) écrit\s*:$/i;
+  function estEtiquette(t) { return ETIQUETTE.test((t || "").normalize("NFC").replace(/\s+/g, " ").trim()); }
   function filActuel() {
     var col = colonneConversation(), cr = col.getBoundingClientRect(), z = zoneMessage(), sugg = blocsSuggestions(col), out = [];
     var pane = paneListe();
@@ -2032,6 +2065,7 @@
       if (!t || !e || !visible(e) || (hote && hote.contains(e))) continue;
       if (z && (z === e || z.contains(e))) continue;
       if (pane && pane.contains(e)) continue;
+      if (estEtiquette(e.textContent)) continue;
       if (e.closest("textarea, [contenteditable]")) continue;
       // Libellé de bouton (« Accepter », « Refuser ») : écarté. Une carte d'offre cliquable, elle, est un vrai message.
       var bt = e.closest("button, [role=button]"); if (bt && (bt.innerText || "").trim().length < 40) continue;
@@ -2068,11 +2102,11 @@
     if (!out.length) {
       var brut = texteConversation().split("[Conversation]\n").pop();
       if (pane) (pane.innerText || "").split("\n").forEach(function (l) { l = norm(l); if (l) lignesListe[l] = 1; });
-      out = brut.split(/\n{2,}/).map(function (p) { return p.split("\n").map(function (l) { return l.trim(); }).filter(function (l) { return l && !lignesListe[norm(l)] && !DATE_ENTREE.test(l); }).join("\n"); })
+      out = brut.split(/\n{2,}/).map(function (p) { return p.split("\n").map(function (l) { return l.trim(); }).filter(function (l) { return l && !lignesListe[norm(l)] && !DATE_ENTREE.test(l) && !estEtiquette(l); }).join("\n"); })
         .filter(function (t) { return t && !FICHE.test(t) && norm(t) !== norm(acheteurLu()); })
         .map(function (t) { return { cote: "lui", texte: t, meta: "" }; });
     }
-    return { cle: idConversation(), acheteur: acheteurLu(), annonce: enc, dernierMoi: dernierEstMoi(), bloque: bloque,
+    return { cle: idConversation(), acheteur: acheteurLu(), annonce: enc, dernierMoi: dernierEstMoi(), bloque: bloque, profil: profilLu(),
              messages: out.map(function (m) { return { cote: m.cote, texte: m.texte.slice(0, 3000), meta: m.meta }; }).slice(-400) };
   }
   // Historique complet : Le Bon Coin ne charge que les derniers messages, les plus anciens arrivent en remontant le fil.

@@ -112,6 +112,7 @@ struct Article: Identifiable, Hashable {
     var suivi = "", transporteur = "", livreLe = "", suiviLibelle = ""
     var coteLot = false                    // la cote conseille de vendre en lot
     var stats: [String: StatsSite] = [:]   // vues et favoris relevés sur les sites (« lbc », « ebay »), voir Stats.swift
+    var histPrix: [JourPrix] = []          // prix demandé, un par changement, voir Evolution.swift
     var lotsAEffacer: [LotAEffacer] = []    // article vendu : les lots qui le proposent encore en ligne
     var defauts: [Defaut] = []              // défauts vus par l'IA sur les photos : ils baissent l'état et la cote
     var prixFerme = false                   // prix non négociable : dit dans l'annonce, offres écartées (voir OffresEcartees.swift)
@@ -146,7 +147,7 @@ struct Article: Identifiable, Hashable {
         suivi = t("suivi"); transporteur = t("transporteur"); livreLe = t("livreLe")
         suiviLibelle = (d["suiviEtat"] as? [String: Any])?["libelle"] as? String ?? ""
         coteLot = (d["cote"] as? [String: Any])?["lot"] as? Bool ?? false
-        stats = Article.lireStats(d)
+        stats = Article.lireStats(d); histPrix = Article.lireHistPrix(d)
         defauts = (d["defauts"] as? [[String: Any]] ?? []).compactMap(Defaut.init)
         prixFerme = d["prixFerme"] as? Bool ?? false
         formatEbay = t("formatEbay") == "enchere" ? "enchere" : "fixe"
@@ -546,9 +547,12 @@ final class Appli: ObservableObject {
             // « fichevente » : en ligne sur les deux sites ; « ficheebay » : en ligne sur Le Bon Coin, pas encore sur eBay.
             if d == "fichevente" {
                 ex[0]["annonceEbay"] = "https://www.ebay.fr/itm/123456789012"
-                ex[0]["stats"] = ["lbc": ["vues": 128, "favoris": 7, "at": demoIl(2), "hist": [["j": demoJour(6), "v": 96, "f": 4], ["j": demoJour(0), "v": 128, "f": 7]]],
-                                  "ebay": ["vues": 61, "favoris": 4, "at": demoIl(3), "hist": [["j": demoJour(6), "v": 40, "f": 2], ["j": demoJour(0), "v": 61, "f": 4]]]] as [String: Any]
+                ex[0]["stats"] = ["lbc": ["vues": 128, "favoris": 7, "at": demoIl(2), "hist": demoHist(24, vues: 128, favoris: 7)],
+                                  "ebay": ["vues": 61, "favoris": 4, "at": demoIl(3), "hist": demoHist(15, vues: 61, favoris: 4)]] as [String: Any]
+            } else if d == "ficheebay" {
+                ex[0]["stats"] = ["lbc": ["vues": 128, "favoris": 7, "at": demoIl(2), "hist": demoHist(40, vues: 128, favoris: 7)]] as [String: Any]
             }
+            if d == "fichevente" || d == "ficheebay" { ex[0]["histPrix"] = [["j": demoJour(40), "p": 55], ["j": demoJour(9), "p": 45]] }
             // RR_DEMO_NB : complète la liste jusqu'à ce nombre d'articles (présentation des longues listes).
             if let nb = Int(ProcessInfo.processInfo.environment["RR_DEMO_NB"] ?? "") {
                 let jeux = ["Banjo-Kazooie", "Mario Kart 64", "GoldenEye 007", "Diddy Kong Racing", "Paper Mario", "Lylat Wars", "Yoshi's Story", "Donkey Kong 64"]

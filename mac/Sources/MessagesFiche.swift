@@ -325,25 +325,34 @@ struct MessagesFiche: View {
 
     private func initiale(_ c: ConversationLbc) -> String { String((c.acheteur.isEmpty ? c.nom : c.acheteur).prefix(1)).uppercased() }
 
+    /// Pseudo, note et nombre d'avis, date : le message garde toute sa ligne, le montant d'une offre reste lisible.
+    private func titreLigne(_ c: ConversationLbc, nouveau: Bool) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
+            Text(c.acheteur.isEmpty ? c.nom : c.acheteur).font(.system(size: 13.5, weight: c.nonLu ? .heavy : .bold, design: .rounded)).lineLimit(1)
+            if let p = m.profil(c) { NoteAcheteur(profil: p, court: true) }
+            if c.nonLu && nouveau {
+                Text("Nouveau").font(.caption2.weight(.heavy)).foregroundStyle(.white)
+                    .padding(.horizontal, 6).padding(.vertical, 1).background(Capsule().fill(Color.rrAccent))
+            }
+            if m.bloques.contains(c.cle) {
+                Label("Bloqué", systemImage: "nosign").font(.caption2.weight(.bold)).foregroundStyle(.red)
+                    .padding(.horizontal, 6).padding(.vertical, 2).background(Color.red.opacity(0.1), in: Capsule())
+            }
+            Spacer(minLength: 4)
+            Text(c.date).font(.caption2.weight(c.nonLu ? .bold : .medium)).foregroundStyle(c.nonLu ? Color.rrAccent : Color.rrDoux).lineLimit(1).fixedSize()
+        }
+    }
+
     private func ligne(_ c: ConversationLbc, avis: AvisOffre?) -> some View {
         let active = m.ouverte == c.cle
         return Button { if active { m.fermerConversation() } else { ouvrir(c) } } label: {
             HStack(alignment: .center, spacing: 12) {
-                Circle().fill(c.nonLu ? AnyShapeStyle(Color.rrDegrade) : AnyShapeStyle(Color.rrAccent.opacity(0.16))).frame(width: 38, height: 38)
-                    .overlay(Text(initiale(c)).font(.system(size: 15, weight: .heavy, design: .rounded)).foregroundStyle(c.nonLu ? Color.white : Color.rrAccent))
+                AvatarAcheteur(profil: m.profil(c), initiale: initiale(c), taille: 38, vif: c.nonLu, anneau: c.nonLu)
                 VStack(alignment: .leading, spacing: 3) {
-                    HStack(alignment: .firstTextBaseline, spacing: 6) {
-                        Text(c.acheteur.isEmpty ? c.nom : c.acheteur).font(.system(size: 13.5, weight: c.nonLu ? .heavy : .bold, design: .rounded)).lineLimit(1)
-                        if c.nonLu {
-                            Text("Nouveau").font(.caption2.weight(.heavy)).foregroundStyle(.white)
-                                .padding(.horizontal, 6).padding(.vertical, 1).background(Capsule().fill(Color.rrAccent))
-                        }
-                        if m.bloques.contains(c.cle) {
-                            Label("Bloqué", systemImage: "nosign").font(.caption2.weight(.bold)).foregroundStyle(.red)
-                                .padding(.horizontal, 6).padding(.vertical, 2).background(Color.red.opacity(0.1), in: Capsule())
-                        }
-                        Spacer(minLength: 4)
-                        Text(c.date).font(.caption2.weight(c.nonLu ? .bold : .medium)).foregroundStyle(c.nonLu ? Color.rrAccent : Color.rrDoux).lineLimit(1)
+                    // Colonne étroite : « Nouveau » s'efface le premier (l'anneau et le gras le disent déjà), puis le pseudo se coupe.
+                    ViewThatFits(in: .horizontal) {
+                        titreLigne(c, nouveau: true)
+                        titreLigne(c, nouveau: false)
                     }
                     Text(Messagerie.enGras(c.apercu.isEmpty ? (c.details.last ?? "") : c.apercu, nom: c.acheteur)).font(.callout)
                         .foregroundStyle(c.nonLu ? Color.primary : Color.rrDoux).lineLimit(1)
@@ -423,10 +432,16 @@ struct MessagesFiche: View {
         let nom = acheteurOuvert.isEmpty ? "Conversation" : acheteurOuvert
         let prix = m.fil.annonce.first { $0.range(of: #"\d\s?€"#, options: .regularExpression) != nil }
         return HStack(spacing: 12) {
-            Circle().fill(Color.rrDegrade).frame(width: 34, height: 34)
-                .overlay(Text(initiale(c)).font(.system(size: 14, weight: .heavy, design: .rounded)).foregroundStyle(.white))
+            AvatarAcheteur(profil: m.profil(c), initiale: initiale(c), taille: 40, vif: true)
             VStack(alignment: .leading, spacing: 1) {
-                Text(nom).font(.system(size: 15, weight: .heavy, design: .rounded)).lineLimit(1)
+                // Note à côté du pseudo, ou dessous quand la colonne est étroite.
+                let titre = Text(nom).font(.system(size: 15, weight: .heavy, design: .rounded)).lineLimit(1)
+                if let p = m.profil(c) {
+                    ViewThatFits(in: .horizontal) {
+                        HStack(alignment: .firstTextBaseline, spacing: 8) { titre.fixedSize(); NoteAcheteur(profil: p) }
+                        VStack(alignment: .leading, spacing: 1) { titre; NoteAcheteur(profil: p) }
+                    }
+                } else { titre }
                 Text(c.nom).font(.caption.weight(.semibold)).foregroundStyle(Color.rrDoux).lineLimit(1)
             }
             Spacer()
@@ -471,8 +486,7 @@ struct MessagesFiche: View {
         return HStack(alignment: .bottom, spacing: 8) {
             if moi { Spacer(minLength: 70) }
             else {
-                Circle().fill(Color.rrAccent.opacity(suite ? 0 : 0.18)).frame(width: 26, height: 26)
-                    .overlay(Text(suite ? "" : initiale).font(.caption.weight(.heavy)).foregroundStyle(Color.rrAccent))
+                AvatarAcheteur(profil: ouverte.flatMap { m.profil($0) }, initiale: initiale, taille: 26).opacity(suite ? 0 : 1)
             }
             VStack(alignment: moi ? .trailing : .leading, spacing: 3) {
                 Text(msg.texte).textSelection(.enabled).font(.system(size: 13.5))

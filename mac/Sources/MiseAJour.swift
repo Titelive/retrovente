@@ -35,9 +35,25 @@ final class MiseAJour {
     func demarrer() {
         // Mode démo (captures du build) : pas de mise à jour.
         guard ProcessInfo.processInfo.environment["RR_DEMO"] == nil else { return }
+        rafraichirIcone()
         programmer()
         guard rechercheAuto else { return }
         Task { try? await Task.sleep(nanoseconds: 20_000_000_000); await verifier(manuel: false) }
+    }
+    /// Après une mise à jour, macOS peut garder l'ancienne icône en mémoire (Dock, Finder, Launchpad) : l'app garde le même
+    /// chemin et une date plus ancienne. Une seule fois par version, on lui signale que l'app a changé.
+    private func rafraichirIcone() {
+        let build = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "0", v = "\(versionActuelle) (\(build))"
+        guard UserDefaults.standard.string(forKey: "majIconeVersion") != v else { return }
+        UserDefaults.standard.set(v, forKey: "majIconeVersion")
+        Self.signalerIcone(Bundle.main.bundleURL)
+        // Le Dock déjà ouvert affiche tout de suite l'icône livrée avec cette version.
+        if let f = Bundle.main.url(forResource: "AppIcon", withExtension: "icns"), let i = NSImage(contentsOf: f) { NSApp.applicationIconImage = i }
+    }
+    private static func signalerIcone(_ app: URL) {
+        try? FileManager.default.setAttributes([.modificationDate: Date()], ofItemAtPath: app.path)
+        LSRegisterURL(app as CFURL, true)
+        NSWorkspace.shared.noteFileSystemChanged(app.path)
     }
     private func programmer() {
         minuterie?.invalidate(); minuterie = nil
@@ -178,6 +194,7 @@ final class MiseAJour {
         }
         prete = nil
         try? fm.removeItem(at: ancienne)
+        Self.signalerIcone(actuelle)
         if relancer {
             // Rouvre l'app une fois celle-ci bien fermée.
             let t = Process()
