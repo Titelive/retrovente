@@ -49,7 +49,10 @@ struct Rangee<T: Identifiable>: Identifiable {
 struct Presentation: Equatable {
     var compacte = true, colonnes = 1
     var largeur: CGFloat = 300, photo: CGFloat = 160
-    static let espace: CGFloat = 14, hauteurCompacte: CGFloat = 104, entete: CGFloat = 52
+    /// Très longues listes : cartes compactes plus basses (titre, prix et statut), pour en voir le plus possible.
+    var dense = false
+    var ecartRangees: CGFloat { dense ? 10 : Self.espace }
+    static let espace: CGFloat = 14, hauteurCompacte: CGFloat = 104, hauteurDense: CGFloat = 72, entete: CGFloat = 52
 
     /// `texte` : hauteur du texte sous la photo d'une grande carte ; `w` et `h` : la place disponible.
     static func choisir(_ groupes: [Int], enTetes: Bool, _ w: CGFloat, _ h: CGFloat, texte: CGFloat) -> Presentation {
@@ -75,6 +78,11 @@ struct Presentation: Equatable {
         let m = Equilibre.maximum(w, mini: 292, espace: espace)
         let tient = (max(1, m - 1)...m).filter { c in
             titres + CGFloat(Equilibre.rangees(groupes, c)) * (hauteurCompacte + espace) <= h
+        }
+        if tient.isEmpty {
+            // Même les cartes compactes débordent : cartes basses, plus de colonnes.
+            let d = Equilibre.maximum(w, mini: 250, espace: espace)
+            return Presentation(compacte: true, colonnes: d, largeur: Equilibre.largeur(w, d, espace: espace), photo: 0, dense: true)
         }
         let c = tient.min { Equilibre.vides(groupes, $0) < Equilibre.vides(groupes, $1) } ?? m
         return Presentation(compacte: true, colonnes: c, largeur: Equilibre.largeur(w, c, espace: espace), photo: 0)
@@ -135,7 +143,7 @@ struct AccueilExplorer: View {
 
     private func enVente(_ l: [Article], _ p: Plan, _ w: CGFloat) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            TitreRayon(titre: "En vente", detail: "\(l.count) article\(l.count > 1 ? "s" : "")", lien: l.isEmpty ? nil : "Tout afficher") { ouvrir("en_vente") }
+            TitreRayon(titre: "En vente", detail: compte(l), lien: l.isEmpty ? nil : "Tout afficher") { ouvrir("en_vente") }
             if l.isEmpty {
                 HStack(spacing: 12) {
                     if appli.articles.isEmpty && appli.actualise > 0 { ProgressView().controlSize(.small); Text("Chargement de **tes articles**…") }
@@ -151,6 +159,13 @@ struct AccueilExplorer: View {
                                 presentation: Presentation(compacte: true, colonnes: p.colonnes, largeur: Equilibre.largeur(w, p.colonnes, espace: Presentation.espace), photo: 0))
             }
         }
+    }
+
+    /// « 5 articles et 1 lot » : le même compte que la tuile « En vente ».
+    private func compte(_ l: [Article]) -> String {
+        let lots = l.filter(\.estLot).count, seuls = l.count - lots
+        let a = "\(seuls) article\(seuls > 1 ? "s" : "")", b = "\(lots) lot\(lots > 1 ? "s" : "")"
+        return lots == 0 ? a : seuls == 0 ? b : a + " et " + b
     }
 
     private func lots(_ p: Plan, _ w: CGFloat) -> some View {
@@ -211,7 +226,7 @@ struct RangeesArticles: View {
         ForEach(Rangee.decouper(articles, presentation.colonnes)) { r in
             HStack(alignment: .top, spacing: Presentation.espace) {
                 ForEach(r.elements) { a in
-                    appli.carte(a, hauteurPhoto: presentation.photo, compacte: presentation.compacte).frame(width: presentation.largeur)
+                    appli.carte(a, hauteurPhoto: presentation.photo, compacte: presentation.compacte, dense: presentation.dense).frame(width: presentation.largeur)
                 }
             }.frame(maxWidth: .infinity)
         }
@@ -363,8 +378,9 @@ struct Heros: View {
 
     private func diapo(_ d: Diapo, _ h: CGFloat) -> some View {
         let grand = h >= 190
-        return ZStack {
-            LinearGradient(colors: d.couleurs.map { Color(nsColor: NSColor(hex: $0)) }, startPoint: .topLeading, endPoint: .bottomTrailing)
+        // Le contenu est posé par-dessus le dégradé : il ne peut jamais élargir la bannière.
+        return LinearGradient(colors: d.couleurs.map { Color(nsColor: NSColor(hex: $0)) }, startPoint: .topLeading, endPoint: .bottomTrailing)
+        .overlay(alignment: .leading) {
             HStack(spacing: 24) {
                 VStack(alignment: .leading, spacing: grand ? 10 : 7) {
                     Text(d.titre).font(.system(size: grand ? 32 : 25, weight: .heavy, design: .rounded)).lineLimit(1).minimumScaleFactor(0.6)
@@ -379,7 +395,7 @@ struct Heros: View {
                 Spacer(minLength: 0)
                 decor(d, h)
             }
-            .padding(.leading, 44).padding(.trailing, 30)
+            .padding(.leading, 44).padding(.trailing, 30).frame(maxWidth: .infinity)
         }
         .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
     }
@@ -388,9 +404,6 @@ struct Heros: View {
     private func decor(_ d: Diapo, _ h: CGFloat) -> some View {
         let c = min(130, h * 0.56)
         return ZStack {
-            ForEach(0..<3, id: \.self) { k in
-                Circle().strokeBorder(Color.white.opacity(0.28 - Double(k) * 0.07), lineWidth: 1.2).frame(width: h * (0.85 + CGFloat(k) * 0.4))
-            }
             if d.photos.isEmpty {
                 Image(systemName: d.symbole).font(.system(size: c * 0.56, weight: .semibold)).foregroundStyle(.white)
                     .frame(width: c, height: c).background(Color.white.opacity(0.16), in: RoundedRectangle(cornerRadius: c * 0.26, style: .continuous))
@@ -405,7 +418,16 @@ struct Heros: View {
                 }
             }
         }
-        .frame(width: h * 1.35, height: h)
+        .frame(width: d.photos.isEmpty ? c + 24 : h * 1.35, height: h)
+        // Les cercles sont en fond : ils débordent autour sans prendre de place au texte.
+        .background {
+            ZStack {
+                ForEach(0..<3, id: \.self) { k in
+                    let t = h * (0.85 + CGFloat(k) * 0.4)
+                    Circle().strokeBorder(Color.white.opacity(0.28 - Double(k) * 0.07), lineWidth: 1.2).frame(width: t, height: t)
+                }
+            }.fixedSize().allowsHitTesting(false)
+        }
     }
 
     private func points(_ l: [Diapo], _ i: Int) -> some View {

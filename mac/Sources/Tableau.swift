@@ -311,6 +311,8 @@ private struct MoisVentes: Identifiable {
 struct GraphiqueVentes: View {
     @ObservedObject var appli: Appli
     var hauteur: CGFloat = 230
+    /// Prend toute la hauteur offerte (Bilan : même bas que la colonne d'à côté).
+    var etire = false
     @AppStorage("ventesMesure") private var mesure = "enc"
     @AppStorage("ventesPeriode") private var periode = 12
     @State private var survol: Int? = nil
@@ -422,7 +424,7 @@ struct GraphiqueVentes: View {
                     }
                 }
             }
-            .frame(height: hauteur)
+            .frame(minHeight: hauteur, idealHeight: hauteur, maxHeight: etire ? .infinity : hauteur)
             .overlay {
                 if sans {
                     VStack(spacing: 4) {

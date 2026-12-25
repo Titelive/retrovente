@@ -461,7 +461,7 @@ struct CarteCompte: View {
                     }
                     VStack(alignment: .leading, spacing: 2) {
                         Text(appli.profil.nom).font(.system(size: 14, weight: .heavy, design: .rounded)).lineLimit(1)
-                        Text(n.nom.uppercased()).font(.system(size: 9, weight: .heavy, design: .monospaced)).tracking(0.6).foregroundStyle(Color.rrDoux).lineLimit(1)
+                        Text(n.nom.uppercased()).font(.system(size: 9, weight: .heavy, design: .monospaced)).tracking(0.4).foregroundStyle(Color.rrDoux).lineLimit(1).minimumScaleFactor(0.7)
                     }
                     Spacer(minLength: 0)
                     Image(systemName: "chevron.up.chevron.down").font(.caption).foregroundStyle(Color.rrDoux)
@@ -601,7 +601,7 @@ struct Fiche: View {
     /// Suivi des conversations de l'article (la fiche n'observe pas la messagerie) : la mise en page en dépend.
     @State private var aConversations = false
     /// Fenêtre trop petite pour tout montrer : la fiche se range en onglets au lieu de défiler.
-    private enum Onglet: String { case vendre = "Vendre", article = "Article", annonce = "Annonce", cote = "Cote", messages = "Messages", photos = "Photos" }
+    private enum Onglet: String { case prix = "Prix", vendre = "Vendre", article = "Article", annonce = "Annonce", cote = "Cote", messages = "Messages", photos = "Photos" }
     @State private var onglet: Onglet = .vendre
     private var aEnregistrer: Bool { article != original || !aRetirerDePhotos.isEmpty }
 
@@ -819,6 +819,8 @@ struct Fiche: View {
 
     /// La fiche en onglets : un seul groupe de cartes à la fois.
     private func enOnglets(_ l: [Onglet], _ largeur: CGFloat) -> some View {
+        // Une seule colonne : le prix a son propre onglet, pour que Le Bon Coin et eBay tiennent sans défiler.
+        let l = largeur >= 852 ? l : l.flatMap { $0 == .vendre ? [.prix, .vendre] : [$0] }
         let choisi = l.contains(onglet) ? onglet : .vendre
         return VStack(alignment: .leading, spacing: 12) {
             Pastilles(Binding(get: { choisi }, set: { onglet = $0 }), l.map { ($0, $0.rawValue) })
@@ -838,7 +840,8 @@ struct Fiche: View {
         let deux = largeur >= 852
         switch o {
         case .photos: galerieDeposable.frame(maxWidth: 340).frame(maxWidth: .infinity)
-        case .vendre: coteACote(deux) { blocPrix } _: { blocVente }
+        case .prix: blocPrix
+        case .vendre: if deux { coteACote(true) { blocPrix } _: { blocVente } } else { blocVente }
         case .article: coteACote(deux) { blocArticle } _: { blocNotes }
         case .annonce: blocAnnonce(etire: true)
         case .cote: BlocCote(appli: appli, article: $article, original: $original, compact: true)
@@ -1184,7 +1187,7 @@ struct Fiche: View {
                     // La phrase suit l'interrupteur dans le texte de l'annonce, tout de suite (ajoutée ou retirée).
                     Toggle(isOn: Binding(get: { article.prixFerme }, set: { article.prixFerme = $0; if !article.texteAnnonce.isEmpty { article.texteAnnonce = Article.avecPrixFerme(article.texteAnnonce, $0) } })) {
                         Text("**Prix non négociable** : « Prix ferme, non négociable » dans l'annonce, et chaque offre reçoit une **réponse automatique polie**.")
-                    }.toggleStyle(.switch).tint(Color.rrAccent)
+                    }.toggleStyle(InterrupteurCouleur())
                 }
             }
     }
@@ -1324,11 +1327,7 @@ struct Fiche: View {
     }
     /// Achat immédiat (au prix demandé) ou enchère (prix de départ, durée, achat immédiat facultatif).
     @ViewBuilder private var formatEbay: some View {
-        Picker("", selection: $article.formatEbay) {
-            Text("Achat immédiat").tag("fixe")
-            Text("Enchère").tag("enchere")
-        }
-        .pickerStyle(.segmented).labelsHidden().fixedSize()
+        Pastilles($article.formatEbay, [("fixe", "Achat immédiat"), ("enchere", "Enchère")])
         if article.formatEbay == "enchere" {
             RangeeAdaptee(alignement: .bottom, espacement: 14, colonnes: 3) {
                 champ("Prix de départ") { prix($article.departEbay) }

@@ -146,7 +146,7 @@ struct Trophees: View {
             EnTete(titre: "Ta salle des trophées", sousTitre: "\(n) trophée\(n > 1 ? "s" : "") débloqué\(n > 1 ? "s" : "") sur \(l.count)") { EmptyView() }
             // Une famille à la fois : ses trophées tiennent à l'écran, au lieu d'une longue page.
             ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 8) { ForEach(Trophees.familles, id: \.self) { f in puce(f, l.filter { $0.groupe == f.nom }) } }
+                HStack(spacing: 6) { ForEach(Trophees.familles, id: \.self) { f in puce(f, l.filter { $0.groupe == f.nom }) } }
                     .padding(.horizontal, marge).padding(.vertical, 4)
             }
             GeometryReader { g in
@@ -179,7 +179,7 @@ struct Trophees: View {
                 Text("\(k)/\(tf.count)").font(.system(size: 11, weight: .bold, design: .rounded).monospacedDigit())
             }
             .foregroundStyle(choisie ? Teinte.surVif : Color.rrTexteFort)
-            .padding(.horizontal, 13).padding(.vertical, 8)
+            .padding(.horizontal, 10).padding(.vertical, 8)
             .background(Capsule().fill(choisie ? Teinte.violet.vif : Color.rrCarte))
             .overlay(Capsule().strokeBorder(choisie ? Color.clear : Color.rrTrait, lineWidth: 1))
             .contentShape(Capsule())
@@ -320,9 +320,9 @@ struct Bilan: View {
                         chiffres
                         if large {
                             HStack(alignment: .top, spacing: 16) {
-                                if !o.isEmpty { GraphiqueVentes(appli: appli, hauteur: max(200, min(520, g.size.height - 320))) }
+                                if !o.isEmpty { GraphiqueVentes(appli: appli, hauteur: max(200, min(520, g.size.height - 320)), etire: true).frame(maxHeight: .infinity) }
                                 VStack(spacing: 16) { fiscal; dernieres(max(3, min(12, Int((g.size.height - 480) / 33)))) }.frame(width: max(340, g.size.width * 0.34))
-                            }
+                            }.fixedSize(horizontal: false, vertical: true)
                         } else {
                             if !o.isEmpty { GraphiqueVentes(appli: appli) }
                             fiscal; dernieres(6)
@@ -537,7 +537,7 @@ struct MonCompte: View {
                             }
                         }
                     }
-                }.padding(22)
+                }.padding(.horizontal, 28).padding(.vertical, 16)
             }
         }
         .onAppear { pseudo = appli.profil.pseudo; lbc = appli.profil.lbc; adresse = appli.profil.adresse
@@ -558,7 +558,7 @@ struct MonCompte: View {
                 ProgressView(value: Double(min(appli.profil.quotaUtilise, m)), total: Double(max(m, 1))).tint(.rrAccent)
             } else { Text("Articles illimités · \(appli.profil.quotaUtilise) ce mois-ci").font(.callout).foregroundStyle(Color.rrDoux) }
             if !appli.profil.finAbonnement.isEmpty { Text("Période en cours jusqu'au \(String(appli.profil.finAbonnement.prefix(10)))").font(.caption).foregroundStyle(Color.rrDoux) }
-            TraitFin()
+            if ["gratuit", "vendeur"].contains(appli.profil.formuleId) || appli.profil.client { TraitFin() }
             if appli.profil.formuleId == "gratuit" || appli.profil.formuleId == "vendeur" {
                 Pastilles($periode, [("mois", "Au mois"), ("an", "À l'année")])
                 HStack {

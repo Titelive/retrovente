@@ -525,6 +525,23 @@ struct MessagesFiche: View {
         return PartieLot.dansFil(m.fil, cle: c.cle, lot: a, appli: appli)
     }
 
+    private func propositions(etirees: Bool) -> some View {
+        HStack(alignment: .top, spacing: 10) {
+            ForEach(m.reponses) { r in
+                let choisie = m.brouillon == r.texte
+                Button { withAnimation(.easeOut(duration: 0.15)) { m.brouillon = r.texte } } label: {
+                    VStack(alignment: .leading, spacing: 5) {
+                        Text(r.titre.isEmpty ? "Réponse" : r.titre).font(.caption.weight(.heavy)).foregroundStyle(choisie ? Color.white : Color.rrAccent)
+                        Text(Messagerie.enGras(r.texte, nom: acheteurOuvert)).font(.caption).foregroundStyle(choisie ? Color.white.opacity(0.92) : Color.rrDoux).lineLimit(4).multilineTextAlignment(.leading)
+                    }
+                    .frame(minWidth: etirees ? 160 : 190, idealWidth: etirees ? 160 : 190, maxWidth: etirees ? .infinity : 190, alignment: .leading).padding(10)
+                    .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(choisie ? AnyShapeStyle(Color.rrAccent) : AnyShapeStyle(Color.rrCarte)))
+                    .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(choisie ? Color.clear : Color.rrTrait))
+                }.buttonStyle(.plain).help("Placer cette réponse dans le message (tu peux la modifier)")
+            }
+        }.padding(.vertical, 2)
+    }
+
     private var redaction: some View {
         VStack(alignment: .leading, spacing: 10) {
             if let d = demandePartie { CartePartieLot(demande: d, brouillon: $m.brouillon) }
@@ -540,26 +557,15 @@ struct MessagesFiche: View {
             else if m.fil.dernierMoi && m.reponses.isEmpty && !m.iaCharge { Text("Tu as **répondu en dernier** : je te proposerai une réponse **dès que l'acheteur écrit**.").font(.callout).foregroundStyle(Color.rrDoux) }
             else if !m.resume.isEmpty { Text(Messagerie.enGras(m.resume, nom: acheteurOuvert)).font(.callout).foregroundStyle(Color.rrDoux).lineLimit(2) }
             if !m.reponses.isEmpty {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(alignment: .top, spacing: 10) {
-                        ForEach(m.reponses) { r in
-                            let choisie = m.brouillon == r.texte
-                            Button { withAnimation(.easeOut(duration: 0.15)) { m.brouillon = r.texte } } label: {
-                                VStack(alignment: .leading, spacing: 5) {
-                                    Text(r.titre.isEmpty ? "Réponse" : r.titre).font(.caption.weight(.heavy)).foregroundStyle(choisie ? Color.white : Color.rrAccent)
-                                    Text(Messagerie.enGras(r.texte, nom: acheteurOuvert)).font(.caption).foregroundStyle(choisie ? Color.white.opacity(0.92) : Color.rrDoux).lineLimit(4).multilineTextAlignment(.leading)
-                                }
-                                .frame(width: 190, alignment: .leading).padding(10)
-                                .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(choisie ? AnyShapeStyle(Color.rrAccent) : AnyShapeStyle(Color.rrCarte)))
-                                .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(choisie ? Color.clear : Color.rrTrait))
-                            }.buttonStyle(.plain).help("Placer cette réponse dans le message (tu peux la modifier)")
-                        }
-                    }.padding(.vertical, 2)
+                // Côte à côte sur toute la largeur quand elles tiennent, sinon la rangée glisse.
+                ViewThatFits(in: .horizontal) {
+                    propositions(etirees: true)
+                    ScrollView(.horizontal, showsIndicators: false) { propositions(etirees: false) }
                 }
             }
             HStack(spacing: 8) {
                 Image(systemName: "wand.and.stars").foregroundStyle(Color.rrAccent)
-                TextField("Dis à l'IA quoi répondre (ex. « propose 40 € »)", text: $consigne).textFieldStyle(.plain)
+                TextField("Ta consigne : « propose 40 € »", text: $consigne).textFieldStyle(.plain)
                     .onSubmit { let c = consigne; consigne = ""; Task { await m.proposer(c) } }
             }
             .padding(.horizontal, 12).padding(.vertical, 8)

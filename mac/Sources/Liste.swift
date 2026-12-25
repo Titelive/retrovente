@@ -239,10 +239,10 @@ extension Appli {
 extension Appli {
     /// Carte avec ce qu'elle affiche déjà calculé : elle n'observe plus toute l'app, et n'est redessinée que si
     /// son article, son lot ou la composition d'un lot changent (pas à chaque petit changement ailleurs).
-    func carte(_ a: Article, hauteurPhoto: CGFloat? = nil, compacte: Bool = false) -> CarteArticle {
+    func carte(_ a: Article, hauteurPhoto: CGFloat? = nil, compacte: Bool = false, dense: Bool = false) -> CarteArticle {
         let m = a.estLot ? membres(a) : []
         return CarteArticle(appli: self, article: a, choix: choix, lotsActifs: lotsActifs(a).map(\.titre),
-                            nbMembres: m.count, sommeMembres: m.reduce(0) { $0 + ($1.valeur ?? 0) }, hauteurPhoto: hauteurPhoto, compacte: compacte)
+                            nbMembres: m.count, sommeMembres: m.reduce(0) { $0 + ($1.valeur ?? 0) }, hauteurPhoto: hauteurPhoto, compacte: compacte, dense: dense)
     }
 }
 
@@ -342,7 +342,7 @@ struct Grille: View {
             let texte: CGFloat = articles.contains { $0.vendu } ? 146 : 126
             let p = Presentation.choisir(gs.map(\.articles.count), enTetes: enTetes, t.width - 2 * marge, t.height - haut - bas, texte: texte)
             ScrollView {
-                LazyVStack(alignment: .leading, spacing: appli.affichage == "liste" ? 8 : Presentation.espace) {
+                LazyVStack(alignment: .leading, spacing: appli.affichage == "liste" ? 8 : p.ecartRangees) {
                     ForEach(gs) { g in
                         Section {
                             if appli.affichage == "liste" {
@@ -423,6 +423,8 @@ struct CarteArticle: View {
     var hauteurPhoto: CGFloat? = nil
     /// Carte compacte : petite photo à gauche, texte à droite (accueil et longues listes du Mac).
     var compacte = false
+    /// Carte compacte plus basse, pour les très longues listes : titre, prix et statut.
+    var dense = false
     @State private var survol = false
 
     private var choisi: Bool { choix?.contains(article.id) ?? false }
@@ -437,7 +439,7 @@ struct CarteArticle: View {
 
     var body: some View {
         Group {
-            if compacte { corpsCompact } else { VStack(alignment: .leading, spacing: 0) { image; texte } }
+            if dense { corpsDense } else if compacte { corpsCompact } else { VStack(alignment: .leading, spacing: 0) { image; texte } }
         }
         .background(teinte?.fond ?? Color.rrCarte)
         .background(Color.rrCarte)
@@ -481,6 +483,31 @@ struct CarteArticle: View {
                 RoundedRectangle(cornerRadius: 22, style: .continuous).fill(Color.rrCarte).overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(Color.rrAccent.opacity(0.35))).offset(x: 4.5, y: 4.5)
             }
         }
+    }
+
+    private var corpsDense: some View {
+        HStack(spacing: 11) {
+            Vignette(article: article).frame(width: 52, height: 52)
+                .clipShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 13, style: .continuous).strokeBorder(Color.rrTrait, lineWidth: 1))
+                .overlay(alignment: .topTrailing) { PastilleMessages(m: appli.messagerie, id: article.id).scaleEffect(0.85).offset(x: 9, y: -6) }
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(spacing: 6) {
+                    Text(article.titre).font(.system(size: 13, weight: .bold, design: .rounded)).lineLimit(1)
+                    Spacer(minLength: 0)
+                    if choix != nil, !article.estLot {
+                        Image(systemName: choisi ? "checkmark.circle.fill" : "circle").font(.system(size: 17, weight: .semibold)).foregroundStyle(Color.rrAccent)
+                    } else if article.estLot { PastilleLot(n: nbMembres) }
+                }
+                HStack(spacing: 6) {
+                    PrixEnPlace(appli: appli, article: article, actif: choix == nil, taille: 15)
+                    Spacer(minLength: 4)
+                    if choix == nil { BoutonStatut(appli: appli, article: article) }
+                }
+            }
+        }
+        .padding(.horizontal, 10).frame(height: 72)
+        .help([article.titre, sousTitre].filter { !$0.isEmpty }.joined(separator: "\n"))
     }
 
     private var corpsCompact: some View {
