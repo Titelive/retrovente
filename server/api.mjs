@@ -161,6 +161,35 @@ export function corrigerPhrasesToutesFaites() {
     (publiees.length ? ` Laissées telles quelles car déjà publiées sur Le Bon Coin : ${publiees.map((x) => x.titre + " (" + x.annonce + ")").join(" ; ")}.` : ""));
   return { faits, publiees };
 }
+/* Légendes de photos inventées (« étiquette intacte » sur un Expansion Pak, « pas le Memory Expansion Pak », mauvaise face) :
+   corrigées une seule fois au démarrage, dans les légendes et dans le bloc « Photos : » du texte. Même règle que plus haut :
+   annonces publiées sur Le Bon Coin et ventes conclues laissées telles quelles, seulement listées dans le journal. */
+const CORRECTION_LEGENDES = "legendes-inventees-2026-12";
+const BLOC_PHOTOS = /(\n*Photos :\n)((?:\d+\. [^\n]*(?:\n|$))*)/;
+export function corrigerLegendes() {
+  db.exec("CREATE TABLE IF NOT EXISTS corrections (nom TEXT PRIMARY KEY, at TEXT NOT NULL)");
+  if (db.prepare("SELECT 1 FROM corrections WHERE nom = ?").get(CORRECTION_LEGENDES)) return null;
+  const faits = [], publiees = [];
+  tx(() => {
+    for (const r of db.prepare("SELECT id, user_id, data FROM items").all()) {
+      const d = JSON.parse(r.data);
+      if (VENDU(d.statut)) continue;
+      const photos = Array.isArray(d.photos) ? d.photos.map((p) => (p && p.legende ? { ...p, legende: ia.legendeSure(p.legende, d) } : p)) : d.photos;
+      const texte = typeof d.texteAnnonce === "string" ? d.texteAnnonce.replace(BLOC_PHOTOS, (_, tete, lignes) => tete + lignes.split("\n").map((x) => {
+        const m = /^(\d+)\. (.*)$/.exec(x); if (!m) return x;
+        const n = ia.legendeSure(m[2], d); return n ? m[1] + ". " + n : null;
+      }).filter((x) => x !== null).join("\n")) : d.texteAnnonce;
+      if (texte === d.texteAnnonce && JSON.stringify(photos) === JSON.stringify(d.photos)) continue;
+      if (d.annonce) { publiees.push({ id: r.id, titre: d.titre, annonce: d.annonce }); continue; }
+      db.prepare("UPDATE items SET data = ? WHERE id = ? AND user_id = ?").run(JSON.stringify({ ...d, photos, texteAnnonce: texte }), r.id, r.user_id);   // sans changer la date de modification
+      faits.push({ id: r.id, titre: d.titre });
+    }
+    db.prepare("INSERT INTO corrections(nom, at) VALUES (?, ?)").run(CORRECTION_LEGENDES, now());
+  });
+  console.log(`Légendes corrigées dans ${faits.length} fiche(s)${faits.length ? " : " + faits.map((x) => x.titre).join(" ; ") : ""}.` +
+    (publiees.length ? ` Laissées telles quelles car déjà publiées sur Le Bon Coin : ${publiees.map((x) => x.titre + " (" + x.annonce + ")").join(" ; ")}.` : ""));
+  return { faits, publiees };
+}
 function recusAuto(uid) {
   const l = listItems(uid).filter((v) => recuEstime(v));
   if (l.length) tx(() => { for (const v of l) ecrire(uid, { ...v, statut: "recu", recuAuto: true }); });
