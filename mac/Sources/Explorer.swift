@@ -291,7 +291,7 @@ struct Heros: View {
     let marge: CGFloat
     let ouvrir: (String?) -> Void
     /// Les flèches près du bord, puis de l'air avant le texte : jamais collées l'une à l'autre.
-    private static let bordFleche: CGFloat = 12, fleche: CGFloat = 30, retrait: CGFloat = bordFleche + fleche + 24
+    private static let bordFleche: CGFloat = 12, tailleFleche: CGFloat = 30, retrait: CGFloat = bordFleche + tailleFleche + 24
     @State private var courante: String? = nil
     @State private var survol = false
     @State private var lotsAEffacer = false
@@ -445,7 +445,7 @@ struct Heros: View {
     private func fleche(_ symbole: String, _ aide: String, _ action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: symbole).font(.system(size: 13, weight: .bold)).foregroundStyle(Color(nsColor: NSColor(hex: 0x1F1235)))
-                .frame(width: Self.fleche, height: Self.fleche).background(Color.white.opacity(0.92), in: Circle()).contentShape(Circle())
+                .frame(width: Self.tailleFleche, height: Self.tailleFleche).background(Color.white.opacity(0.92), in: Circle()).contentShape(Circle())
         }.buttonStyle(.plain).help(aide)
     }
 }
