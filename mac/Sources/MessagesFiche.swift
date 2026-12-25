@@ -329,8 +329,7 @@ struct MessagesFiche: View {
         let active = m.ouverte == c.cle
         return Button { if active { m.fermerConversation() } else { ouvrir(c) } } label: {
             HStack(alignment: .center, spacing: 12) {
-                Circle().fill(c.nonLu ? AnyShapeStyle(Color.rrDegrade) : AnyShapeStyle(Color.rrAccent.opacity(0.16))).frame(width: 38, height: 38)
-                    .overlay(Text(initiale(c)).font(.system(size: 15, weight: .heavy, design: .rounded)).foregroundStyle(c.nonLu ? Color.white : Color.rrAccent))
+                AvatarAcheteur(profil: m.profil(c), initiale: initiale(c), taille: 38, vif: c.nonLu)
                 VStack(alignment: .leading, spacing: 3) {
                     HStack(alignment: .firstTextBaseline, spacing: 6) {
                         Text(c.acheteur.isEmpty ? c.nom : c.acheteur).font(.system(size: 13.5, weight: c.nonLu ? .heavy : .bold, design: .rounded)).lineLimit(1)
@@ -345,8 +344,12 @@ struct MessagesFiche: View {
                         Spacer(minLength: 4)
                         Text(c.date).font(.caption2.weight(c.nonLu ? .bold : .medium)).foregroundStyle(c.nonLu ? Color.rrAccent : Color.rrDoux).lineLimit(1)
                     }
-                    Text(Messagerie.enGras(c.apercu.isEmpty ? (c.details.last ?? "") : c.apercu, nom: c.acheteur)).font(.callout)
-                        .foregroundStyle(c.nonLu ? Color.primary : Color.rrDoux).lineLimit(1)
+                    // Note et nombre d'avis sur la ligne du message : la liste ne prend pas plus de hauteur.
+                    HStack(alignment: .firstTextBaseline, spacing: 7) {
+                        if let p = m.profil(c) { NoteAcheteur(profil: p, court: true) }
+                        Text(Messagerie.enGras(c.apercu.isEmpty ? (c.details.last ?? "") : c.apercu, nom: c.acheteur)).font(.callout)
+                            .foregroundStyle(c.nonLu ? Color.primary : Color.rrDoux).lineLimit(1)
+                    }
                     // Avis sur l'offre : accepter, contre-proposition ou refuser (rien ne part sans ton clic).
                     if let a = avis, a.enAttente {
                         Label(a.titre, systemImage: a.symbole).font(.caption2.weight(.heavy)).foregroundStyle(a.couleur)
@@ -423,10 +426,16 @@ struct MessagesFiche: View {
         let nom = acheteurOuvert.isEmpty ? "Conversation" : acheteurOuvert
         let prix = m.fil.annonce.first { $0.range(of: #"\d\s?€"#, options: .regularExpression) != nil }
         return HStack(spacing: 12) {
-            Circle().fill(Color.rrDegrade).frame(width: 34, height: 34)
-                .overlay(Text(initiale(c)).font(.system(size: 14, weight: .heavy, design: .rounded)).foregroundStyle(.white))
+            AvatarAcheteur(profil: m.profil(c), initiale: initiale(c), taille: 40, vif: true)
             VStack(alignment: .leading, spacing: 1) {
-                Text(nom).font(.system(size: 15, weight: .heavy, design: .rounded)).lineLimit(1)
+                // Note à côté du pseudo, ou dessous quand la colonne est étroite.
+                let titre = Text(nom).font(.system(size: 15, weight: .heavy, design: .rounded)).lineLimit(1)
+                if let p = m.profil(c) {
+                    ViewThatFits(in: .horizontal) {
+                        HStack(alignment: .firstTextBaseline, spacing: 8) { titre.fixedSize(); NoteAcheteur(profil: p) }
+                        VStack(alignment: .leading, spacing: 1) { titre; NoteAcheteur(profil: p) }
+                    }
+                } else { titre }
                 Text(c.nom).font(.caption.weight(.semibold)).foregroundStyle(Color.rrDoux).lineLimit(1)
             }
             Spacer()
@@ -471,8 +480,7 @@ struct MessagesFiche: View {
         return HStack(alignment: .bottom, spacing: 8) {
             if moi { Spacer(minLength: 70) }
             else {
-                Circle().fill(Color.rrAccent.opacity(suite ? 0 : 0.18)).frame(width: 26, height: 26)
-                    .overlay(Text(suite ? "" : initiale).font(.caption.weight(.heavy)).foregroundStyle(Color.rrAccent))
+                AvatarAcheteur(profil: ouverte.flatMap { m.profil($0) }, initiale: initiale, taille: 26).opacity(suite ? 0 : 1)
             }
             VStack(alignment: moi ? .trailing : .leading, spacing: 3) {
                 Text(msg.texte).textSelection(.enabled).font(.system(size: 13.5))

@@ -74,10 +74,12 @@ struct MessageLbc: Identifiable, Equatable {
 
 struct FilLbc: Equatable {
     var cle = "", acheteur = "", annonce: [String] = [], dernierMoi = false, bloque = false, messages: [MessageLbc] = []
+    var profil: ProfilAcheteur? = nil
     init() {}
     init(_ d: [String: Any]) {
         cle = d["cle"] as? String ?? ""; acheteur = d["acheteur"] as? String ?? ""; annonce = d["annonce"] as? [String] ?? []
         dernierMoi = d["dernierMoi"] as? Bool ?? false; bloque = d["bloque"] as? Bool ?? false
+        profil = ProfilAcheteur(d["profil"] as? [String: Any])
         let bruts = (d["messages"] as? [[String: Any]] ?? []).enumerated().map { i, m in
             MessageLbc(id: i, cote: m["cote"] as? String ?? "lui", texte: (m["texte"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines), meta: m["meta"] as? String ?? "")
         }
@@ -144,6 +146,8 @@ final class Messagerie: NSObject, ObservableObject, WKNavigationDelegate {
     @Published var suppression: String? = nil
     /// Conversation → article (ou lot) dont elle parle : la fiche montre ses conversations, la carte sa pastille.
     @Published var rattachees: [String: String] = [:]
+    /// Photo, note et nombre d'avis des acheteurs déjà lus (ProfilAcheteur.swift).
+    @Published var profils: [String: ProfilAcheteur] = ProcessInfo.processInfo.environment["RR_DEMO"] == nil ? ProfilAcheteur.charger() : [:]
 
     weak var fenetre: Fenetre?
     private var vue: WKWebView?
@@ -169,6 +173,7 @@ final class Messagerie: NSObject, ObservableObject, WKNavigationDelegate {
         minuterie?.invalidate()
         minuterie = Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { [weak self] _ in Task { @MainActor in await self?.lire() } }
     }
+    private static let avatarDemo = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEgAAABICAMAAABiM0N1AAAASFBMVEX/6sv/4sj/4MX/4ML/4MD+3sD62rf/0FL/zjv/yD//yD3/yDv9yD3+xz3jslW/bkKzQR/MOwDMOgHMOgCfMzFVMoVVMYUxHFqIT4+3AAACtElEQVR4nO3X0ZajIAwAULCAVQscO8fp///pJqBoJYl0Zh/2YfO0dMudBCgnqPEvhfoP/UOQX+NXEM6/rzFeYAKUFO9DhAjeJ+snEDA+zPPXGvMcPFAfQ5CBj3MCcuA/I3zIUQwE6YQ5KXtGOA5sUjSE6eDcr7fAMSbVDsGX54pZqZmRKMiP6NRMokAiqyOhO+skiUyJgPw98g5KkZJqCNbg+ZSg55NaJgoSCuOLqyD4a7KDEpESAYkrxK7SGZK2/lBbfQQq6LoyurYauqyMro2AnjPssBTw/y3QZT4pp5aM4MKIYuAXLqERL+leidHjFX4O4mT7qddWCN1PxD1J/GiHyWlzw4BZtxLbwGg3DfUs6hrZIAtlFKkMECIm1dAwDbYzaWqIYZP2gensQKREQg4hmPp6vVbpMDCd+xRaYO6yQWXwCWRlqLW0cUiLbZWDuW6DygAWG77SAJXth8nB7Yu9Ddq3v5wjq1W3b3+ndNn+VqgvB/J2iHIg+3bI3JJklNssa53Kn91MK3RYpIhHJwWcoygtEQP1BQIpBZzHDSIToqExH8ksLdG5uBSnIzef6UbKcudfRoqw/WTphJj+aD8BKmUDWSlp7wWoN51Zj0+KfKDgQyYhrvXD4vIR2O7FvPVcYXwzilLOaQ/T8Q7fHmN12hwoA0PeEfpskJzWJhdlrdHaCY7U+Q8TUJ3WCGndASM44lsEnw29W6O/8826DCED75BlDXiPiBQLIbN8v8WC1IcQpIPM8haJ4pLinhD3eGYyFbmkmCfEYyGYRC2PD54QvMNLZOcvOKxEtDUP0UnSo63zj6IDEvUYIRr2cOGAFBoa9qvCuOKIZvTSIYtTZ6chIXLnKqglISqlc2lNCaWUxNJatmyVzht3htoqI2o7ldZYGVHbG5QuoVboVNsZanTqRfoDnoTs+06H1lYAAAAASUVORK5CYII="
     /// Captures de démonstration (CI) : une messagerie fictive.
     func demo() {
         etat = .pret
@@ -177,6 +182,8 @@ final class Messagerie: NSObject, ObservableObject, WKNavigationDelegate {
             ConversationLbc(["cle": "c2", "lignes": ["Super Mario 64", "EM54Retro - hier", "Voici l'offre de EM54Retro : 38 €"]]),
             ConversationLbc(["cle": "c3", "lignes": ["Dracaufeu holo 4/102", "Evelyne - lun.", "Vous feriez 150 € ?"]]),
         ]
+        // Avatar dessiné pour la démo : aucune photo ni aucun pseudo de vrai acheteur.
+        profils = ["c1": ProfilAcheteur(nom: "Garnier", avatar: Messagerie.avatarDemo, note: 4.8, avis: 46), "c2": ProfilAcheteur(nom: "EM54Retro", note: 5, avis: 7), "c3": ProfilAcheteur(nom: "Evelyne", avis: 0)]
         if let a = fenetre?.modele { rattacher(a) }
         ouverte = "c1"
         fil = FilLbc(["cle": "c1", "acheteur": "Garnier", "annonce": ["Super Mario 64", "45 €"], "messages": [
@@ -288,6 +295,7 @@ final class Messagerie: NSObject, ObservableObject, WKNavigationDelegate {
                 }
             }
             fenetre?.modele.signauxFil(n)
+            if n.cle == fil.cle, let c = conversations.first(where: { $0.cle == ouverte }) { retenirProfil(n, c) }
             if n.cle == fil.cle, n != fil, !(vide(n) && !vide(fil)) {
                 let nouveau = n.messages.count != fil.messages.count
                 fil = n
@@ -357,7 +365,8 @@ final class Messagerie: NSObject, ObservableObject, WKNavigationDelegate {
         guard ouverte == nil, !autoEnCours else { return nil }
         guard let r = await appel("return await window.rrMessagerie.ouvrir(cle, lignes);", ["cle": c.cle, "lignes": c.lignes]),
               r["erreur"] == nil, r["absent"] == nil else { return nil }
-        return purger(FilLbc(r))
+        let f = purger(FilLbc(r)); retenirProfil(f, c)
+        return f
     }
 
     /// Le dernier clic gagne : une conversation se choisit même pendant le chargement d'une autre ou pendant que l'IA réfléchit.
@@ -382,6 +391,7 @@ final class Messagerie: NSObject, ObservableObject, WKNavigationDelegate {
         }
         guard jeton == jetonOuverture else { return }
         if fil.bloque { bloques.insert(c.cle) }
+        retenirProfil(fil, c)
         await lire()
         if jeton == jetonOuverture, !fil.dernierMoi, !ouverteBloquee { await proposer() }
     }
