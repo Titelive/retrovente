@@ -104,9 +104,11 @@ extension Fenetre {
     var n = function (s) { return String(s || "").normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").replace(/\\s+/g, " ").trim().toLowerCase(); };
     var vis = function (x) { if (!x || !x.isConnected) return false; var r = x.getBoundingClientRect(), st = getComputedStyle(x); return r.width > 0 && r.height > 0 && st.visibility !== "hidden" && st.display !== "none"; };
     var clics = window.__rrGestion || (window.__rrGestion = {});
+    // Le bas de page du site ne compte pas, mais les fenêtres du Bon Coin rangent leur bouton « Valider » dans un <footer> à elles.
+    function basDePage(b) { var f = b.closest("footer"); return !!f && !f.closest("[role=dialog], [role=alertdialog], dialog, main, form"); }
     function btns(re, racine) {
       return [].filter.call((racine || document).querySelectorAll("button, a, [role=button], [role=menuitem], input[type=submit]"), function (b) {
-        return vis(b) && !b.disabled && b.getAttribute("aria-disabled") !== "true" && re.test(n(b.textContent || b.value || b.getAttribute("aria-label") || "")) && !b.closest("footer");
+        return vis(b) && !b.disabled && b.getAttribute("aria-disabled") !== "true" && re.test(n(b.textContent || b.value || b.getAttribute("aria-label") || "")) && !basDePage(b);
       });
     }
     function cliquer(cle, b) { if (clics[cle]) return false; clics[cle] = Date.now(); b.click(); return true; }
@@ -135,6 +137,9 @@ extension Fenetre {
       if (/annonce (a (bien )?ete |est )?supprimee|suppression (a (bien )?ete )?(prise en compte|effectuee|confirmee)/.test(tout)) return "fait";
       if (clics.envoi && Date.now() - clics.envoi > 2500 && !dlg) return "fait";
       if (dlg) {
+        var texteDlg = n(dlg.textContent);
+        // Déjà retirée (par la personne, ou à un essai précédent) : il n'y a plus rien à faire.
+        if (/deja (ete )?supprimee/.test(texteDlg)) return "fait";
         var radios = [].slice.call(dlg.querySelectorAll("input[type=radio], [role=radio]"));
         var choisi = radios.some(function (r) { return r.checked || r.getAttribute("aria-checked") === "true"; });
         if (radios.length && !choisi) {
@@ -144,13 +149,21 @@ extension Fenetre {
             var r = radios.find(function (x) { return prefs[i].test(lab(x)); });
             if (r) { (r.closest("label") || r).click(); return "raison"; }
           }
-          return "aide:raison";
+          return clics.envoi ? "fait" : "aide:raison";
         }
+        // Après « Valider », Le Bon Coin retire l'annonce puis demande pourquoi : la raison envoyée, c'est fini.
+        if (clics.envoi && radios.length) {
+          var v = btns(/^(valider|envoyer|confirmer|terminer)/, dlg)[0];
+          if (v) cliquer("raison", v);
+          return "fait";
+        }
+        // Message d'erreur du Bon Coin sous l'annonce : elle est toujours en ligne.
+        if (clics.envoi && [].some.call(dlg.querySelectorAll("[role=alert], .text-error"), function (x) { return vis(x) && n(x.textContent); })) return "aide:refus";
         var f = btns(/^(supprimer|confirmer|valider|oui)/, dlg)[0];
-        if (f) { if (!clics.envoi) { clics.envoi = Date.now(); f.click(); } return "envoye"; }
+        if (f && /supprim/.test(texteDlg)) { if (!clics.envoi) { clics.envoi = Date.now(); f.click(); } return "envoye"; }
         var c = btns(/^(continuer|suivant)$/, dlg)[0];
         if (c && cliquer("dlg-suite:" + n(dlg.textContent).slice(0, 60), c)) return "suite";
-        return "attente";
+        return clics.envoi ? "envoye" : "attente";
       }
       var s = btns(/^supprimer( l.annonce| mon annonce| cette annonce)?$/)[0];
       if (s) { cliquer("supprimer", s); return "ouvre"; }
@@ -225,7 +238,9 @@ struct FeuilleGestion: View {
             case .aide(let t):
                 Label("Le Bon Coin a besoin de toi", systemImage: "exclamationmark.triangle.fill").font(.headline).foregroundStyle(Color.rrAlerte)
                 Text(t).font(.callout).fixedSize(horizontal: false, vertical: true)
-                Text("**Rien n'a été envoyé.** Le Bon Coin reste caché : tu peux **réessayer**, ou l'ouvrir pour régler ça toi-même.")
+                Text(LocalizedStringKey(gestion.envoye
+                     ? "Ouvre Le Bon Coin pour **vérifier l'annonce**, ou **réessaie**."
+                     : "**Rien n'a été envoyé.** Le Bon Coin reste caché : tu peux **réessayer**, ou l'ouvrir pour régler ça toi-même."))
                     .font(.callout).foregroundStyle(Color.rrDoux).fixedSize(horizontal: false, vertical: true)
                 boutons(principal: AnyView(HStack {
                     Button { appli.fenetre?.voirCoulisses() } label: { Label("Ouvrir Le Bon Coin", systemImage: "eye") }.boutonVerre()
