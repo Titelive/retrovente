@@ -40,6 +40,8 @@ targets:
         buildPhase: resources
       - path: ../mac/cookies.js
         buildPhase: resources
+      - path: ../server/partie-lot.js
+        buildPhase: resources
       - path: ../mac/bloqueur.json
         buildPhase: resources
     settings:

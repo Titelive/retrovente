@@ -28,7 +28,7 @@ plutil -lint "$APP/Contents/Info.plist" >/dev/null
 # Extension embarquée (mêmes fichiers que pour Safari, Chrome, Firefox) et pont vers l'app.
 cp extension/manifest.json extension/commun.js extension/lbc.js extension/ebay.js extension/stats.js extension/stats-page.js extension/appli.js extension/popup.html extension/popup.js "$APP/Contents/Resources/extension/"
 cp -R extension/img extension/icones extension/polices "$APP/Contents/Resources/extension/"
-cp mac/pont.js mac/cookies.js mac/bloqueur.json "$APP/Contents/Resources/"
+cp mac/pont.js mac/cookies.js mac/bloqueur.json server/partie-lot.js "$APP/Contents/Resources/"
 
 # Icône de l'app : jeu d'images macOS prêt (marges macOS 26). Toutes les tailles sont réduites depuis l'image 1024 : une petite taille d'une autre forme fait enfermer l'icône par macOS dans un cadre gris.
 SET="$SORTIE/AppIcon.iconset"; rm -rf "$SET"; cp -R mac/AppIcon.iconset "$SET"
