@@ -601,7 +601,7 @@ struct Fiche: View {
     /// Suivi des conversations de l'article (la fiche n'observe pas la messagerie) : la mise en page en dépend.
     @State private var aConversations = false
     /// Fenêtre trop petite pour tout montrer : la fiche se range en onglets au lieu de défiler.
-    private enum Onglet: String { case prix = "Prix", vendre = "Vendre", article = "Article", annonce = "Annonce", cote = "Cote", messages = "Messages", photos = "Photos" }
+    private enum Onglet: String { case prix = "Prix", vendre = "Vendre", evolution = "Évolution", article = "Article", annonce = "Annonce", cote = "Cote", messages = "Messages", photos = "Photos" }
     @State private var onglet: Onglet = .vendre
     private var aEnregistrer: Bool { article != original || !aRetirerDePhotos.isEmpty }
 
@@ -718,16 +718,19 @@ struct Fiche: View {
                 let aCote = messages && l >= photos + espace + 470 + espace + largeurMessages
                 let photosACote = l >= photos + espace + 430
                 let centre = l - (photosACote ? photos + espace : 0) - (aCote ? largeurMessages + espace : 0)
+                // La courbe des vues, favoris et prix : sous « Où c'est en vente » s'il y a la place, sinon dans son onglet.
+                let courbeDessous = geo.size.height >= (centre >= 852 ? 590 : 850)
+                let vente: [Onglet] = article.aEvolution && !courbeDessous ? [.vendre, .evolution] : [.vendre]
                 HStack(alignment: .top, spacing: espace) {
                     if photosACote { ScrollView(showsIndicators: false) { galerieDeposable }.frame(width: photos) }
                     Group {
                         if photosACote && (aCote || !messages) {
                             ViewThatFits(in: .vertical) {
                                 champs(deux: centre >= 852, etire: true)
-                                enOnglets([.vendre, .article, .annonce, .cote], centre, basse: basse)
+                                enOnglets(vente + [.article, .annonce, .cote], centre, basse: basse)
                             }
                         } else {
-                            enOnglets((photosACote ? [] : [.photos]) + [.vendre, .article, .annonce, .cote] + (messages ? [.messages] : []), centre, basse: basse)
+                            enOnglets((photosACote ? [] : [.photos]) + vente + [.article, .annonce, .cote] + (messages ? [.messages] : []), centre, basse: basse)
                         }
                     }
                     .frame(width: max(1, centre)).frame(maxHeight: .infinity, alignment: .top)
@@ -822,26 +825,30 @@ struct Fiche: View {
         // Une seule colonne : le prix a son propre onglet, pour que Le Bon Coin et eBay tiennent sans défiler.
         let l = largeur >= 852 ? l : l.flatMap { $0 == .vendre ? [.prix, .vendre] : [$0] }
         let choisi = l.contains(onglet) ? onglet : .vendre
+        let courbe = !l.contains(.evolution)
         return VStack(alignment: .leading, spacing: 12) {
             Pastilles(Binding(get: { choisi }, set: { onglet = $0 }), l.map { ($0, $0.rawValue) })
             if choisi == .messages {
                 MessagesFiche(appli: appli, m: appli.messagerie, article: article, pleineLargeur: true, basse: basse).frame(maxHeight: .infinity, alignment: .top)
             } else {
                 ViewThatFits(in: .vertical) {
-                    contenu(choisi, largeur)
-                    ScrollView(showsIndicators: false) { contenu(choisi, largeur) }
+                    contenu(choisi, largeur, courbe: courbe, basse: basse)
+                    ScrollView(showsIndicators: false) { contenu(choisi, largeur, courbe: courbe, basse: basse) }
                 }
             }
         }
         .textFieldStyle(StyleChamp()).tint(Teinte.orange.vif)
         .frame(maxHeight: .infinity, alignment: .top)
     }
-    @ViewBuilder private func contenu(_ o: Onglet, _ largeur: CGFloat) -> some View {
+    @ViewBuilder private func contenu(_ o: Onglet, _ largeur: CGFloat, courbe: Bool, basse: Bool) -> some View {
         let deux = largeur >= 852
         switch o {
         case .photos: galerieDeposable.frame(maxWidth: 340).frame(maxWidth: .infinity)
         case .prix: blocPrix
-        case .vendre: if deux { coteACote(true) { blocPrix } _: { blocVente } } else { blocVente }
+        case .vendre:
+            if deux { coteACote(true) { VStack(spacing: 12) { blocPrix; if courbe { blocEvolution() } } } _: { blocVente } }
+            else { VStack(spacing: 12) { blocVente; if courbe { blocEvolution() } } }
+        case .evolution: blocEvolution(basse ? 72 : 96)
         case .article: coteACote(deux) { blocArticle } _: { blocNotes }
         case .annonce: blocAnnonce(etire: true)
         case .cote: BlocCote(appli: appli, article: $article, original: $original, compact: true)
@@ -1103,6 +1110,7 @@ struct Fiche: View {
                     }.frame(maxWidth: .infinity)
                     VStack(spacing: 12) {
                         blocVente
+                        blocEvolution()
                         BlocCote(appli: appli, article: $article, original: $original, compact: true)
                     }.frame(maxWidth: .infinity)
                 }
@@ -1111,6 +1119,7 @@ struct Fiche: View {
                 blocPrix
                 // Juste sous le prix : où l'article est en vente, Le Bon Coin et eBay côte à côte.
                 blocVente
+                blocEvolution()
                 BlocCote(appli: appli, article: $article, original: $original, compact: true)
             }
             blocAnnonce(etire: etire)
@@ -1216,6 +1225,10 @@ struct Fiche: View {
                 if !article.vendu || surEbay { tuileEbay }
             }
         }
+    }
+    /// Les vues, les favoris et le prix au fil des jours, dès qu'une annonce a été relevée.
+    @ViewBuilder private func blocEvolution(_ hauteur: CGFloat = 58) -> some View {
+        if article.aEvolution { CarteEvolution(article: article, hauteur: hauteur) }
     }
     private var resumeVente: AttributedString {
         let lbc = etatLbc == .enLigne, ebay = etatEbay == .enLigne
