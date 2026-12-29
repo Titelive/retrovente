@@ -101,13 +101,13 @@ struct CartePartieLot: View {
         demande.articles.enumerated().reduce(Text("")) { t, x in
             let (i, a) = x, dispo = a.statut == "en_vente"
             let prix = dispo ? (a.valeur.map { Libelles.prix($0) } ?? "sans prix") : "plus en vente"
-            return t + Text(i > 0 ? "  ·  " : "") + Text(a.titre + " ") + Text(prix).fontWeight(.heavy).foregroundColor(dispo ? Teinte.violet.vif : Color.rrAlerte)
+            return t + Text(i > 0 ? "  ·  " : "") + Text(a.titre + " ") + Text(prix).fontWeight(.heavy).foregroundColor(dispo ? Teinte.orange.vif : Color.rrAlerte)
         }
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Label { Text("Il ne veut qu'une partie du lot").font(.callout.weight(.heavy)) } icon: { Image(systemName: "square.stack.3d.up.fill").foregroundStyle(Teinte.violet.vif) }
+            Label { Text("Il ne veut qu'une partie du lot").font(.callout.weight(.heavy)) } icon: { Image(systemName: "square.stack.3d.up.fill").foregroundStyle(Teinte.orange.vif) }
             contenu.font(.callout).lineLimit(3).fixedSize(horizontal: false, vertical: true)
             HStack(alignment: .bottom, spacing: 14) {
                 if let s = demande.somme { chiffre("À l'unité", s, Color.primary) }
@@ -129,8 +129,8 @@ struct CartePartieLot: View {
             }
         }
         .padding(.horizontal, 12).padding(.vertical, 10).frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Teinte.violet.vif.opacity(0.08)))
-        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Teinte.violet.vif.opacity(0.35)))
+        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Teinte.orange.vif.opacity(0.08)))
+        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Teinte.orange.vif.opacity(0.35)))
         .help(demande.raison)
     }
     private func chiffre(_ titre: String, _ v: Double, _ couleur: Color) -> some View {

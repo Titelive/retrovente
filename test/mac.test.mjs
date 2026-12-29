@@ -134,3 +134,20 @@ test("envoi suivi d'un message de l'acheteur : le fil des ventes est relu en cou
   assert.match(r, /"reserve", "vendu"\] \+ \(c\.recent \? \["en_vente"\]/, "un article resté En vente est relu aussi, si l'échange est récent");
   assert.match(v, /s == \.envoye \? \["en_vente", "reserve", "vendu"\]/, "un article déjà Vendu passe en Envoyé");
 });
+
+test("conseils : règles écrites, chacune a son bouton et son action, et rien ne part tout seul", () => {
+  const regles = lire("mac/Sources/ReglesConseils.swift"), vues = lire("mac/Sources/Vues.swift"), conseils = lire("mac/Sources/Conseils.swift");
+  const genres = regles.match(/enum GenreConseil[^{]*\{\s*case ([^\n}]+)/)[1].split(",").map((g) => g.trim());
+  assert.ok(genres.length >= 8, "genres trouvés : " + genres.join(", "));
+  const suivre = vues.slice(vues.indexOf("func suivreConseil("), vues.indexOf("// MARK: Actions au clavier"));
+  for (const g of genres) {
+    assert.match(conseils, new RegExp(`case \\.${g}: \\(bouton`), `conseil « ${g} » sans bouton`);
+    assert.match(suivre, new RegExp(`\\.${g}\\b`), `conseil « ${g} » sans action`);
+  }
+});
+
+test("moins de couleurs : trois teintes, chacune a un sens", () => {
+  const vues = lire("mac/Sources/Vues.swift");
+  assert.match(vues, /enum Teinte[^{]*\{[\s\S]{0,200}?case orange, vert, jaune\b/);
+  assert.doesNotMatch(vues, /Teinte\.rubrique/);
+});

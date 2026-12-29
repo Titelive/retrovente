@@ -383,17 +383,17 @@ struct Grille: View {
             Picker("Trier", selection: $appli.tri) {
                 ForEach(Appli.tris, id: \.0) { Text($0.1).tag($0.0) }
             }.pickerStyle(.inline)
-        } label: { Label("Trier", systemImage: "arrow.up.arrow.down") }
+        } label: { commande("Trier", "arrow.up.arrow.down") }
         .menuStyle(.button).buttonStyle(BoutonDiscret()).fixedSize().help("Trier les articles (⌥⌘T : tri suivant)")
         Menu {
             Picker("Grouper", selection: $appli.groupe) {
                 ForEach(Appli.groupements, id: \.0) { Text($0.1).tag($0.0) }
             }.pickerStyle(.inline)
-        } label: { Label(appli.groupe.isEmpty ? "Grouper" : "Groupés", systemImage: "square.stack.3d.up") }
+        } label: { commande(appli.groupe.isEmpty ? "Grouper" : "Groupés", "square.stack.3d.up") }
         .menuStyle(.button).buttonStyle(BoutonDiscret()).fixedSize().help("Grouper les articles par support, catégorie, statut ou rareté")
         Pastilles($appli.affichage, symboles: [("tuiles", "square.grid.2x2", "En tuiles"), ("liste", "list.bullet", "En liste")])
         #if os(macOS)
-        Button { appli.commencerChoix() } label: { Label("Composer un lot", systemImage: "shippingbox") }.boutonVerre().disabled(appli.choix != nil).help("Composer un lot (⌘L)")
+        Button { appli.commencerChoix() } label: { commande("Composer un lot", "shippingbox") }.boutonVerre().disabled(appli.choix != nil).help("Composer un lot (⌘L)")
         #else
         if !(filtre == nil || filtre == "en_vente") || appli.articles.filter({ appli.libre($0) && $0.statut != "retire" }).count < 2 {
             Button { appli.commencerChoix() } label: { Label("Composer un lot", systemImage: "shippingbox") }.boutonVerre().disabled(appli.choix != nil)
@@ -408,6 +408,14 @@ struct Grille: View {
     }
 
     private func carte(_ a: Article) -> some View { appli.carte(a) }
+    /// Mac : l'icône seule, le nom est dans la bulle d'aide (un seul bouton écrit par écran : l'action principale). iPhone : le nom aussi.
+    @ViewBuilder private func commande(_ nom: String, _ symbole: String) -> some View {
+        #if os(macOS)
+        Image(systemName: symbole).frame(height: 16).accessibilityLabel(nom)
+        #else
+        Label(nom, systemImage: symbole)
+        #endif
+    }
     @ViewBuilder private func enteteGroupe(_ g: GroupeArticles) -> some View {
         if !g.nom.isEmpty {
             let tot = g.articles.reduce(0) { $0 + ($1.prixAffiche ?? 0) }
@@ -421,7 +429,7 @@ struct Grille: View {
                 Text(g.nom).font(.system(size: 19, weight: .heavy, design: .rounded))
                 (Text("\(g.articles.count) article\(g.articles.count > 1 ? "s" : "")") + Text(tot > 0 ? " · " : "") + Text(tot > 0 ? Libelles.prix(tot) : "").bold())
                     .font(.callout).foregroundStyle(Color.rrDoux)
-                    .padding(.horizontal, 9).padding(.vertical, 3).background(Capsule().fill(Teinte.violet.pastel.opacity(0.6)))
+                    
                 Spacer(minLength: 0)
             }
             .padding(.top, 14).padding(.bottom, 2)
@@ -448,19 +456,11 @@ struct CarteArticle: View {
 
     private var choisi: Bool { choix?.contains(article.id) ?? false }
     private var grise: Bool { choix != nil && !appli.libre(article) }
-    private var teinte: (fond: Color, trait: Color)? {
-        switch article.statut {
-        case "vendu": return (Teinte.violet.pastel.opacity(0.55), Teinte.violet.vif.opacity(0.6))
-        case "envoye", "recu": let c = Libelles.couleursStatut(article.statut); return (c.fond.opacity(0.75), c.texte.opacity(0.35))
-        default: return nil
-        }
-    }
 
     var body: some View {
         Group {
             if dense { corpsDense } else if compacte { corpsCompact } else { VStack(alignment: .leading, spacing: 0) { image; texte } }
         }
-        .background(teinte?.fond ?? Color.rrCarte)
         .background(Color.rrCarte)
         .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(curseur ? Color.rrAccent : contour, lineWidth: curseur ? 3 : choisi || survol ? 2 : 1))
@@ -468,7 +468,7 @@ struct CarteArticle: View {
         // Ombre portée par une simple forme derrière la carte : bien moins coûteuse à dessiner pendant le défilement
         // qu'une ombre calculée sur tout le contenu (photo, étiquettes, textes). Douce et teintée de bleu nuit.
         .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(Color.rrCarte)
-            .shadow(color: Color.rrOmbre.opacity(0.10), radius: 12, y: 5))   // ombre fixe : la recalculer au survol saccadait le défilement
+            .shadow(color: Color.rrOmbre.opacity(0.07), radius: 8, y: 2))   // ombre fixe : la recalculer au survol saccadait le défilement
         .offset(y: survol && !grise ? -3 : 0)   // la carte se soulève au survol
         .opacity(grise ? 0.45 : 1)
         .animation(.spring(response: 0.25, dampingFraction: 0.8), value: survol)
@@ -485,14 +485,13 @@ struct CarteArticle: View {
             if article.publiee { Button("Voir l'annonce Le Bon Coin") { appli.fenetre?.voirAnnonce(article) } }
             if let u = URL(string: article.annonceEbay), !article.annonceEbay.isEmpty { Button("Voir l'annonce eBay") { NSWorkspace.shared.open(u) } }
         }
-        .help(article.titre)
+        .help([article.titre, lotsActifs.isEmpty ? "" : "Aussi dans " + lotsActifs.map { "« \($0) »" }.joined(separator: ", ")].filter { !$0.isEmpty }.joined(separator: "\n"))
     }
 
     private var contour: Color {
         if choisi { return Color.rrAccent }
         if survol { return Color.rrAccent.opacity(0.7) }
-        if article.estLot && !article.vendu { return Color.rrAccent.opacity(0.55) }
-        return teinte?.trait.opacity(0.6) ?? Color.rrTrait.opacity(0.8)
+        return Color.rrTrait
     }
     /// Un lot : des cartes empilées derrière.
     @ViewBuilder private var pile: some View {
@@ -578,24 +577,15 @@ struct CarteArticle: View {
 
     @ViewBuilder private var etiquetteHaut: some View {
         if article.estLot {
-            Etiquette(texte: "LOT ×\(nbMembres)", symbole: "shippingbox", fond: .rrAccent, texteCouleur: .white, pixel: true)
-        } else if choix == nil, !lotsActifs.isEmpty {
-            let n = lotsActifs.count
-            Etiquette(texte: n > 1 ? "DANS \(n) LOTS" : "AUSSI EN LOT", symbole: "shippingbox", fond: .rrAccent, texteCouleur: .white, pixel: true)
-                .help("Aussi dans " + lotsActifs.map { "« \($0) »" }.joined(separator: ", "))
-        } else if choix == nil, appli.petitPrix(article), article.statut == "en_vente" {
-            Etiquette(texte: "Idéal en lot", symbole: nil, fond: .white, texteCouleur: .rrAccent, pixel: false)
+            Etiquette(texte: "Lot de \(nbMembres)", symbole: "shippingbox", fond: .rrCarte, texteCouleur: .rrTexteFort)
         }
     }
     @ViewBuilder private var coinHaut: some View {
         if choix != nil, !article.estLot {
             Image(systemName: choisi ? "checkmark.circle.fill" : "circle").font(.system(size: 24, weight: .semibold))
                 .foregroundStyle(choisi ? Color.rrAccent : Color.white).shadow(radius: 3)
-        } else if article.vendu {
-            let c = Libelles.couleursStatut(article.statut)
-            Etiquette(texte: Libelles.statut(article.statut).uppercased(), symbole: Libelles.symboleStatut(article.statut), fond: c.fond, texteCouleur: c.texte, pixel: true)
-        } else if article.estLot, article.alerteVendus > 0 {
-            Etiquette(texte: "\(article.alerteVendus) vendu\(article.alerteVendus > 1 ? "s" : "") à part", symbole: nil, fond: .rrAccent, texteCouleur: .white, pixel: false)
+        } else if article.estLot, !article.vendu, article.alerteVendus > 0 {
+            Etiquette(texte: "\(article.alerteVendus) vendu\(article.alerteVendus > 1 ? "s" : "") à part", symbole: nil, fond: .rrAccentFond, texteCouleur: .white)
         }
     }
 
@@ -783,31 +773,30 @@ struct PrixEnPlace: View {
     }
 }
 
-/// « LOT ×5 » : pastille orange, à côté du titre en liste.
+/// « Lot de 5 » : petite pastille, à côté du titre en liste.
 struct PastilleLot: View {
     let n: Int
     var body: some View {
         HStack(spacing: 4) {
             Image(systemName: "shippingbox.fill").font(.system(size: 9, weight: .bold))
-            Text("LOT ×\(n)").font(.system(size: 10.5, weight: .heavy, design: .rounded)).tracking(0.4)
+            Text("Lot de \(n)").font(.system(size: 11, weight: .bold, design: .rounded))
         }
-        .foregroundStyle(.white).padding(.horizontal, 8).padding(.vertical, 3.5)
-        .background(Capsule().fill(Color.rrDegrade))
+        .foregroundStyle(Teinte.orange.vif).padding(.horizontal, 8).padding(.vertical, 3)
+        .background(Capsule().fill(Teinte.orange.pastel))
     }
 }
 
 /// Petite étiquette sur la photo (lot, vendu, envoyé…).
 struct Etiquette: View {
-    let texte: String; let symbole: String?; let fond: Color; let texteCouleur: Color; let pixel: Bool
+    let texte: String; let symbole: String?; let fond: Color; let texteCouleur: Color
     var body: some View {
         HStack(spacing: 5) {
             if let s = symbole { Image(systemName: s).font(.system(size: 10, weight: .bold)) }
-            Text(texte).font(.system(size: pixel ? 10.5 : 11.5, weight: .heavy, design: .rounded)).tracking(pixel ? 0.5 : 0)
+            Text(texte).font(.system(size: 11.5, weight: .bold, design: .rounded))
         }
         .foregroundStyle(texteCouleur)
         .padding(.horizontal, 10).padding(.vertical, 6)
-        .background(Capsule().fill(fond).shadow(color: Color.rrOmbre.opacity(0.3), radius: 6, y: 3))
-        .overlay(Capsule().strokeBorder(.white.opacity(0.35), lineWidth: 0.5))
+        .background(Capsule().fill(fond).shadow(color: Color.rrOmbre.opacity(0.2), radius: 4, y: 2))
     }
 }
 
@@ -819,10 +808,10 @@ struct Sites: View {
             if article.annonceMorte(appli) {
                 Button { appli.selection = article.id } label: {
                     HStack(spacing: 3) { Image(systemName: "xmark").font(.system(size: 8, weight: .black)); Text("LBC").strikethrough() }
-                        .font(.system(size: 10, weight: .heavy)).foregroundStyle(Plateforme.lbc.couleur)
+                        .font(.system(size: 10, weight: .heavy)).foregroundStyle(Color.rrDanger)
                         .padding(.horizontal, 7).padding(.vertical, 4)
-                        .background(.white, in: RoundedRectangle(cornerRadius: 6))
-                        .overlay(RoundedRectangle(cornerRadius: 6).stroke(Plateforme.lbc.couleur, lineWidth: 1.5))
+                        .background(Color.rrCarte, in: RoundedRectangle(cornerRadius: 6))
+                        .overlay(RoundedRectangle(cornerRadius: 6).stroke(Color.rrDanger, lineWidth: 1.5))
                 }.auClavier().buttonStyle(.plain).help("Annonce désactivée sur Le Bon Coin : ouvre la fiche pour la redéposer")
             } else if !article.annonce.isEmpty {
                 pastille(.lbc) { appli.fenetre?.voirAnnonce(article) }.help("Voir l'annonce sur Le Bon Coin")
@@ -837,57 +826,66 @@ struct Sites: View {
     }
 }
 
-/// Rareté du jeu (peu commun et au-delà), avec ses losanges.
+/// Rareté du jeu : seulement « Rare » et « Très rare », le reste n'aide pas à vendre.
 struct BadgeRarete: View {
     let article: Article
     var body: some View {
         let n = article.rangRarete
-        if n >= 2, let nom = Libelles.rarete[article.rareteJeu] {
+        if n >= 3, let nom = Libelles.rarete[article.rareteJeu] {
             HStack(spacing: 3) {
-                ForEach(0..<(n - 1), id: \.self) { _ in Image(systemName: "diamond.fill").font(.system(size: 7)) }
+                Image(systemName: n == 4 ? "diamond.fill" : "diamond").font(.system(size: 8, weight: .bold))
                 Text(nom).font(.system(size: 11, weight: .heavy, design: .rounded)).lineLimit(1)
             }
-            .fixedSize().foregroundStyle(texte)
+            .fixedSize().foregroundStyle(Color.rrTexteFort)
             .padding(.horizontal, 8).frame(height: 22)
-            .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(fond).shadow(color: Color.rrOmbre.opacity(0.3), radius: 4, y: 2))
+            .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Teinte.jaune.pastel))
             .help("Rareté : " + nom)
         }
     }
-    // Une seule famille de couleurs : les losanges disent le rang ; « Très rare » ressort en violet plein.
-    private var fond: Color { article.rareteJeu == "tres_rare" ? Teinte.violet.vif : Teinte.jaune.pastel }
-    private var texte: Color { article.rareteJeu == "tres_rare" ? Teinte.surVif : Color.rrTexteFort }
 }
 
 /// Pastille de statut d'une carte : un clic ouvre le parcours de vente, le choix est enregistré tout de suite.
+/// En vente et tout va bien : un simple point vert, le mot n'est écrit que si quelque chose change.
 struct BoutonStatut: View {
     @ObservedObject var appli: Appli
     let article: Article
+    var body: some View {
+        PastilleStatut(statut: article.statut, attente: appli.enAttente(article), brouillon: appli.aPublier(article), titre: article.titre) { s in
+            Task { await appli.changerStatut(article, s) }
+        }
+    }
+}
+
+/// Le statut dans une pastille : un clic ouvre les autres. Sur les cartes, un simple point vert quand tout va bien ; sur la fiche, toujours le nom.
+struct PastilleStatut: View {
+    let statut: String, attente: Bool, brouillon: Bool, titre: String
+    var grande = false
+    let choisir: (String) -> Void
     @State private var ouvert = false
     var body: some View {
-        let attente = appli.enAttente(article), brouillon = appli.aPublier(article)
-        let c = attente ? (fond: Color.rrAlerte.opacity(0.15), texte: Color.rrAlerte)
-              : brouillon ? (fond: Color.rrTrait, texte: Color.rrDoux) : Libelles.couleursStatut(article.statut)
+        let c = attente || brouillon ? (fond: Teinte.jaune.pastel, texte: Teinte.jaune.vif) : Libelles.couleursStatut(statut)
+        let calme = statut == "en_vente" && !attente && !brouillon, t: CGFloat = grande ? 13 : 11
         Button { ouvert.toggle() } label: {
-            HStack(spacing: 4) {
-                if attente { Image(systemName: "hourglass").font(.system(size: 9, weight: .bold)) }
-                else if brouillon { Image(systemName: "paperplane").font(.system(size: 9, weight: .bold)) }
-                else if article.statut == "en_vente" { Circle().fill(Color(nsColor: NSColor(hex: 0x3E8E1E))).frame(width: 6, height: 6) }
-                else { Image(systemName: Libelles.symboleStatut(article.statut)).font(.system(size: 9, weight: .bold)) }
-                Text(attente ? "En validation" : brouillon ? "À publier" : Libelles.statut(article.statut)).font(.system(size: 11, weight: .bold)).lineLimit(1)
-                Image(systemName: "chevron.down").font(.system(size: 8, weight: .bold))
+            HStack(spacing: grande ? 6 : 4) {
+                if attente { Image(systemName: "hourglass").font(.system(size: t - 2, weight: .bold)) }
+                else if brouillon { Image(systemName: "paperplane").font(.system(size: t - 2, weight: .bold)) }
+                else if statut == "en_vente" { Circle().fill(Teinte.vert.vif).frame(width: 7, height: 7) }
+                else { Image(systemName: Libelles.symboleStatut(statut)).font(.system(size: t - 2, weight: .bold)) }
+                if grande || !calme { Text(attente ? "En validation" : brouillon ? "À publier" : Libelles.statut(statut)).font(.system(size: t, weight: .bold)).lineLimit(1) }
+                Image(systemName: "chevron.down").font(.system(size: t - 3, weight: .bold))
             }
             .fixedSize()   // la pastille reste sur une ligne, quelle que soit la largeur de la carte
-            .foregroundStyle(c.texte).padding(.horizontal, 9).padding(.vertical, 5)
-            .background(c.fond, in: Capsule()).overlay(Capsule().stroke(c.texte.opacity(0.25), lineWidth: 1))
+            .foregroundStyle(c.texte).padding(.horizontal, grande ? 12 : 9).padding(.vertical, grande ? 7 : 5)
+            .background(c.fond, in: Capsule()).contentShape(Capsule())
         }
         .auClavier().buttonStyle(.plain).help(attente ? "Déposée : Le Bon Coin ne l'a pas encore validée, elle n'est pas encore en ligne"
-                       : brouillon ? "Pas encore publié : dépose-le sur Le Bon Coin pour le mettre en vente" : "Changer le statut")
+                       : brouillon ? "Pas encore publié : dépose-le sur Le Bon Coin pour le mettre en vente"  : calme ? "En vente : clique pour changer le statut" : "Changer le statut")
         .popover(isPresented: $ouvert, arrowEdge: .bottom) {
             VStack(alignment: .leading, spacing: 2) {
-                Text("Statut de **\(article.titre)**").font(.caption).foregroundStyle(Color.rrDoux).lineLimit(1).padding(.horizontal, 10).padding(.bottom, 4)
+                Text("Statut de **\(titre)**").font(.caption).foregroundStyle(Color.rrDoux).lineLimit(1).padding(.horizontal, 10).padding(.bottom, 4)
                 ForEach(Libelles.ordreStatuts, id: \.self) { s in
                     let cs = Libelles.couleursStatut(s)
-                    Button { ouvert = false; Task { await appli.changerStatut(article, s) } } label: {
+                    Button { ouvert = false; choisir(s) } label: {
                         HStack(spacing: 10) {
                             Image(systemName: Libelles.symboleStatut(s)).font(.system(size: 12, weight: .bold)).foregroundStyle(cs.texte)
                                 .frame(width: 28, height: 28).background(cs.fond, in: RoundedRectangle(cornerRadius: 8))
@@ -896,7 +894,7 @@ struct BoutonStatut: View {
                                 Text(Libelles.aideStatut(s)).font(.caption).foregroundStyle(Color.rrDoux)
                             }
                             Spacer(minLength: 10)
-                            if s == article.statut { Image(systemName: "checkmark").font(.callout.weight(.bold)).foregroundStyle(Color.rrAccent) }
+                            if s == statut { Image(systemName: "checkmark").font(.callout.weight(.bold)).foregroundStyle(Color.rrAccent) }
                         }.padding(.horizontal, 8).padding(.vertical, 5).contentShape(Rectangle())
                     }.auClavier().buttonStyle(.plain)
                 }
@@ -932,11 +930,11 @@ struct IdeesLots: View {
                                 .font(.callout).foregroundStyle(Color.rrDoux).fixedSize(horizontal: false, vertical: true)
                         }
                         .padding(14).frame(maxWidth: 360, alignment: .leading)
-                        .overlay(RoundedRectangle(cornerRadius: 14).stroke(style: StrokeStyle(lineWidth: 1, dash: [4, 4])).foregroundStyle(Teinte.violet.vif.opacity(0.5)))
+                        .overlay(RoundedRectangle(cornerRadius: 14).stroke(style: StrokeStyle(lineWidth: 1, dash: [4, 4])).foregroundStyle(Teinte.orange.vif.opacity(0.5)))
                     }
                 } else {
                     ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(alignment: .top, spacing: 16) { ForEach(Array(l.enumerated()), id: \.element.id) { i, x in CarteIdee(appli: appli, idee: x, teinte: CarteIdee.teintes[i % CarteIdee.teintes.count]) } }.padding(.vertical, 10).padding(.horizontal, 4)
+                        HStack(alignment: .top, spacing: 16) { ForEach(l) { x in CarteIdee(appli: appli, idee: x) } }.padding(.vertical, 10).padding(.horizontal, 4)
                     }
                 }
             }
@@ -947,8 +945,6 @@ struct IdeesLots: View {
 struct CarteIdee: View {
     @ObservedObject var appli: Appli
     let idee: IdeeLot
-    var teinte: Teinte = .orange
-    static let teintes: [Teinte] = [.orange, .violet, .bleu, .rose, .vert, .jaune]   // une couleur par idée, à tour de rôle
     @State private var enCours = false
     var body: some View {
         let m = idee.articles.compactMap(appli.parId)
@@ -963,7 +959,7 @@ struct CarteIdee: View {
                 }.frame(width: 76, height: 50, alignment: .leading)
                 VStack(alignment: .leading, spacing: 2) {
                     Text((idee.complet ? "Série complète" : Libelles.typesTheme[idee.type] ?? "Thème").uppercased())
-                        .font(.system(size: 10, weight: .heavy, design: .rounded)).tracking(0.8).foregroundStyle(teinte.vif)
+                        .font(.system(size: 10, weight: .heavy, design: .rounded)).tracking(0.8).foregroundStyle(Color.rrAccent)
                     Text(idee.theme).font(.system(size: 15, weight: .bold, design: .rounded)).lineLimit(1)
                 }
             }
@@ -985,11 +981,7 @@ struct CarteIdee: View {
             }
         }
         .padding(16).frame(width: 300, height: 236, alignment: .topLeading)
-        // Carte blanche avec un voile de sa couleur en haut.
-        .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(Color.rrCarte)
-            .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(LinearGradient(colors: [teinte.pastel, teinte.pastel.opacity(0)], startPoint: .top, endPoint: .bottom)))
-            .shadow(color: Color.rrOmbre.opacity(0.08), radius: 10, y: 4))
-        .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(idee.complet ? Color.rrAccent : teinte.vif.opacity(0.3), lineWidth: idee.complet ? 2 : 1))
+        .fondCarte(22)
     }
 }
 

@@ -1,0 +1,38 @@
+// Essai des règles de conseils (mac/Sources/ReglesConseils.swift), sans l'app :
+//   mkdir -p /tmp/c && cp test/conseils.swift /tmp/c/main.swift && swiftc mac/Sources/ReglesConseils.swift /tmp/c/main.swift -o /tmp/c/essai && /tmp/c/essai
+import Foundation
+
+var rates = 0
+func verifier(_ nom: String, _ ok: Bool) { if !ok { rates += 1; print("RATÉ :", nom) } }
+func faits(_ f: (inout FaitsArticle) -> Void) -> [RegleConseil] {
+    var a = FaitsArticle(); a.surLbc = true; a.surEbay = true; a.prix = 45; a.conseille = 45; a.photos = 4; a.jours = 5
+    f(&a); return ReglesConseils.pour(a)
+}
+
+verifier("tout va bien : aucun conseil", faits { _ in }.isEmpty)
+verifier("vues sans message, prix au-dessus de la cote : baisser à la cote", {
+    let c = faits { $0.prix = 55; $0.vues = 128; $0.favoris = 7; $0.jours = 20 }.first
+    return c?.genre == .baisser && c?.prix == 45 && c?.raison.contains("128 vues") == true
+}())
+verifier("on discute déjà : pas de conseil de prix", !faits { $0.prix = 55; $0.vues = 128; $0.jours = 20; $0.conversations = 1 }.contains { $0.prix != nil })
+verifier("prix changé il y a 3 jours : on attend", !faits { $0.prix = 55; $0.vues = 128; $0.jours = 20; $0.joursDepuisPrix = 3 }.contains { $0.prix != nil })
+verifier("prix ferme : jamais de baisse", !faits { $0.prix = 55; $0.vues = 128; $0.jours = 20; $0.prixFerme = true }.contains { $0.genre == .baisser })
+verifier("en favori, pas de message : petite baisse", faits { $0.favoris = 6; $0.jours = 9; $0.rapide = 38 }.first?.prix == 43)
+verifier("la petite baisse ne passe pas sous le prix rapide", !faits { $0.favoris = 6; $0.jours = 9; $0.rapide = 45 }.contains { $0.genre == .baisser })
+verifier("sous la cote avec des favoris : monter", { let c = faits { $0.prix = 30; $0.favoris = 4; $0.jours = 30 }.first; return c?.genre == .monter && c?.prix == 45 }())
+verifier("vieille cote : ne fixe plus un prix", !faits { $0.prix = 30; $0.favoris = 4; $0.ageCote = 200 }.contains { $0.prix != nil })
+verifier("prix d'achat signalé", faits { $0.prix = 60; $0.jours = 20; $0.prixAchat = 50 }.first?.raison.contains("prix d'achat") == true)
+verifier("sans prix, avec cote", faits { $0.prix = nil }.first?.prix == 45)
+verifier("sans prix ni cote", faits { $0.prix = nil; $0.conseille = nil }.first?.genre == .coter)
+verifier("annonce disparue : elle passe devant tout", faits { $0.morte = true; $0.prix = 90; $0.jours = 40 }.map(\.genre) == [.redeposer])
+verifier("en validation : on attend", faits { $0.attente = true; $0.prix = nil }.isEmpty)
+verifier("pas en ligne", faits { $0.surLbc = false; $0.surEbay = false }.first?.genre == .deposer)
+verifier("dans un lot en ligne : rien à déposer", faits { $0.surLbc = false; $0.surEbay = false; $0.dansUnLotEnLigne = true }.isEmpty)
+verifier("eBay après deux semaines", faits { $0.surEbay = false; $0.jours = 15 }.map(\.genre) == [.ebay])
+verifier("vues inconnues : aucune phrase sur les vues", !faits { $0.jours = 40 }.contains { $0.raison.contains("vue") })
+verifier("vendu : colis à envoyer", faits { $0.enVente = false; $0.aEnvoyerDepuis = 2 }.first?.genre == .envoyer)
+verifier("vendu depuis longtemps : on n'insiste pas", faits { $0.enVente = false; $0.aEnvoyerDepuis = 30 }.isEmpty)
+verifier("retiré ou réservé : rien", faits { $0.enVente = false }.isEmpty)
+verifier("arrondis", [47.4, 63, 214].map(ReglesConseils.arrondi) == [47, 65, 210])
+print(rates == 0 ? "Conseils : tout est bon" : "\(rates) règle(s) à revoir")
+exit(rates == 0 ? 0 : 1)

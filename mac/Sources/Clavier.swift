@@ -134,6 +134,8 @@ final class Clavier {
         case .tri, .groupe, .affichage, .triSuivant, .groupeSuivant, .affichageSuivant: return true
         case .composerLot: return m.choix == nil
         case .ideesIA: return !m.ideesCharge
+        case .suivreConseil: return conseilAffiche != nil
+        case .ecarterConseil: return conseilAffiche?.ecartable ?? false
         case .onglet: return fiche || m.rubrique == "@trophees" || m.rubrique == "@compte"
         case .conversation: return m.selection.map { !m.messagerie.conversationsDe($0).isEmpty } ?? false
         case .proposition(let n): return conversationOuverte && m.messagerie.reponses.count >= n
@@ -165,6 +167,11 @@ final class Clavier {
         default: return true
         }
     }
+    /// Le conseil de la fiche ouverte (ou de l'article choisi), sinon le premier de l'Accueil.
+    private var conseilAffiche: Conseil? {
+        if let a = cible { return m.conseils(pour: a).first }
+        return m.rubrique == "@accueil" && m.selection == nil ? m.conseilsDuJour.first : nil
+    }
     private var conversationOuverte: Bool {
         guard let o = m.messagerie.ouverte, let s = m.selection else { return false }
         return m.messagerie.rattachees[o] == s
@@ -195,6 +202,8 @@ final class Clavier {
             m.allerA("en_vente"); m.commencerChoix()
             m.message = "Flèches pour choisir, Espace pour ajouter au lot, ⌘↩ pour le créer."; return
         case .ideesIA: m.allerA("@accueil"); Task { await m.chargerIdees(ia: true) }; return
+        case .suivreConseil: if let c = conseilAffiche { m.suivre(c) }; return
+        case .ecarterConseil: if let c = conseilAffiche { m.ecarter(c) }; return
         case .relireMessages: m.messagerie.recharger(); m.message = "Messagerie relue."; return
         case .repondreAlerte: if let a = m.alertes.first { m.ouvrirConversation(a.cle, article: a.article) }; return
         case .alertePlusTard: if let a = m.alertes.first { m.oublierAlerte(a.cle) }; return
@@ -410,9 +419,9 @@ private struct Touches: View {
     var body: some View {
         HStack(spacing: 3) {
             ForEach(Array(l.enumerated()), id: \.offset) { _, t in
-                Text(t).font(.system(size: 12, weight: .bold, design: .rounded)).foregroundStyle(clair ? Color.white : Teinte.violet.vif)
+                Text(t).font(.system(size: 12, weight: .bold, design: .rounded)).foregroundStyle(clair ? Color.white : Teinte.orange.vif)
                     .padding(.horizontal, 5).frame(minWidth: 22, minHeight: 22)
-                    .background(clair ? Color.white.opacity(0.22) : Teinte.violet.pastel, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                    .background(clair ? Color.white.opacity(0.22) : Teinte.orange.pastel, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
             }
         }.fixedSize()
     }

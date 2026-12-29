@@ -179,6 +179,8 @@ enum Menus {
             cmd("Modifier l'annonce", .ecrire(.annonce), "a", [.command, .control]),
             cmd("Écrire une note", .ecrire(.notes), "n", [.command, .control]),
             cmd("Prix ferme ou négociable", .prixFerme, "f", [.command, .shift]), sep(),
+            cmd("Suivre le conseil affiché", .suivreConseil, "s", [.command, .option]),
+            cmd("Écarter le conseil affiché", .ecarterConseil, "s", [.command, .option, .shift]), sep(),
             cmd("Rédiger l'annonce avec l'IA", .rediger, "r", [.command, .shift]),
             cmd("Estimer la cote", .coter, "c", [.command, .shift]),
             cmd("Prendre la cote comme prix", .prendreCote, "c", [.command, .option]), sep(),
