@@ -212,6 +212,21 @@ test("dépôt : jamais un autre article, jamais deux fois sans accord", () => {
   assert.match(s("Gestion.swift"), /g\.action == \.supprimer \{\s*modele\.oublierDepot/);
 });
 
+test("vacances : une vraie pause, seulement les annonces de l'app, jamais un retrait ni un dépôt", () => {
+  const v = lire("mac/Sources/Vacances.swift"), verif = lire("mac/Sources/Verif.swift"), conseils = lire("mac/Sources/Conseils.swift"), modele = lire("mac/Sources/Modele.swift");
+  assert.doesNotMatch(v, /supprimerEnCoulisses|deposer|changerStatut|enregistrer\(/);
+  // L'annonce est retenue dès le clic, et un article qui n'est plus en vente n'est pas réactivé.
+  assert.match(v, /if action == \.pause \{ etat\?\.enPause\[id\] = /);
+  assert.match(v, /a\.statut != "en_vente" \{ laissees\.append/);
+  // Une annonce en pause n'est pas une annonce disparue.
+  assert.match(verif, /func annonceMorte[^\n]*!appli\.enPause\(self\)/);
+  assert.match(modele, /func annonceSupprimee[\s\S]{0,300}!enPause\(a\)/);
+  // Les jours de vacances ne comptent pas, et il n'y a pas de conseil de prix pendant l'absence.
+  assert.match(conseils, /f\.jours = joursEnVente/);
+  assert.match(conseils, /f\.joursDepuisPrix = [^\n]*joursEnVente/);
+  assert.match(conseils, /!vacances\.absent \|\| \$0\.genre == \.envoyer/);
+});
+
 test("grilles : chaque rangée remplit la largeur, aucune rangée centrée", () => {
   const e = lire("mac/Sources/Explorer.swift"), l = lire("mac/Sources/Liste.swift");
   assert.match(e, /func parRangee[\s\S]{0,250}n \/ r \+ \(\$0 < n % r \? 1 : 0\)/);

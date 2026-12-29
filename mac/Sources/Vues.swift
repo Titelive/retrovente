@@ -746,7 +746,7 @@ struct Fiche: View {
     #if os(iOS)
     /// Titre, statut et sous-titre de la fiche (en-tête du Mac, haut de la fiche sur iPhone).
     private var sousTitreFiche: String {
-        [appli.enAttente(article) ? "En attente de validation par Le Bon Coin" : appli.aPublier(article) ? "À publier : pas encore sur Le Bon Coin" : Libelles.statut(article.statut), article.sousTitre].filter { !$0.isEmpty }.joined(separator: " · ")
+        [appli.enAttente(article) ? "En attente de validation par Le Bon Coin" : appli.enPause(article) ? "En pause sur Le Bon Coin" : appli.aPublier(article) ? "À publier : pas encore sur Le Bon Coin" : Libelles.statut(article.statut), article.sousTitre].filter { !$0.isEmpty }.joined(separator: " · ")
     }
     /// Boutons de l'en-tête : Refaire l'annonce (lot) et Enregistrer. Le Bon Coin et eBay sont ensemble dans « Où c'est en vente ».
     @ViewBuilder private var actionsFiche: some View {
@@ -864,7 +864,7 @@ struct Fiche: View {
                     .lineLimit(1).minimumScaleFactor(0.75).truncationMode(.tail).help(article.titre)
                 if !article.sousTitre.isEmpty { Text(article.sousTitre).font(.callout).foregroundStyle(Color.rrDoux).lineLimit(1) }
             }.layoutPriority(-1)
-            PastilleStatut(statut: article.statut, attente: appli.enAttente(article), brouillon: appli.aPublier(article), titre: article.titre, grande: true) { s in
+            PastilleStatut(statut: article.statut, attente: appli.enAttente(article), pause: appli.enPause(article), brouillon: appli.aPublier(article), titre: article.titre, grande: true) { s in
                 withAnimation { mettreStatut(s) }
             }
             Spacer(minLength: 8)
@@ -1448,6 +1448,7 @@ struct Fiche: View {
         if article.vendu { return .vendu }
         if article.annonceMorte(appli) { return .plusEnLigne }
         if appli.enAttente(article) { return .validation }
+        if appli.enPause(article) { return .pause }
         return surLbc ? .enLigne : .pasEncore
     }
     private var etatEbay: EtatVente { article.vendu ? .vendu : surEbay ? .enLigne : .pasEncore }
@@ -1475,6 +1476,7 @@ struct Fiche: View {
         if article.vendu { t = "**Vendu**. Les annonces restent à portée de clic." }
         else if lbc && ebay { t = "En ligne sur **les deux sites** : **Le Bon Coin** et **eBay**." }
         else if etatLbc == .plusEnLigne { t = ebay ? "En ligne sur **eBay**, mais l'annonce **Le Bon Coin** n'est **plus en ligne**." : "**Plus en ligne nulle part** : redépose sur **Le Bon Coin**, ou mets-le en vente sur **eBay**." }
+        else if etatLbc == .pause { t = ebay ? "En ligne sur **eBay**, **en pause** sur **Le Bon Coin**." : "**En pause** sur **Le Bon Coin** : les acheteurs ne la voient plus." }
         else if etatLbc == .validation { t = ebay ? "En ligne sur **eBay**, **en validation** sur **Le Bon Coin**." : "**En validation** sur **Le Bon Coin** : il sera en ligne dès qu'elle est acceptée." }
         else if lbc { t = "En ligne sur **Le Bon Coin**. Mets-le aussi sur **eBay** pour toucher **plus d'acheteurs**." }
         else if ebay { t = "En ligne sur **eBay**. Dépose-le aussi sur **Le Bon Coin** pour toucher **plus d'acheteurs**." }
@@ -1502,6 +1504,13 @@ struct Fiche: View {
                     Button { Task { await mettreAJour() } } label: { Label("Mettre à jour", systemImage: "arrow.triangle.2.circlepath") }
                         .boutonVerre(principal: aEnregistrer).disabled(enCours)
                         .help("Enregistre la fiche, puis reporte titre, texte et prix sur l'annonce Le Bon Coin")
+                }
+            case .pause:
+                AudienceSite(releve: appli.releve, article: article, site: "lbc")
+                Text("**Rien n'est supprimé**. Pour la modifier ou la remettre en ligne, **réactive-la** dans « Mes annonces ».").explication()
+                rangeeBoutons {
+                    Button { appli.fenetre?.voirAnnonce(article) } label: { Label("Voir", systemImage: "arrow.up.right.square") }.boutonVerre()
+                    Button { appli.fenetre?.allerSurLeSite(.annonces) } label: { Label("Ouvrir « Mes annonces »", systemImage: "list.bullet") }.boutonVerre()
                 }
             case .validation:
                 Text("Déposée : Le Bon Coin la **vérifie** avant de la mettre **en ligne**.").explication()
@@ -1536,7 +1545,7 @@ struct Fiche: View {
     private var menuLbc: some View {
         Menu {
             Button { appli.fenetre?.voirAnnonce(article) } label: { Label("Voir l'annonce", systemImage: "eye") }
-            Button { Task { await mettreAJour() } } label: { Label("Mettre à jour l'annonce", systemImage: "arrow.triangle.2.circlepath") }
+            Button { Task { await mettreAJour() } } label: { Label("Mettre à jour l'annonce", systemImage: "arrow.triangle.2.circlepath") }.disabled(etatLbc == .pause)
             Button("🚀 Supprimer et remettre en ligne moins cher…") { proposerRelance() }.disabled(!peutRelancer)
             Divider().overlay(Color.rrTrait)
             Button { Task { await oublierLien() } } label: { Label("Oublier le lien", systemImage: "link.badge.plus") }
