@@ -121,7 +121,7 @@ struct CarteMails: View {
             Toggle("Suivre mes ventes Le Bon Coin et eBay grâce à mes e-mails (app Mail)", isOn: $accord)
                 .onChange(of: accord) { v in if v { appli.mails.lire() } }
             Text("L'app lit **seulement** les e-mails du Bon Coin et d'eBay des 14 derniers jours (expéditeur, objet, début du message), quand Mail est ouvert. **Rien ne quitte ton Mac** : seuls les statuts de tes articles changent (Réservé, Vendu).")
-                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                .font(.caption).foregroundStyle(Color.rrDoux).fixedSize(horizontal: false, vertical: true)
             if !appli.mails.erreur.isEmpty { Text(appli.mails.erreur).font(.caption).foregroundStyle(Color.rrAlerte).fixedSize(horizontal: false, vertical: true) }
         }
     }

@@ -223,3 +223,33 @@ test("relancer un acheteur : tout est proposé, rien ne part sans le clic « Env
   assert.match(r, /relances\.acheteurs\[a\.id\] != messagerie\.cleStable\(c\)/);
   assert.match(r, /niveau == nil/);
 });
+
+test("vacances : une vraie pause, seulement les annonces de l'app, jamais un retrait ni un dépôt", () => {
+  const v = lire("mac/Sources/Vacances.swift"), verif = lire("mac/Sources/Verif.swift"), conseils = lire("mac/Sources/Conseils.swift"), modele = lire("mac/Sources/Modele.swift");
+  assert.doesNotMatch(v, /supprimerEnCoulisses|deposer|changerStatut|enregistrer\(/);
+  // L'annonce est retenue dès le clic, et un article qui n'est plus en vente n'est pas réactivé.
+  assert.match(v, /if action == \.pause \{ etat\?\.enPause\[id\] = /);
+  assert.match(v, /a\.statut != "en_vente" \{ laissees\.append/);
+  // Une annonce en pause n'est pas une annonce disparue.
+  assert.match(verif, /func annonceMorte[^\n]*!appli\.enPause\(self\)/);
+  assert.match(modele, /func annonceSupprimee[\s\S]{0,300}!enPause\(a\)/);
+  // Les jours de vacances ne comptent pas, et il n'y a pas de conseil de prix pendant l'absence.
+  assert.match(conseils, /f\.jours = joursEnVente/);
+  assert.match(conseils, /f\.joursDepuisPrix = [^\n]*joursEnVente/);
+  assert.match(conseils, /!vacances\.absent \|\| \$0\.genre == \.envoyer/);
+});
+
+test("grilles : chaque rangée remplit la largeur, aucune rangée centrée", () => {
+  const e = lire("mac/Sources/Explorer.swift"), l = lire("mac/Sources/Liste.swift");
+  assert.match(e, /func parRangee[\s\S]{0,250}n \/ r \+ \(\$0 < n % r \? 1 : 0\)/);
+  assert.match(e, /Equilibre\.parRangee\(l\.count, colonnes\)/);
+  assert.match(l, /func noterRangees[\s\S]{0,120}Rangee\.decouper\(l, colonnes\)/, "les flèches du clavier suivent les rangées affichées");
+});
+
+test("grilles : pas de carte seule sous les autres, rangées de l'accueil oubliées en partant, traits violets", () => {
+  const e = lire("mac/Sources/Explorer.swift"), c = lire("mac/Sources/Clavier.swift");
+  assert.match(e, /func seule\(/);
+  assert.match(e, /func noter[\s\S]{0,120}appli\.rubrique == "@accueil"/, "l'accueil qui s'efface ne remplace pas les rangées affichées");
+  assert.match(c, /m\.colonnes/, "haut et bas suivent aussi un petit groupe calé à gauche");
+  for (const f of ["Vues", "MessagesFiche"]) assert.doesNotMatch(lire(`mac/Sources/${f}.swift`), /Divider\(\)(?!\.overlay\(Color\.rrTrait\))/, "jamais de trait gris");
+});

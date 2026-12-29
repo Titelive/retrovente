@@ -51,7 +51,8 @@ extension Appli {
 
     /// Les autres jeux à proposer à l'acheteur de cet article, tant que le colis n'est pas parti.
     func propositionColis(_ a: Article, _ c: ConversationLbc) -> PropositionColis? {
-        guard a.statut == "vendu", a.remise != "main_propre", a.suivi.isEmpty, let j = Appli.joursDepuis(a.dateVente), j <= 10,
+        // En vacances, aucun colis ne part.
+        guard !vacances.absent, a.statut == "vendu", a.remise != "main_propre", a.suivi.isEmpty, let j = Appli.joursDepuis(a.dateVente), j <= 10,
               messagerie.rattachees[c.cle] == a.id, relances.acheteurs[a.id] == messagerie.cleStable(c), !messagerie.bloques.contains(c.cle),
               relances.faites[cleColis(a, c)] == nil else { return nil }
         let membres = (a.membres ?? []).compactMap(parId)
@@ -63,7 +64,7 @@ extension Appli {
         var vus = Set(([a] + membres).map { $0.titre.lowercased() })
         let jeux = articles.filter { x in
             x.statut == "en_vente" && !x.estLot && x.categorie == "jeux" && x.plateforme == console && (x.prixDemande ?? 0) > 0
-                && x.publiee && !x.annonceMorte(self) && !enAttente(x)
+                && x.publiee && !x.annonceMorte(self) && !enAttente(x) && !enPause(x)
         }.sorted { ($0.prixDemande ?? 0) > ($1.prixDemande ?? 0) }.filter { vus.insert($0.titre.lowercased()).inserted }
         return jeux.isEmpty ? nil : PropositionColis(console: console, jeux: Array(jeux.prefix(12)))
     }
@@ -78,7 +79,7 @@ extension Appli {
     /// Ni l'acheteur qui s'est désisté, ni un compte bloqué, ni un profil que la règle décline, ni quelqu'un à qui répondre d'abord.
     /// Les offres écartées (trop basses) ne sont pas dans la liste des conversations.
     func acheteursAPrevenir(_ a: Article) -> [ConversationLbc] {
-        guard a.statut == "en_vente", a.publiee, !a.annonceMorte(self), !enAttente(a), relances.ventes.tombees[a.id] != nil else { return [] }
+        guard a.statut == "en_vente", a.publiee, !a.annonceMorte(self), !enAttente(a), !enPause(a), !vacances.absent, relances.ventes.tombees[a.id] != nil else { return [] }
         return messagerie.conversationsDe(a.id).filter { c in
             !c.acheteur.isEmpty && !c.nonLu && !messagerie.bloques.contains(c.cle) && messagerie.profil(c)?.niveau == nil
                 && relances.acheteurs[a.id] != messagerie.cleStable(c) && relances.faites[cleDispo(a, c)] == nil

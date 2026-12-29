@@ -8,7 +8,7 @@ import WebKit
 extension Article {
     /// L'annonce Le Bon Coin liée a été vue désactivée (lien périmé, annonce supprimée ou expirée). Pas pendant la
     /// vérification du Bon Coin : sa page n'existe pas encore, et proposer de redéposer créerait un doublon.
-    @MainActor func annonceMorte(_ appli: Appli) -> Bool { !annonce.isEmpty && appli.annoncesMortes[id] == annonce && !appli.enAttente(self) }
+    @MainActor func annonceMorte(_ appli: Appli) -> Bool { !annonce.isEmpty && appli.annoncesMortes[id] == annonce && !appli.enAttente(self) && !appli.enPause(self) }
 }
 
 /// Vérifie en arrière-plan, sans rien montrer, que les annonces Le Bon Coin liées aux fiches sont encore en ligne.
@@ -31,6 +31,7 @@ final class VerifAnnonces: NSObject, WKNavigationDelegate {
     func planifier(_ articles: [Article]) {
         guard ProcessInfo.processInfo.environment["RR_DEMO"] == nil else { return }
         for a in articles where !a.annonce.isEmpty && ["en_vente", "reserve"].contains(a.statut) {
+            if appli?.enPause(a) == true { continue }   // en pause : pas disparue
             let cle = a.id + "|" + a.annonce
             if let d = vues[cle], Date().timeIntervalSince(d) < VerifAnnonces.intervalle { continue }
             ajouter(a, enTete: false)
@@ -45,7 +46,7 @@ final class VerifAnnonces: NSObject, WKNavigationDelegate {
     }
     /// Fiche ouverte : sa vérification passe en premier (si elle date de plus de 10 minutes).
     func verifierMaintenant(_ a: Article) {
-        guard !a.annonce.isEmpty, ProcessInfo.processInfo.environment["RR_DEMO"] == nil else { return }
+        guard !a.annonce.isEmpty, appli?.enPause(a) != true, ProcessInfo.processInfo.environment["RR_DEMO"] == nil else { return }
         if let d = vues[a.id + "|" + a.annonce], Date().timeIntervalSince(d) < 600 { return }
         ajouter(a, enTete: true); suivant()
     }

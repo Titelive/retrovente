@@ -126,7 +126,7 @@ struct CartePartieLot: View {
         .help(demande.raison)
     }
     @ViewBuilder private var chiffres: some View {
-        if let s = demande.somme { chiffre("À l'unité", s, Color.primary) }
+        if let s = demande.somme { chiffre("À l'unité", s, Color.rrTexteFort) }
         if let o = demande.offre { chiffre("Son offre", o, Color.rrAlerte) }
         if demande.conseil == .contre, let p = demande.prix { chiffre("À proposer", p, Teinte.vert.vif) }
     }

@@ -443,7 +443,7 @@ struct Accueil: View {
                 }
             }
             .font(.system(size: 13.5, weight: actif ? .semibold : .medium))
-            .foregroundStyle(actif ? Color.white : Color.primary)
+            .foregroundStyle(actif ? Color.white : Color.rrTexteFort)
             .padding(.horizontal, 9).padding(.vertical, 6)
             .background { if actif { RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color.rrAccentFond) } }
             .contentShape(Rectangle())
@@ -523,7 +523,7 @@ struct Avatar: View {
         ZStack {
             Circle().fill(Color.rrDyn(0xDCD5F5, 0x40376B))
             if let i = image { Image(nsImage: i).resizable().scaledToFill() }
-            else { Text(String(profil.nom.prefix(1)).uppercased()).font(.system(size: taille * 0.45, weight: .bold)).foregroundColor(.primary) }
+            else { Text(String(profil.nom.prefix(1)).uppercased()).font(.system(size: taille * 0.45, weight: .bold)).foregroundColor(.rrTexteFort) }
         }
         .frame(width: taille, height: taille).clipShape(Circle())
         .overlay(Circle().stroke(Color.rrTrait, lineWidth: 1))
@@ -746,7 +746,7 @@ struct Fiche: View {
     #if os(iOS)
     /// Titre, statut et sous-titre de la fiche (en-tête du Mac, haut de la fiche sur iPhone).
     private var sousTitreFiche: String {
-        [appli.enAttente(article) ? "En attente de validation par Le Bon Coin" : appli.aPublier(article) ? "À publier : pas encore sur Le Bon Coin" : Libelles.statut(article.statut), article.sousTitre].filter { !$0.isEmpty }.joined(separator: " · ")
+        [appli.enAttente(article) ? "En attente de validation par Le Bon Coin" : appli.enPause(article) ? "En pause sur Le Bon Coin" : appli.aPublier(article) ? "À publier : pas encore sur Le Bon Coin" : Libelles.statut(article.statut), article.sousTitre].filter { !$0.isEmpty }.joined(separator: " · ")
     }
     /// Boutons de l'en-tête : Refaire l'annonce (lot) et Enregistrer. Le Bon Coin et eBay sont ensemble dans « Où c'est en vente ».
     @ViewBuilder private var actionsFiche: some View {
@@ -864,7 +864,7 @@ struct Fiche: View {
                     .lineLimit(1).minimumScaleFactor(0.75).truncationMode(.tail).help(article.titre)
                 if !article.sousTitre.isEmpty { Text(article.sousTitre).font(.callout).foregroundStyle(Color.rrDoux).lineLimit(1) }
             }.layoutPriority(-1)
-            PastilleStatut(statut: article.statut, attente: appli.enAttente(article), brouillon: appli.aPublier(article), titre: article.titre, grande: true) { s in
+            PastilleStatut(statut: article.statut, attente: appli.enAttente(article), pause: appli.enPause(article), brouillon: appli.aPublier(article), titre: article.titre, grande: true) { s in
                 withAnimation { mettreStatut(s) }
             }
             Spacer(minLength: 8)
@@ -880,7 +880,7 @@ struct Fiche: View {
             Menu {
                 if article.estLot {
                     Button { Task { await refaireAnnonceLot() } } label: { Label("Refaire l'annonce du lot", systemImage: "sparkles") }.disabled(enCours)
-                    Divider()
+                    Divider().overlay(Color.rrTrait)
                 }
                 Button(role: .destructive) { confirmer = true } label: { Label("Supprimer l'article…", systemImage: "trash") }
             } label: { Image(systemName: "ellipsis.circle").font(.system(size: 18, weight: .semibold)) }
@@ -1183,7 +1183,7 @@ struct Fiche: View {
                                 Button("Mettre en premier") { deplacer(p, vers: 0) }.disabled(i == 0)
                                 Button("Déplacer à gauche") { deplacer(p, vers: i - 1) }.disabled(i == 0)
                                 Button("Déplacer à droite") { deplacer(p, vers: i + 1) }.disabled(i >= article.photos.count - 1)
-                                Divider()
+                                Divider().overlay(Color.rrTrait)
                                 Button("Retirer la photo", role: .destructive) { Task { await appli.retirerPhoto(article, p); recharger() } }
                             }
                     }
@@ -1265,7 +1265,7 @@ struct Fiche: View {
                 Button { executer(.photosApp) } label: { Label("Ajouter depuis Photos", systemImage: "photo.badge.plus") }
                 Button { executer(.photosFichier) } label: { Label("Ajouter depuis un dossier", systemImage: "folder") }
                 if p != nil {
-                    Divider()
+                    Divider().overlay(Color.rrTrait)
                     if article.photos.count > 1 {
                         Button { executer(.retoucherTout) } label: { Label("Retoucher les \(article.photos.count) photos", systemImage: "sparkles.rectangle.stack") }.disabled(appli.retoucheTout != nil)
                     }
@@ -1277,7 +1277,7 @@ struct Fiche: View {
                     }
                     Button { executer(.pivoter) } label: { Label("Pivoter", systemImage: "rotate.right") }
                     Button { executer(.exporter) } label: { Label("Exporter les photos", systemImage: "square.and.arrow.down") }
-                    Divider()
+                    Divider().overlay(Color.rrTrait)
                     Button(role: .destructive) { executer(.retirerPhoto) } label: { Label("Retirer cette photo", systemImage: "trash") }
                 }
             } label: { Image(systemName: "ellipsis.circle").font(.system(size: 18, weight: .semibold)) }
@@ -1448,6 +1448,7 @@ struct Fiche: View {
         if article.vendu { return .vendu }
         if article.annonceMorte(appli) { return .plusEnLigne }
         if appli.enAttente(article) { return .validation }
+        if appli.enPause(article) { return .pause }
         return surLbc ? .enLigne : .pasEncore
     }
     private var etatEbay: EtatVente { article.vendu ? .vendu : surEbay ? .enLigne : .pasEncore }
@@ -1475,6 +1476,7 @@ struct Fiche: View {
         if article.vendu { t = "**Vendu**. Les annonces restent à portée de clic." }
         else if lbc && ebay { t = "En ligne sur **les deux sites** : **Le Bon Coin** et **eBay**." }
         else if etatLbc == .plusEnLigne { t = ebay ? "En ligne sur **eBay**, mais l'annonce **Le Bon Coin** n'est **plus en ligne**." : "**Plus en ligne nulle part** : redépose sur **Le Bon Coin**, ou mets-le en vente sur **eBay**." }
+        else if etatLbc == .pause { t = ebay ? "En ligne sur **eBay**, **en pause** sur **Le Bon Coin**." : "**En pause** sur **Le Bon Coin** : les acheteurs ne la voient plus." }
         else if etatLbc == .validation { t = ebay ? "En ligne sur **eBay**, **en validation** sur **Le Bon Coin**." : "**En validation** sur **Le Bon Coin** : il sera en ligne dès qu'elle est acceptée." }
         else if lbc { t = "En ligne sur **Le Bon Coin**. Mets-le aussi sur **eBay** pour toucher **plus d'acheteurs**." }
         else if ebay { t = "En ligne sur **eBay**. Dépose-le aussi sur **Le Bon Coin** pour toucher **plus d'acheteurs**." }
@@ -1502,6 +1504,13 @@ struct Fiche: View {
                     Button { Task { await mettreAJour() } } label: { Label("Mettre à jour", systemImage: "arrow.triangle.2.circlepath") }
                         .boutonVerre(principal: aEnregistrer).disabled(enCours)
                         .help("Enregistre la fiche, puis reporte titre, texte et prix sur l'annonce Le Bon Coin")
+                }
+            case .pause:
+                AudienceSite(releve: appli.releve, article: article, site: "lbc")
+                Text("**Rien n'est supprimé**. Pour la modifier ou la remettre en ligne, **réactive-la** dans « Mes annonces ».").explication()
+                rangeeBoutons {
+                    Button { appli.fenetre?.voirAnnonce(article) } label: { Label("Voir", systemImage: "arrow.up.right.square") }.boutonVerre()
+                    Button { appli.fenetre?.allerSurLeSite(.annonces) } label: { Label("Ouvrir « Mes annonces »", systemImage: "list.bullet") }.boutonVerre()
                 }
             case .validation:
                 Text("Déposée : Le Bon Coin la **vérifie** avant de la mettre **en ligne**.").explication()
@@ -1536,9 +1545,9 @@ struct Fiche: View {
     private var menuLbc: some View {
         Menu {
             Button { appli.fenetre?.voirAnnonce(article) } label: { Label("Voir l'annonce", systemImage: "eye") }
-            Button { Task { await mettreAJour() } } label: { Label("Mettre à jour l'annonce", systemImage: "arrow.triangle.2.circlepath") }
+            Button { Task { await mettreAJour() } } label: { Label("Mettre à jour l'annonce", systemImage: "arrow.triangle.2.circlepath") }.disabled(etatLbc == .pause)
             Button("🚀 Supprimer et remettre en ligne moins cher…") { proposerRelance() }.disabled(!peutRelancer)
-            Divider()
+            Divider().overlay(Color.rrTrait)
             Button { Task { await oublierLien() } } label: { Label("Oublier le lien", systemImage: "link.badge.plus") }
             Button(role: .destructive) { retirer = true } label: { Label("Supprimer du Bon Coin…", systemImage: "trash") }
         } label: { Image(systemName: "ellipsis.circle").font(.system(size: 16, weight: .semibold)) }
@@ -1579,7 +1588,7 @@ struct Fiche: View {
     private var menuEbay: some View {
         Menu {
             Button { if let u = URL(string: article.annonceEbay) { NSWorkspace.shared.open(u) } } label: { Label("Voir l'annonce", systemImage: "eye") }
-            Divider()
+            Divider().overlay(Color.rrTrait)
             Button { Task { await lier(.ebay, "") } } label: { Label("Oublier le lien", systemImage: "link.badge.plus") }
         } label: { Image(systemName: "ellipsis.circle").font(.system(size: 16, weight: .semibold)) }
         .menuStyle(.button).menuIndicator(.hidden).buttonStyle(.borderless).foregroundStyle(Color.rrIcone).tint(Color.rrIcone).fixedSize()
@@ -1771,7 +1780,7 @@ struct Nouveau: View {
             }
             if etape < 2 {
                 ZStack {
-                    RoundedRectangle(cornerRadius: 26).strokeBorder(style: StrokeStyle(lineWidth: 2, dash: [8, 6])).foregroundStyle(cible ? Color.rrAccent : Color.rrDoux.opacity(0.4))
+                    RoundedRectangle(cornerRadius: 26).strokeBorder(style: StrokeStyle(lineWidth: 2, dash: [8, 6])).foregroundStyle(cible ? Color.rrAccent : Color.rrPrune.opacity(0.5))
                     if let i = image { Image(nsImage: i).resizable().scaledToFit().clipShape(RoundedRectangle(cornerRadius: 18)).padding(14) }
                     else {
                         VStack(spacing: 12) {
@@ -1978,7 +1987,7 @@ struct ParcoursStatut: View {
                         .foregroundStyle(actuel || fait ? Color.white : Color.rrDoux)
                 }
                 .frame(width: taille, height: taille)
-                Text(Libelles.statut(e)).font((petit ? Font.caption2 : Font.caption).weight(actuel ? .heavy : .semibold)).foregroundStyle(actuel ? Color.primary : Color.rrDoux).fixedSize()
+                Text(Libelles.statut(e)).font((petit ? Font.caption2 : Font.caption).weight(actuel ? .heavy : .semibold)).foregroundStyle(actuel ? Color.rrTexteFort : Color.rrDoux).fixedSize()
             }.contentShape(Rectangle())
         }.auClavier().buttonStyle(.plain).help(Libelles.aideStatut(e))
     }

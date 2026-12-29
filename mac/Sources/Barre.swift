@@ -86,7 +86,7 @@ final class Bouton: NSView {
     required init?(coder: NSCoder) { fatalError() }
 
     private func majCouleurs() {
-        chevron?.contentTintColor = bulle ? Charte.texte : .secondaryLabelColor
+        chevron?.contentTintColor = Charte.texte
         if Charte.verre {
             // Onglet affiché : pastille bleue pleine, texte et icône blancs. Les autres : texte encre (blanc en sombre), icône bleue.
             icone.contentTintColor = actif ? .white : bulle ? Charte.texte : Charte.iconeVerre
@@ -190,7 +190,7 @@ final class Bouton: NSView {
         let c = NSImageView()
         c.image = NSImage(systemSymbolName: "chevron.down", accessibilityDescription: nil)?
             .withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: 8, weight: .bold))
-        c.contentTintColor = .secondaryLabelColor
+        c.contentTintColor = Charte.texte
         c.translatesAutoresizingMaskIntoConstraints = false
         c.widthAnchor.constraint(equalToConstant: 9).isActive = true
         pile.spacing = 3

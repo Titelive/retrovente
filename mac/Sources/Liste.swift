@@ -79,7 +79,8 @@ extension Appli {
     }
     /// La liste telle qu'elle est à l'écran, rangée par rangée : les flèches du clavier s'y déplacent.
     func noterRangees(_ groupes: [[Article]], _ colonnes: Int) {
-        rangees = groupes.flatMap { l in stride(from: 0, to: l.count, by: max(1, colonnes)).map { l[$0..<min($0 + max(1, colonnes), l.count)].map(\.id) } }
+        rangees = groupes.flatMap { l in Rangee.decouper(l, colonnes).map { $0.elements.map(\.id) } }
+        self.colonnes = colonnes
     }
     static let groupesStatut = ["en_vente": "En vente", "reserve": "Réservés", "vendu": "Vendus", "envoye": "Envoyés", "recu": "Reçus", "retire": "Retirés"]
     func grouper(_ l: [Article]) -> [GroupeArticles] {
@@ -469,6 +470,7 @@ struct CarteArticle: View {
         Group {
             if dense { corpsDense } else if compacte { corpsCompact } else { VStack(alignment: .leading, spacing: 0) { image; texte } }
         }
+        .frame(maxHeight: hauteurPhoto == nil ? nil : .infinity, alignment: .top)   // toutes les cartes d'une rangée à la même hauteur
         .background(Color.rrCarte)
         .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(curseur ? Color.rrAccent : contour, lineWidth: curseur ? 3 : choisi || survol ? 2 : 1))
@@ -859,7 +861,7 @@ struct BoutonStatut: View {
     @ObservedObject var appli: Appli
     let article: Article
     var body: some View {
-        PastilleStatut(statut: article.statut, attente: appli.enAttente(article), brouillon: appli.aPublier(article), titre: article.titre) { s in
+        PastilleStatut(statut: article.statut, attente: appli.enAttente(article), pause: appli.enPause(article), brouillon: appli.aPublier(article), titre: article.titre) { s in
             Task { await appli.changerStatut(article, s) }
         }
     }
@@ -867,20 +869,22 @@ struct BoutonStatut: View {
 
 /// Le statut dans une pastille : un clic ouvre les autres. Sur les cartes, un simple point vert quand tout va bien ; sur la fiche, toujours le nom.
 struct PastilleStatut: View {
-    let statut: String, attente: Bool, brouillon: Bool, titre: String
+    let statut: String, attente: Bool, pause: Bool, brouillon: Bool, titre: String
     var grande = false
     let choisir: (String) -> Void
     @State private var ouvert = false
     var body: some View {
-        let c = attente || brouillon ? (fond: Teinte.jaune.pastel, texte: Teinte.jaune.vif) : Libelles.couleursStatut(statut)
-        let calme = statut == "en_vente" && !attente && !brouillon, t: CGFloat = grande ? 13 : 11
+        let pause = pause && statut == "en_vente" && !attente
+        let c = attente || pause || brouillon ? (fond: Teinte.jaune.pastel, texte: Teinte.jaune.vif) : Libelles.couleursStatut(statut)
+        let calme = statut == "en_vente" && !attente && !pause && !brouillon, t: CGFloat = grande ? 13 : 11
         Button { ouvert.toggle() } label: {
             HStack(spacing: grande ? 6 : 4) {
                 if attente { Image(systemName: "hourglass").font(.system(size: t - 2, weight: .bold)) }
+                else if pause { Image(systemName: "pause.fill").font(.system(size: t - 2, weight: .bold)) }
                 else if brouillon { Image(systemName: "paperplane").font(.system(size: t - 2, weight: .bold)) }
                 else if statut == "en_vente" { Circle().fill(Teinte.vert.vif).frame(width: 7, height: 7) }
                 else { Image(systemName: Libelles.symboleStatut(statut)).font(.system(size: t - 2, weight: .bold)) }
-                if grande || !calme { Text(attente ? "En validation" : brouillon ? "À publier" : Libelles.statut(statut)).font(.system(size: t, weight: .bold)).lineLimit(1) }
+                if grande || !calme { Text(attente ? "En validation" : pause ? "En pause" : brouillon ? "À publier" : Libelles.statut(statut)).font(.system(size: t, weight: .bold)).lineLimit(1) }
                 Image(systemName: "chevron.down").font(.system(size: t - 3, weight: .bold))
             }
             .fixedSize()   // la pastille reste sur une ligne, quelle que soit la largeur de la carte
@@ -888,7 +892,7 @@ struct PastilleStatut: View {
             .background(c.fond, in: Capsule()).contentShape(Capsule())
         }
         .auClavier().buttonStyle(.plain).help(attente ? "Déposée : Le Bon Coin ne l'a pas encore validée, elle n'est pas encore en ligne"
-                       : brouillon ? "Pas encore publié : dépose-le sur Le Bon Coin pour le mettre en vente"  : calme ? "En vente : clique pour changer le statut" : "Changer le statut")
+                       : pause ? "En pause sur Le Bon Coin : les acheteurs ne la voient plus" : brouillon ? "Pas encore publié : dépose-le sur Le Bon Coin pour le mettre en vente"  : calme ? "En vente : clique pour changer le statut" : "Changer le statut")
         .popover(isPresented: $ouvert, arrowEdge: .bottom) {
             VStack(alignment: .leading, spacing: 2) {
                 Text("Statut de **\(titre)**").font(.caption).foregroundStyle(Color.rrDoux).lineLimit(1).padding(.horizontal, 10).padding(.bottom, 4)
