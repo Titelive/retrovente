@@ -54,7 +54,7 @@ final class Actions {
             case "rempli":
                 _ = try await appel("/api/extension/rempli", methode: "POST"); return ["ok": true]
             case "son": return jouerSon(m["wav"] as? String)
-            case "alerte": return alerte(titre: chaine(m["titre"]), texte: chaine(m["texte"]), depuis: vue)
+            case "alerte": return alerte(titre: chaine(m["titre"]), texte: chaine(m["texte"]), article: chaine(m["article"]), depuis: vue)
             case "appli": return ["ok": true]
             case "publiee":
                 fenetre?.publiee(id: chaine(m["id"]), titre: String(chaine(m["titre"]).prefix(120)), url: chaine(m["url"]), site: chaine(m["site"]))
@@ -147,7 +147,7 @@ final class Actions {
     }
 
     /// Notification système quand la personne doit agir, si elle regarde ailleurs.
-    private func alerte(titre: String, texte: String, depuis vue: WKWebView?) -> Any {
+    private func alerte(titre: String, texte: String, article: String, depuis vue: WKWebView?) -> Any {
         var titre = titre, texte = texte
         defer {
             // Gardée dans la cloche de l'app, même quand la personne regardait ailleurs.
@@ -159,7 +159,7 @@ final class Actions {
             }
         }
         // Dépôt en coulisses : l'app prend le relais (récapitulatif, ou Le Bon Coin à l'écran s'il a besoin de toi).
-        if fenetre?.signalCoulisses(titre: titre, texte: texte) == true {
+        if fenetre?.signalCoulisses(titre: titre, texte: texte, article: article) == true {
             if NSApp.isActive { return ["ok": true, "via": "app Mac"] }
             if titre == "À toi de finaliser l'annonce" { titre = "Ton annonce est prête"; texte = "Reviens dans RetroRevente pour la relire et la publier." }
         }

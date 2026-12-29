@@ -686,7 +686,7 @@ final class Appli: ObservableObject {
     /// encore en ligne sur eBay.
     func annonceSupprimee(_ a: Article) {
         let ad = a.annonce.split(separator: "/").last.map(String.init) ?? ""
-        guard a.statut == "en_vente", a.annonceEbay.isEmpty, !ad.isEmpty, annoncesMortes[a.id] == a.annonce,
+        guard a.statut == "en_vente", !enAttente(a), a.annonceEbay.isEmpty, !ad.isEmpty, annoncesMortes[a.id] == a.annonce,
               !verif.expiree(a), let l = listeLbc, Date().timeIntervalSince(l.date) < 7200, !l.ids.contains(ad),
               !retraitsEnCours.contains(a.id) else { return }
         retraitsEnCours.insert(a.id)
@@ -1109,9 +1109,31 @@ final class Appli: ObservableObject {
         a.statut == "en_vente" && !a.publiee && a.annonceEbay.isEmpty && !enAttente(a)
             && !lotsDe(a).contains { $0.publiee || !$0.annonceEbay.isEmpty }
     }
+    // Dépôts faits par l'app (id de l'article → date), gardés même une fois l'annonce validée : tant qu'elle n'est pas
+    // reliée à la fiche, rien d'autre ne dit que l'article est déjà en ligne. Oubliés quand l'annonce est retirée.
+    private static let cleDepots = "depotsFaits"
+    private var depotsFaits: [String: Double] {
+        get { UserDefaults.standard.dictionary(forKey: Appli.cleDepots) as? [String: Double] ?? [:] }
+        set { UserDefaults.standard.set(newValue, forKey: Appli.cleDepots) }
+    }
+    func noterDepot(_ id: String) {
+        let t = Date().timeIntervalSince1970
+        enValidation[id] = t
+        depotsFaits = depotsFaits.filter { t - $0.value < 60 * 86400 }.merging([id: t]) { _, n in n }
+    }
+    func oublierDepot(_ id: String) {
+        enValidation[id] = nil
+        var d = depotsFaits; d[id] = nil; depotsFaits = d
+    }
+    /// Date du dernier dépôt de cet article s'il peut encore exister sur Le Bon Coin ; nil si l'annonce a été vue supprimée ou expirée.
+    func depotRecent(_ a: Article) -> Date? {
+        if let t = enValidation[a.id] { return Date(timeIntervalSince1970: t) }
+        guard let t = depotsFaits[a.id], annoncesMortes[a.id] == nil, Date().timeIntervalSince1970 - t < 60 * 86400 else { return nil }
+        return Date(timeIntervalSince1970: t)
+    }
     func deposee(id: String) {
         guard !id.isEmpty else { return }
-        enValidation[id] = Date().timeIntervalSince1970
+        noterDepot(id)
         // Premier coup d'œil à « Mes annonces » dans 10 minutes, puis à chaque passage (toutes les 15 min).
         DispatchQueue.main.asyncAfter(deadline: .now() + 600) { [weak self] in self?.releve.planifier(self?.articles ?? []) }
     }
@@ -1120,7 +1142,8 @@ final class Appli: ObservableObject {
         let n: (String) -> String = { $0.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: nil).replacingOccurrences(of: #"\s+"#, with: " ", options: .regularExpression).trimmingCharacters(in: .whitespaces) }
         var valides: [String] = []
         for (id, quand) in enValidation {
-            guard let a = parId(id), a.statut == "en_vente", Date().timeIntervalSince1970 - quand < 5 * 86400 else { enValidation[id] = nil; continue }
+            // Retiré : gardé, l'annonce est peut-être encore en vérification sur Le Bon Coin.
+            guard let a = parId(id), ["en_vente", "retire"].contains(a.statut), Date().timeIntervalSince1970 - quand < 5 * 86400 else { enValidation[id] = nil; continue }
             let ad = a.annonce.split(separator: "/").last.map(String.init) ?? ""
             let titre = n(a.titreAnnonce.isEmpty ? a.titre : a.titreAnnonce)
             let vu = (!ad.isEmpty && enLigne[ad] != nil && !attente.contains(ad))

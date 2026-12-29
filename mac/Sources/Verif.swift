@@ -6,8 +6,9 @@ import UIKit
 import WebKit
 
 extension Article {
-    /// L'annonce Le Bon Coin liée a été vue désactivée (lien périmé, annonce supprimée ou expirée).
-    @MainActor func annonceMorte(_ appli: Appli) -> Bool { !annonce.isEmpty && appli.annoncesMortes[id] == annonce }
+    /// L'annonce Le Bon Coin liée a été vue désactivée (lien périmé, annonce supprimée ou expirée). Pas pendant la
+    /// vérification du Bon Coin : sa page n'existe pas encore, et proposer de redéposer créerait un doublon.
+    @MainActor func annonceMorte(_ appli: Appli) -> Bool { !annonce.isEmpty && appli.annoncesMortes[id] == annonce && !appli.enAttente(self) }
 }
 
 /// Vérifie en arrière-plan, sans rien montrer, que les annonces Le Bon Coin liées aux fiches sont encore en ligne.
@@ -118,6 +119,7 @@ final class VerifAnnonces: NSObject, WKNavigationDelegate {
                 }
                 else if e == "morte" {
                     if ap.annoncesMortes[a.id] != a.url { ap.annoncesMortes[a.id] = a.url }
+                    if let x = ap.parId(a.id), !ap.enAttente(x) { ap.oublierDepot(a.id) }   // plus en ligne : la redéposer n'est pas un doublon
                     // supprimée sur Le Bon Coin (et absente de « Mes annonces ») : l'article passe en Retiré
                     if let x = ap.parId(a.id) { ap.annonceSupprimee(x) }
                 }
