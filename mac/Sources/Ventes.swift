@@ -72,18 +72,25 @@ extension Appli {
 
     /// Conversations relues : chaque nouveau signal de vente met à jour le statut de l'article concerné.
     func signauxMessagerie(_ conversations: [ConversationLbc]) {
-        for c in conversations { traiterSignal(cle: c.cle, texteAnnonce: c.lignes.joined(separator: " "), message: c.apercu, recent: c.recent) }
+        for c in conversations {
+            if let s = Appli.signal(c.apercu), [.accepte, .vendu, .envoye].contains(s) { noterAcheteur(c) }
+            traiterSignal(cle: c.cle, texteAnnonce: c.lignes.joined(separator: " "), message: c.apercu, recent: c.recent, acheteur: messagerie.cleStable(c))
+        }
     }
     /// Fil ouvert : le dernier message automatique (« Vendu ! », « Offre acceptée »…) fait foi.
     /// Si l'encadré de l'annonce dit « Article vendu », la vente est conclue, même si le message « Vendu ! » est passé.
-    func signauxFil(_ f: FilLbc, titre: String = "", recent: Bool = true) {
+    func signauxFil(_ f: FilLbc, titre: String = "", recent: Bool = true, conversation: ConversationLbc? = nil) {
         guard !f.cle.isEmpty else { return }
+        let acheteur = conversation.map(messagerie.cleStable)
         // L'encadré ne nomme pas toujours l'article une fois vendu : le titre de la liste prend alors le relais.
         let annonce = f.annonce.joined(separator: " ") + " " + titre
         // Le message d'envoi peut porter un titre au-dessus de sa phrase : il se reconnaît sur tout son texte.
         let signalDe: (MessageLbc) -> SignalVente? = { Appli.signal($0.titreAuto) ?? (Appli.estSuivi($0.texte) ? (Appli.estRappelEnvoi($0.texte) ? .vendu : .envoye) : nil) }
         let m = f.messages.last(where: { $0.genre == .auto && signalDe($0) != nil })
         let s = m.flatMap(signalDe)
+        // Vente payée puis annulée : l'encadré peut encore dire « Article vendu ».
+        if s == .annule, let m = m, MessagesAcheteurs.venteAnnulee(m.titreAuto) { return traiterSignal(cle: f.cle, texteAnnonce: annonce, message: m.texte, acheteur: acheteur) }
+        if let c = conversation, Appli.venteDansFil(f) || s == .accepte { noterAcheteur(c) }
         if s == .envoye { return traiterSignal(cle: f.cle, texteAnnonce: annonce, message: "Commande envoyée", recent: recent) }
         if Appli.venduDansEncadre(f), s != .livre {
             // le montant de la vente : « crédité de 80,00 € », sinon le prix de l'encadré
@@ -166,12 +173,17 @@ extension Appli {
         return Date().timeIntervalSince(d) < 7 * 86400
     }
 
-    private func traiterSignal(cle: String, texteAnnonce: String, message: String, recent: Bool = true) {
+    private func traiterSignal(cle: String, texteAnnonce: String, message: String, recent: Bool = true, acheteur: String? = nil) {
         guard etat == .connecte, ProcessInfo.processInfo.environment["RR_DEMO"] == nil,
               let s = Appli.signal(message.components(separatedBy: "\n").first ?? message) else { return }
         var faits = UserDefaults.standard.dictionary(forKey: Appli.cleSignaux) as? [String: String] ?? [:]
         guard faits[cle] != s.rawValue else { return }
         var reserves = UserDefaults.standard.dictionary(forKey: Appli.cleAutoReserves) as? [String: String] ?? [:]
+        // Vente annulée : l'article déjà en Vendu repasse En vente, seulement si c'est bien cet acheteur qui l'avait pris.
+        if s == .annule, MessagesAcheteurs.venteAnnulee(message), let k = acheteur {
+            let l = articles.filter { $0.statut == "vendu" && relances.acheteurs[$0.id] == k }
+            if !l.isEmpty { faits[cle] = s.rawValue; UserDefaults.standard.set(faits, forKey: Appli.cleSignaux); remettreEnVente(l, cle: cle); return }
+        }
         let statuts = s == .livre ? ["vendu", "envoye"] : s == .envoye ? ["en_vente", "reserve", "vendu"] : ["en_vente", "reserve"]
         let cibles: [Article]
         // Envoi : la vente a pu passer inaperçue (app fermée), l'article est alors encore En vente. À titre égal, l'exemplaire
@@ -231,6 +243,20 @@ extension Appli {
                 await recharger()
                 noter(titre, texte, symbole: s == .vendu ? "eurosign.circle.fill" : s == .livre || s == .envoye ? "shippingbox.fill" : s == .accepte ? "clock.badge.checkmark" : "arrow.uturn.backward", cible: .article, article: envois[0].a.id)
                 if s == .vendu { fete = groupe ? "Achat groupé" : envois[0].a.titre; DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in self?.fete = nil } }
+            } catch {
+                var f = UserDefaults.standard.dictionary(forKey: Appli.cleSignaux) as? [String: String] ?? [:]
+                f[cle] = nil; UserDefaults.standard.set(f, forKey: Appli.cleSignaux)   // réessayé au prochain passage
+            }
+        }
+    }
+
+    private func remettreEnVente(_ l: [Article], cle: String) {
+        Task {
+            do {
+                for a in l { _ = try await API.json("PUT", "/api/objets/\(a.id)", ["objet": ["statut": "en_vente", "prixVente": NSNull(), "remise": ""] as [String: Any]]) }
+                await recharger()
+                let nom = l.map { "« \($0.titre) »" }.joined(separator: " et ")
+                noter("De nouveau en vente", "\(nom) \(l.count > 1 ? "repassent" : "repasse") En vente : la vente a été annulée.", symbole: "arrow.uturn.backward", cible: .article, article: l[0].id)
             } catch {
                 var f = UserDefaults.standard.dictionary(forKey: Appli.cleSignaux) as? [String: String] ?? [:]
                 f[cle] = nil; UserDefaults.standard.set(f, forKey: Appli.cleSignaux)   // réessayé au prochain passage

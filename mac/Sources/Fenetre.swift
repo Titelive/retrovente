@@ -250,6 +250,7 @@ final class Fenetre: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDeleg
         if let d = modele.depot { if d.etape == .publication { return false }; annulerCoulisses(); return true }
         if let g = modele.gestion { if g.etape == .envoi { return false }; modele.gestion = nil; return true }
         if modele.nouveauOuvert { modele.nouveauOuvert = false; return true }
+        if modele.achatOuvert { modele.achatOuvert = false; return true }
         if modele.choixDepot { modele.choixDepot = false; return true }
         return false
     }
@@ -337,6 +338,7 @@ final class Fenetre: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDeleg
     @objc func nouvelArticleMain(_ s: Any?) { nouveau("main") }
     @objc func nouveauFilm(_ s: Any?) { nouveau("film") }
     @objc func nouvellesCartes(_ s: Any?) { aller(.appli); if modele.etat == .connecte { modele.cartesOuvert = true } }
+    @objc func nouvelAchat(_ s: Any?) { aller(.appli); if modele.etat == .connecte { modele.achatOuvert = true } }
     private func nouveau(_ mode: String) { aller(.appli); if modele.etat == .connecte { modele.nouveauMode = mode; modele.nouveauOuvert = true } }
     @objc func commander(_ s: Any?) { if let c = (s as? NSMenuItem)?.representedObject as? CommandeClavier { clavier.executer(c) } }
     @objc func toutesLesActions(_ s: Any?) { clavier.basculerPanneau() }
@@ -368,7 +370,7 @@ final class Fenetre: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDeleg
         case #selector(suivante(_:)): return visible == .lbc && lbc.canGoForward
         case #selector(rechargerPage(_:)): i.title = visible == .lbc ? "Recharger la page" : "Tout actualiser"; return visible == .lbc || connecte
         case #selector(tailleReelle(_:)), #selector(agrandir(_:)), #selector(reduire(_:)): return visible == .lbc
-        case #selector(nouvelArticle(_:)), #selector(nouvelArticleMain(_:)), #selector(nouveauFilm(_:)), #selector(nouvellesCartes(_:)),
+        case #selector(nouvelArticle(_:)), #selector(nouvelArticleMain(_:)), #selector(nouveauFilm(_:)), #selector(nouvellesCartes(_:)), #selector(nouvelAchat(_:)),
              #selector(allerDeposer(_:)), #selector(chercherArticle(_:)), #selector(afficherCompte(_:)), #selector(allerAccueil(_:)),
              #selector(allerMessages(_:)), #selector(allerAnnonces(_:)), #selector(toutesLesActions(_:)), #selector(ouvrirRecherche(_:)):
             return connecte && !feuille

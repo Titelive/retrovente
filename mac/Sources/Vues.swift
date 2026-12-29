@@ -412,6 +412,7 @@ struct Accueil: View {
         .background(FondPage().ignoresSafeArea())
         .sheet(isPresented: $appli.nouveauOuvert) { Nouveau(appli: appli).fondFeuille() }
         .sheet(isPresented: $appli.cartesOuvert) { CartesPhoto(appli: appli).fondFeuille() }
+        .sheet(isPresented: $appli.achatOuvert) { AchatOuPas(appli: appli).fondFeuille() }
         .sheet(item: $appli.depot) { d in FeuilleDepot(appli: appli, depot: d).fondFeuille() }
         .sheet(item: $appli.gestion) { g in FeuilleGestion(appli: appli, gestion: g).fondFeuille() }
         .sheet(isPresented: $appli.choixDepot) { ChoixDepot(appli: appli).fondFeuille() }
@@ -807,7 +808,7 @@ struct Fiche: View {
             article = n; original = n
         }
         .onAppear {
-            if appli.conversationAOuvrir != nil { onglet = .messages }
+            if appli.conversationAOuvrir != nil || ProcessInfo.processInfo.environment["RR_DEMO"]?.hasPrefix("messages") == true { onglet = .messages }
             if ProcessInfo.processInfo.environment["RR_DEMO"] == "relance" { DispatchQueue.main.asyncAfter(deadline: .now() + 1) { proposerRelance() } }
             if ProcessInfo.processInfo.environment["RR_DEMO"] == "conseilprix" { DispatchQueue.main.asyncAfter(deadline: .now() + 1) { nouveauPrix = PrixRelance(prix: 43) } }
             original = article; prixTexte = article.prixDemande; photo = article.photos.first; appli.verif.appli = appli; appli.verif.verifierMaintenant(article)

@@ -141,6 +141,7 @@ final class Fenetre: NSObject, ObservableObject, WKNavigationDelegate, WKUIDeleg
         if let d = modele.depot { if d.etape == .publication { return false }; annulerCoulisses(); return true }
         if let g = modele.gestion { if g.etape == .envoi { return false }; modele.gestion = nil; return true }
         if modele.nouveauOuvert { modele.nouveauOuvert = false; return true }
+        if modele.achatOuvert { modele.achatOuvert = false; return true }
         if modele.choixDepot { modele.choixDepot = false; return true }
         return false
     }

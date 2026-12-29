@@ -967,7 +967,7 @@ export async function handleApi(req) {
       const tous = avecContenu(eu.id, listItems(eu.id).filter((v) => v.statut === "en_vente" || v.statut === "reserve"));
       // Annonce de lot : ses articles, pour reconnaître un acheteur qui n'en veut qu'une partie (partie-lot.js).
       const membres = it && estLot(it) ? it.articles.map((id) => getItem(eu.id, id)).filter(Boolean).map((v) => ({ id: v.id, titre: v.titre, prix: valeurArticle(v), ferme: !!v.prixFerme, dispo: v.statut === "en_vente" })) : null;
-      const out = await ia.repondre(b.conversation, it ? annonceLbc(it) : {}, tous, { membres, lot: b.lot, offre: b.offre, acheteur: b.acheteur, consigne: b.consigne, precedentes: b.precedentes, mesMessages: b.mesMessages, suite: !!b.suite, site: b.site === "ebay" ? "ebay" : "lbc", profil: lireProfil(eu.vendeur) });
+      const out = await ia.repondre(b.conversation, it ? annonceLbc(it) : {}, tous, { membres, lot: b.lot, offre: b.offre, acheteur: b.acheteur, consigne: b.consigne, precedentes: b.precedentes, mesMessages: b.mesMessages, suite: !!b.suite, refuserSansAvis: b.refuserSansAvis !== false, profilAcheteur: b.profilAcheteur, site: b.site === "ebay" ? "ebay" : "lbc", profil: lireProfil(eu.vendeur) });
       bump(eu.id, "reponse");
       return { status: 200, json: { ok: true, ...out }, headers: CORS };
     }
@@ -1377,6 +1377,12 @@ function adresseVendeur(t) {
   }
   if (p === "/api/lot-cartes" && method === "POST") return ok({ ok: true, lot: ia.lotCartes(body().cartes) });
   if (p === "/api/ia/cote" && method === "POST") { iaAllowed(u, "cote", req); const ob = body().objet || {}, c = await ia.estimerCote(ob); if (c && c.rarete) { c.rarete = ia.rareteVraisemblable(c.rarete, { ...ob, cote: c }); if (!c.rarete) delete c.rarete; } bump(u.id, "cote"); return ok({ ok: true, cote: c }); }
+  // « Je l'achète ou pas ? » : ce que vend l'annonce d'un autre. La cote de chaque article passe ensuite par /api/ia/cote.
+  // Réservé aux formules payantes : l'essai gratuit porte sur un article à vendre, il ne doit pas partir ici.
+  if (p === "/api/ia/achat" && method === "POST") {
+    if (rights(u).id === "gratuit") fail(402, "Vérifier un achat est inclus dans les formules payantes.", { ia: true });
+    iaAllowed(u, "achat", req); const o = await ia.lireAnnonceAchat(body()); bump(u.id, "identifier"); return ok({ ok: true, ...o });
+  }
   if (p === "/api/ia/dialoguer" && method === "POST") {
     iaAllowed(u, "dialogue", req);
     const b = body(); const out = await ia.dialoguer(b.messages, b.fiche || {}); bump(u.id, "dialogue"); return ok({ ok: true, ...out });
