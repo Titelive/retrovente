@@ -62,7 +62,7 @@ final class Delegue: NSObject, NSApplicationDelegate, NSMenuItemValidation, UNUs
     @objc func aPropos(_ s: Any?) {
         let verif = MiseAJour.shared.derniereVerification.map { "Dernière recherche de mise à jour : " + $0.formatted(date: .abbreviated, time: .shortened) + "." } ?? ""
         let credits = NSAttributedString(string: "L'appli RetroRevente et Le Bon Coin réunis.\nExtension intégrée : version \(Extension.version).\n\(verif)\nCréé par Titelive · titelive.me",
-                                         attributes: [.font: NSFont.systemFont(ofSize: 11), .foregroundColor: NSColor.secondaryLabelColor])
+                                         attributes: [.font: NSFont.systemFont(ofSize: 11), .foregroundColor: NSColor.labelColor])
         NSApp.orderFrontStandardAboutPanel(options: [.credits: credits])
         NSApp.activate(ignoringOtherApps: true)
     }

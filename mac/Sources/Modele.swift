@@ -492,6 +492,7 @@ final class Appli: ObservableObject {
     /// Article choisi avec les flèches du clavier (contour orange), et la disposition de la liste à l'écran, rangée par rangée.
     @Published var curseur: String? = nil
     var rangees: [[String]] = []
+    var colonnes = 1
     @Published var panneauActions = false    // « Toutes les actions » (⇧⌘P ou ?)
     let commandes = PassthroughSubject<CommandeClavier, Never>()
     let commandesMessages = PassthroughSubject<CommandeClavier, Never>()   // pour la colonne Messages, une fois affichée

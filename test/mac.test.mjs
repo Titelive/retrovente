@@ -236,3 +236,18 @@ test("je l'achète ou pas : lit les pages Le Bon Coin et eBay, sans rien invente
   // Prix en dollars : jamais pris pour des euros.
   assert.equal(page(ebay, { sel: { h1: "Zelda", ".x-price-primary": "US $39.90" }, ld: [{ "@type": "Product", offers: { price: "39.90", priceCurrency: "USD" } }] }).prix, null);
 });
+
+test("grilles : chaque rangée remplit la largeur, aucune rangée centrée", () => {
+  const e = lire("mac/Sources/Explorer.swift"), l = lire("mac/Sources/Liste.swift");
+  assert.match(e, /func parRangee[\s\S]{0,250}n \/ r \+ \(\$0 < n % r \? 1 : 0\)/);
+  assert.match(e, /Equilibre\.parRangee\(l\.count, colonnes\)/);
+  assert.match(l, /func noterRangees[\s\S]{0,120}Rangee\.decouper\(l, colonnes\)/, "les flèches du clavier suivent les rangées affichées");
+});
+
+test("grilles : pas de carte seule sous les autres, rangées de l'accueil oubliées en partant, traits violets", () => {
+  const e = lire("mac/Sources/Explorer.swift"), c = lire("mac/Sources/Clavier.swift");
+  assert.match(e, /func seule\(/);
+  assert.match(e, /func noter[\s\S]{0,120}appli\.rubrique == "@accueil"/, "l'accueil qui s'efface ne remplace pas les rangées affichées");
+  assert.match(c, /m\.colonnes/, "haut et bas suivent aussi un petit groupe calé à gauche");
+  for (const f of ["Vues", "MessagesFiche"]) assert.doesNotMatch(lire(`mac/Sources/${f}.swift`), /Divider\(\)(?!\.overlay\(Color\.rrTrait\))/, "jamais de trait gris");
+});

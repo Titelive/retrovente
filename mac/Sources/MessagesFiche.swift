@@ -302,7 +302,7 @@ struct MessagesFiche: View {
                             }
                         }
                     }
-                    Divider()
+                    Divider().overlay(Color.rrTrait)
                     Button("Ouvrir la messagerie Le Bon Coin") { appli.fenetre?.allerSurLeSite(.messages) }
                 } label: { Image(systemName: "ellipsis.circle").font(.title3) }
                 .menuStyle(.borderlessButton).tint(Color.rrIcone).fixedSize().help("Relire, conversations masquées, offres écartées")
@@ -393,7 +393,7 @@ struct MessagesFiche: View {
                     (Appli.estEnvoi(c.apercu) ? Text(Image(systemName: "shippingbox.fill")) + Text(" Colis envoyé")
                      : Appli.estRappelEnvoi(c.apercu) ? Text(Image(systemName: "shippingbox")) + Text(" Colis à envoyer")
                      : Text(Messagerie.enGras(c.apercu.isEmpty ? (c.details.last ?? "") : c.apercu, nom: c.acheteur))).font(.callout)
-                        .foregroundStyle(c.nonLu ? Color.primary : Color.rrDoux).lineLimit(1)
+                        .foregroundStyle(c.nonLu ? Color.rrTexteFort : Color.rrDoux).lineLimit(1)
                     // Avis sur l'offre : accepter, contre-proposition ou refuser (rien ne part sans ton clic).
                     if let a = avis, a.enAttente {
                         Label(a.titre, systemImage: a.symbole).font(.caption2.weight(.bold)).foregroundStyle(a.couleur)
@@ -534,7 +534,7 @@ struct MessagesFiche: View {
             VStack(alignment: moi ? .trailing : .leading, spacing: 3) {
                 Text(msg.texte.replacingOccurrences(of: " €", with: "\u{00A0}€")).textSelection(.enabled).font(.system(size: 13.5))
                     .padding(.horizontal, 14).padding(.vertical, 9)
-                    .foregroundStyle(moi ? Color.white : Color.primary)
+                    .foregroundStyle(moi ? Color.white : Color.rrTexteFort)
                     .background {
                         if moi {
                             RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color.rrAccentFond)
