@@ -106,9 +106,11 @@ final class Clavier {
             return
         }
         guard r.indices.contains(y + dy) else { return }
-        // Une dernière rangée incomplète est centrée : on va à la carte la plus proche en dessous ou au-dessus.
-        let autre = r[y + dy], centre = Double(x) - Double(r[y].count - 1) / 2 + Double(autre.count - 1) / 2
-        m.curseur = autre[min(max(Int(centre.rounded(.down)), 0), autre.count - 1)]
+        // Chaque rangée va d'un bord à l'autre, sauf un petit groupe, calé à gauche avec des cartes de taille normale :
+        // on va à la carte placée juste en dessous ou au-dessus du milieu de la carte choisie.
+        func places(_ l: [String]) -> Double { Double(l.count * 2 <= m.colonnes ? m.colonnes : l.count) }
+        let autre = r[y + dy], milieu = (Double(x) + 0.5) / places(r[y])
+        m.curseur = autre[min(max(Int(milieu * places(autre)), 0), autre.count - 1)]
     }
 
     // MARK: Actions des menus
