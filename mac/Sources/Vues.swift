@@ -398,11 +398,11 @@ struct Accueil: View {
         .onChange(of: appli.choix != nil) { c in if c { appli.selection = nil; if filtre != nil, filtre != "en_vente" { filtre = nil } } }
         .environment(\.basculerBarre, { withAnimation(.spring(response: 0.35, dampingFraction: 0.9)) { appli.barreCachee.toggle() } })
         .background(FondPage().ignoresSafeArea())
-        .sheet(isPresented: $appli.nouveauOuvert) { Nouveau(appli: appli) }
-        .sheet(isPresented: $appli.cartesOuvert) { CartesPhoto(appli: appli) }
-        .sheet(item: $appli.depot) { d in FeuilleDepot(appli: appli, depot: d) }
-        .sheet(item: $appli.gestion) { g in FeuilleGestion(appli: appli, gestion: g) }
-        .sheet(isPresented: $appli.choixDepot) { ChoixDepot(appli: appli) }
+        .sheet(isPresented: $appli.nouveauOuvert) { Nouveau(appli: appli).fondFeuille() }
+        .sheet(isPresented: $appli.cartesOuvert) { CartesPhoto(appli: appli).fondFeuille() }
+        .sheet(item: $appli.depot) { d in FeuilleDepot(appli: appli, depot: d).fondFeuille() }
+        .sheet(item: $appli.gestion) { g in FeuilleGestion(appli: appli, gestion: g).fondFeuille() }
+        .sheet(isPresented: $appli.choixDepot) { ChoixDepot(appli: appli).fondFeuille() }
         .onChange(of: appli.compteOuvert) { o in if o { aller("@compte"); appli.compteOuvert = false } }
         .onAppear { if let p = appli.page { filtre = p == "tous" ? nil : Libelles.statuts.contains { $0.0 == p } ? p : "@" + p } }
     }
@@ -487,6 +487,8 @@ struct Niveau {
 }
 
 extension Color {
+    /// Derrière une icône blanche posée sur une photo : prune foncé, jamais de gris.
+    static let rrVoile = Color(nsColor: NSColor(hex: 0x1F1238)).opacity(0.62)
     /// Couleur du statut du membre : orange (Découverte), menthe (Vendeur), or (Collectionneur), bleu ciel (Pass), avec du texte prune dessus.
     static func statut(_ id: String) -> Color {
         switch id {
@@ -496,6 +498,11 @@ extension Color {
         default: return Color(nsColor: NSColor(hex: 0xFF7F45))   // Découverte : orange, jamais de gris
         }
     }
+}
+
+extension View {
+    /// Fond d'une feuille : celui de la page (celui du système virait au vert olive en sombre selon le fond d'écran).
+    func fondFeuille() -> some View { tint(Color.rrAccent).background(Color.rrFond.ignoresSafeArea()) }
 }
 
 struct Avatar: View {
@@ -529,7 +536,13 @@ struct Vignette: View {
         Rectangle().fill(LinearGradient(colors: [Color.rrAccent.opacity(0.12), Color.rrAccent.opacity(0.07)], startPoint: .topLeading, endPoint: .bottomTrailing))
         .overlay {
             if let i = image { Image(nsImage: i).resizable().interpolation(.medium).scaledToFill() }
-            else { Image(systemName: Libelles.symboleCategorie(article.categorie)).font(.system(size: 38, weight: .light)).foregroundStyle(Color.rrAccent) }
+            else {
+                // L'icône suit la taille de la case : elle ne touche jamais les bords d'une miniature.
+                GeometryReader { g in
+                    Image(systemName: Libelles.symboleCategorie(article.categorie)).font(.system(size: min(38, min(g.size.width, g.size.height) * 0.4), weight: .light))
+                        .foregroundStyle(Color.rrAccent).frame(width: g.size.width, height: g.size.height)
+                }
+            }
         }
         .clipped()
         .task(id: Vignette.url(article, photo)?.absoluteString ?? "") {
@@ -567,6 +580,8 @@ struct Fiche: View {
     @State private var lienSaisi = ""
     /// Suivi des conversations de l'article (la fiche n'observe pas la messagerie) : la mise en page en dépend.
     @State private var aConversations = false
+    /// Conversations de l'article pas encore lues : leur nombre est sur l'onglet « Messages ».
+    @State private var nonLus = 0
     /// Fenêtre trop petite pour tout montrer : la fiche se range en onglets au lieu de défiler.
     private enum Onglet: String { case prix = "Prix", vendre = "Vente", evolution = "Évolution", article = "Détails", annonce = "Annonce", cote = "Cote", messages = "Messages", photos = "Photos" }
     @State private var onglet: Onglet = .vendre
@@ -684,7 +699,7 @@ struct Fiche: View {
         VStack(spacing: 0) {
             bandeau
             // Un seul conseil à la fois, le plus utile, calculé sur la fiche enregistrée.
-            if !enCours, let c = appli.parId(article.id).flatMap({ appli.conseils(pour: $0).first }) {
+            if !enCours, let c = appli.parId(article.id).flatMap(appli.conseilFiche) {
                 BandeConseil(appli: appli, conseil: c).padding(.horizontal, 28).padding(.top, 14)
             }
             // Toujours la même place pour chaque chose : les photos à gauche, un onglet à la fois au milieu,
@@ -744,9 +759,9 @@ struct Fiche: View {
         .onChange(of: article.prixDemande) { [ancien = article.prixDemande] nouveau in
             if article != original { accorderTexte(ancien: ancien, nouveau: nouveau) }
         }
-        .onAppear { aConversations = conversationsMaintenant }
+        .onAppear { aConversations = conversationsMaintenant; nonLus = nonLusMaintenant; if nonLus > 0 { onglet = .messages } }
         .onReceive(appli.messagerie.objectWillChange) { _ in
-            DispatchQueue.main.async { let v = conversationsMaintenant; if v != aConversations { aConversations = v } }
+            DispatchQueue.main.async { let v = conversationsMaintenant; if v != aConversations { aConversations = v }; let n = nonLusMaintenant; if n != nonLus { nonLus = n } }
         }
         // Annonce vide : l'IA la rédige tout de suite (il reste à enregistrer).
         .task(id: article.id) { await rediger(forcer: false) }
@@ -775,9 +790,14 @@ struct Fiche: View {
             }
             Spacer(minLength: 8)
             prixEntete.fixedSize()
-            Button { Task { await enregistrer() } } label: { Label(aEnregistrer ? "Enregistrer" : "Enregistré", systemImage: aEnregistrer ? "square.and.arrow.down" : "checkmark") }
-                .boutonVerre(principal: aEnregistrer).keyboardShortcut("s").disabled(enCours || !aEnregistrer).fixedSize()
-                .help(aEnregistrer ? "Enregistrer les modifications (⌘↩ ou ⌘S, depuis n'importe quel champ)" : "Tout est déjà enregistré : modifie un champ pour réactiver le bouton")
+            // Rien à enregistrer : un simple mot. Le bouton orange n'arrive que s'il sert.
+            if aEnregistrer {
+                Button { Task { await enregistrer() } } label: { Label("Enregistrer", systemImage: "square.and.arrow.down") }
+                    .boutonVerre(principal: true).keyboardShortcut("s").disabled(enCours).fixedSize()
+                    .help("Enregistrer les modifications (⌘↩ ou ⌘S, depuis n'importe quel champ)")
+            } else {
+                Label("Enregistré", systemImage: "checkmark").font(.callout.weight(.semibold)).foregroundStyle(Teinte.vert.vif).fixedSize()
+            }
             Menu {
                 if article.estLot {
                     Button { Task { await refaireAnnonceLot() } } label: { Label("Refaire l'annonce du lot", systemImage: "sparkles") }.disabled(enCours)
@@ -816,7 +836,7 @@ struct Fiche: View {
         let courbe = !l.contains(.evolution)
         ongletsVus.liste = l
         return VStack(alignment: .leading, spacing: 12) {
-            Pastilles(Binding(get: { choisi }, set: { onglet = $0 }), l.map { ($0, $0.rawValue) })
+            Pastilles(Binding(get: { choisi }, set: { onglet = $0 }), l.map { ($0, $0 == .messages && nonLus > 0 ? "Messages (\(nonLus))" : $0.rawValue) })
             if choisi == .messages {
                 MessagesFiche(appli: appli, m: appli.messagerie, article: article, pleineLargeur: true, basse: basse).frame(maxHeight: .infinity, alignment: .top)
             } else {
@@ -1006,7 +1026,7 @@ struct Fiche: View {
         let possible = n >= 0 && n < article.photos.count
         return Button { allerPhoto(d) } label: {
             Image(systemName: symbole).font(.system(size: 15, weight: .bold)).foregroundStyle(.white)
-                .frame(width: 34, height: 34).background(.black.opacity(0.45), in: Circle()).contentShape(Circle())
+                .frame(width: 34, height: 34).background(Color.rrVoile, in: Circle()).contentShape(Circle())
         }.auClavier().buttonStyle(.plain).opacity(possible ? 1 : 0.3).disabled(!possible).help(aide)
     }
 
@@ -1021,6 +1041,8 @@ struct Fiche: View {
         !appli.messagerie.conversationsDe(article.id).isEmpty || !appli.messagerie.ecarteesDe(article.id).isEmpty
     }
 
+    private var nonLusMaintenant: Int { appli.messagerie.conversationsDe(article.id).filter(\.nonLu).count }
+
     private var galerie: some View {
         VStack(spacing: 12) {
             Color.clear.aspectRatio(1, contentMode: .fit).overlay { Vignette(article: article, photo: photo, taille: .grande) }.clipShape(RoundedRectangle(cornerRadius: 22))
@@ -1028,7 +1050,7 @@ struct Fiche: View {
                 .overlay(alignment: .bottomTrailing) {
                     if !article.photos.isEmpty {
                         Image(systemName: "arrow.up.left.and.arrow.down.right").font(.caption.weight(.bold)).foregroundStyle(.white)
-                            .padding(7).background(.black.opacity(0.45), in: Circle()).padding(10).allowsHitTesting(false)
+                            .padding(7).background(Color.rrVoile, in: Circle()).padding(10).allowsHitTesting(false)
                     }
                 }
                 .contentShape(Rectangle())
@@ -1047,7 +1069,7 @@ struct Fiche: View {
                 .overlay(alignment: .bottomLeading) {
                     if article.photos.count > 1 {
                         Text("\(indexPhoto + 1) / \(article.photos.count)").font(.caption.weight(.semibold).monospacedDigit()).foregroundStyle(.white)
-                            .padding(.horizontal, 9).padding(.vertical, 5).background(.black.opacity(0.45), in: Capsule()).padding(10).allowsHitTesting(false)
+                            .padding(.horizontal, 9).padding(.vertical, 5).background(Color.rrVoile, in: Capsule()).padding(10).allowsHitTesting(false)
                     }
                 }
             ScrollViewReader { defile in
@@ -1695,7 +1717,7 @@ struct Nouveau: View {
                 }
                 if !message.isEmpty { Text(message).foregroundStyle(Color.rrAccent).multilineTextAlignment(.center) }
                 HStack {
-                    Button("Remplir à la main") { etape = 2 }.auClavier().buttonStyle(.link).keyboardShortcut("e").help("Sans photo (⌘E)")
+                    Button("Remplir à la main") { etape = 2 }.auClavier().buttonStyle(.plain).foregroundStyle(Color.rrAccent).keyboardShortcut("e").help("Sans photo (⌘E)")
                     Spacer()
                 }
             } else {

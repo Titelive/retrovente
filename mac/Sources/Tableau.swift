@@ -202,7 +202,7 @@ private struct Tuiles: View {
             HStack(spacing: 6) {
                 Image(systemName: symbole).font(.system(size: 12, weight: .bold)).foregroundStyle(Color.rrAccent)
                     .frame(width: 24, height: 24).background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Teinte.orange.pastel))
-                Text(nom.uppercased()).font(.system(size: 10, weight: .heavy, design: .monospaced)).tracking(1.1).foregroundStyle(Color.rrDoux)
+                Text(nom).font(.system(size: 12, weight: .semibold, design: .rounded)).foregroundStyle(Color.rrDoux)
             }
             Chiffre(texte: valeur)
             pied()
@@ -374,7 +374,7 @@ struct GraphiqueVentes: View {
         VStack(alignment: .leading, spacing: 16) {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 4) {
-                    Label("MES VENTES", systemImage: "chart.bar.xaxis").font(.system(size: 10, weight: .heavy, design: .monospaced)).tracking(1.2).foregroundStyle(Color.rrDoux)
+                    Label("Mes ventes", systemImage: "chart.bar.xaxis").font(.headline).foregroundStyle(Color.rrTexteFort)
                     HStack(alignment: .firstTextBaseline, spacing: 10) {
                         Chiffre(texte: mesure == "nb" ? "\(nbTot) vente\(nbTot > 1 ? "s" : "")" : fmt(tot))
                         if totAv > 0 && nbTot > 0 {

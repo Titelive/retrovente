@@ -325,7 +325,7 @@ struct Bilan: View {
                     HStack {
                         Text(a.titre).lineLimit(1)
                         Spacer()
-                        Text(a.dateVente).font(.caption.monospacedDigit()).foregroundStyle(Color.rrDoux)
+                        Text(dateCourte(a.dateVente)).font(.caption.monospacedDigit()).foregroundStyle(Color.rrDoux)
                         Text(Libelles.prix(a.prixVente)).font(.callout.weight(.bold).monospacedDigit()).foregroundStyle(Color.rrAccent).frame(width: 80, alignment: .trailing)
                     }
                     TraitFin()

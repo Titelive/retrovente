@@ -63,7 +63,7 @@ struct Presentation: Equatable {
         let maxi = min(Equilibre.maximum(w, mini: 200, espace: espace), max(1, plusGrand))
         for c in 1...maxi {
             let r = CGFloat(Equilibre.rangees(groupes, c))
-            let l = min(340, Equilibre.largeur(w, c, espace: espace))
+            let l = min(290, Equilibre.largeur(w, c, espace: espace))
             let photo = min(l, (h - titres - (r - 1) * espace) / r - texte)
             guard photo >= 130 else { continue }
             // Photo presque carrée, peu de places vides, et la largeur bien remplie.
@@ -107,8 +107,9 @@ struct AccueilExplorer: View {
         let e = Presentation.espace
         let p = Presentation.choisir([n], enTetes: false, w, h, texte: 126)
         if !p.compacte { return (p, n) }
-        let c = n <= Equilibre.maximum(w, mini: 292, espace: e) ? max(1, n) : Equilibre.colonnes(n, w, mini: 292, espace: e)
-        let rangees = max(1, Int((h + e) / (Presentation.hauteurCompacte + e)))
+        let m = Equilibre.maximum(w, mini: 292, espace: e), rangees = max(1, Int((h + e) / (Presentation.hauteurCompacte + e)))
+        // Tout ne tient pas : des rangées pleines, le plus de colonnes possible. Sinon, la grille la plus équilibrée.
+        let c = n > rangees * m ? m : Equilibre.colonnes(n, w, mini: 292, espace: e)
         return (Presentation(compacte: true, colonnes: c, largeur: Equilibre.largeur(w, c, espace: e), photo: 0), min(n, rangees * c))
     }
 

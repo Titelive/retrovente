@@ -80,6 +80,14 @@ extension Appli {
         }.filter { !estEcarte($0) }
     }
 
+    /// Le conseil en haut de la fiche : pas ceux que « Où c'est en vente » propose déjà juste dessous.
+    func conseilFiche(_ a: Article) -> Conseil? {
+        conseils(pour: a).first { c in
+            if case .regle(let r) = c.action { return ![.deposer, .redeposer, .ebay].contains(r.genre) }
+            return true
+        }
+    }
+
     /// Tous les conseils du moment, pour l'Accueil : un seul par article, les plus pressés devant.
     var conseilsDuJour: [Conseil] {
         var l: [Conseil] = []
@@ -178,7 +186,7 @@ struct BandeConseil: View {
 #if os(macOS)
 /// Un conseil sur l'Accueil : l'article, quoi faire, pourquoi, et le bouton.
 struct CarteConseil: View {
-    static let hauteur: CGFloat = 132
+    static let hauteur: CGFloat = 138
     @ObservedObject var appli: Appli
     let conseil: Conseil
     private var lots: Binding<Bool> {
@@ -193,15 +201,13 @@ struct CarteConseil: View {
             }
             .frame(width: 52, height: 52).clipShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
             VStack(alignment: .leading, spacing: 3) {
+                if let a { Text(a.titre).font(.system(size: 12, weight: .semibold)).foregroundStyle(Color.rrAccent).lineLimit(1).padding(.trailing, 18) }
                 HStack(spacing: 4) {
                     Text(conseil.titre).font(.system(size: 14.5, weight: .bold, design: .rounded)).foregroundStyle(Color.rrTexteFort).lineLimit(1).minimumScaleFactor(0.85)
-                    Spacer(minLength: 0)
-                    if conseil.ecartable { CroixConseil { appli.ecarter(conseil) }.padding(.vertical, -4).padding(.trailing, -6) }
                 }
                 Text(.init(conseil.raison)).font(.system(size: 12.5)).foregroundStyle(Color.rrDoux).lineLimit(2).help(conseil.raison.replacingOccurrences(of: "**", with: ""))
                 Spacer(minLength: 0)
                 HStack(spacing: 8) {
-                    if let a { Text(a.titre).font(.caption.weight(.semibold)).foregroundStyle(Color.rrTexteFort).lineLimit(1) }
                     Spacer(minLength: 0)
                     Button(conseil.bouton) { appli.suivre(conseil) }.boutonVerre().fixedSize()
                         .popover(isPresented: lots, arrowEdge: .bottom) {
@@ -211,6 +217,7 @@ struct CarteConseil: View {
             }
         }
         .padding(14).frame(maxWidth: .infinity).frame(height: Self.hauteur).fondCarte()
+        .overlay(alignment: .topTrailing) { if conseil.ecartable { CroixConseil { appli.ecarter(conseil) }.padding(6) } }
         .contentShape(RoundedRectangle(cornerRadius: Carte.arrondi))
         .onTapGesture { if let a { appli.selection = a.id } }
     }

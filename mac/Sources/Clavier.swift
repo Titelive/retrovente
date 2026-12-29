@@ -169,7 +169,7 @@ final class Clavier {
     }
     /// Le conseil de la fiche ouverte (ou de l'article choisi), sinon le premier de l'Accueil.
     private var conseilAffiche: Conseil? {
-        if let a = cible { return m.conseils(pour: a).first }
+        if let a = cible { return m.conseilFiche(a) }
         return m.rubrique == "@accueil" && m.selection == nil ? m.conseilsDuJour.first : nil
     }
     private var conversationOuverte: Bool {

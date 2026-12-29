@@ -350,7 +350,7 @@ struct Grille: View {
         else {
             let gs = appli.grouper(articles), enTetes = !appli.groupe.isEmpty
             let haut: CGFloat = 8, bas: CGFloat = appli.choix != nil ? 110 : 22
-            let texte: CGFloat = articles.contains { $0.vendu } ? 146 : 126
+            let texte: CGFloat = 126
             let p = Presentation.choisir(gs.map(\.articles.count), enTetes: enTetes, t.width - 2 * marge, t.height - haut - bas, texte: texte)
             let _ = appli.noterRangees(gs.map(\.articles), appli.affichage == "liste" ? 1 : p.colonnes)
             ScrollViewReader { defile in
@@ -378,22 +378,30 @@ struct Grille: View {
 
     /// Trier, Grouper, la présentation, Composer un lot (en-tête du Mac, bande qui défile sur iPhone), et Actualiser sur iPhone.
     @ViewBuilder private var commandes: some View {
-        // Trier, Grouper et la présentation (tuiles ou liste) : trois commandes bien visibles, comme sur le site.
+        #if os(macOS)
+        // Mac : trier et grouper dans un seul menu.
+        Menu {
+            Picker("Trier", selection: $appli.tri) { ForEach(Appli.tris, id: \.0) { Text($0.1).tag($0.0) } }.pickerStyle(.inline)
+            Picker("Grouper", selection: $appli.groupe) { ForEach(Appli.groupements, id: \.0) { Text($0.1).tag($0.0) } }.pickerStyle(.inline)
+        } label: { Text("Trier") }
+        .menuStyle(.button).buttonStyle(BoutonDiscret()).fixedSize().help("Trier ou grouper les articles (⌥⌘T : tri suivant)")
+        #else
         Menu {
             Picker("Trier", selection: $appli.tri) {
                 ForEach(Appli.tris, id: \.0) { Text($0.1).tag($0.0) }
             }.pickerStyle(.inline)
-        } label: { commande("Trier", "arrow.up.arrow.down") }
+        } label: { Label("Trier", systemImage: "arrow.up.arrow.down") }
         .menuStyle(.button).buttonStyle(BoutonDiscret()).fixedSize().help("Trier les articles (⌥⌘T : tri suivant)")
         Menu {
             Picker("Grouper", selection: $appli.groupe) {
                 ForEach(Appli.groupements, id: \.0) { Text($0.1).tag($0.0) }
             }.pickerStyle(.inline)
-        } label: { commande(appli.groupe.isEmpty ? "Grouper" : "Groupés", "square.stack.3d.up") }
+        } label: { Label(appli.groupe.isEmpty ? "Grouper" : "Groupés", systemImage: "square.stack.3d.up") }
         .menuStyle(.button).buttonStyle(BoutonDiscret()).fixedSize().help("Grouper les articles par support, catégorie, statut ou rareté")
+        #endif
         Pastilles($appli.affichage, symboles: [("tuiles", "square.grid.2x2", "En tuiles"), ("liste", "list.bullet", "En liste")])
         #if os(macOS)
-        Button { appli.commencerChoix() } label: { commande("Composer un lot", "shippingbox") }.boutonVerre().disabled(appli.choix != nil).help("Composer un lot (⌘L)")
+        Button { appli.commencerChoix() } label: { Text("Composer un lot") }.boutonVerre().disabled(appli.choix != nil).help("Composer un lot (⌘L)")
         #else
         if !(filtre == nil || filtre == "en_vente") || appli.articles.filter({ appli.libre($0) && $0.statut != "retire" }).count < 2 {
             Button { appli.commencerChoix() } label: { Label("Composer un lot", systemImage: "shippingbox") }.boutonVerre().disabled(appli.choix != nil)
@@ -408,14 +416,6 @@ struct Grille: View {
     }
 
     private func carte(_ a: Article) -> some View { appli.carte(a) }
-    /// Mac : l'icône seule, le nom est dans la bulle d'aide (un seul bouton écrit par écran : l'action principale). iPhone : le nom aussi.
-    @ViewBuilder private func commande(_ nom: String, _ symbole: String) -> some View {
-        #if os(macOS)
-        Image(systemName: symbole).frame(height: 16).accessibilityLabel(nom)
-        #else
-        Label(nom, systemImage: symbole)
-        #endif
-    }
     @ViewBuilder private func enteteGroupe(_ g: GroupeArticles) -> some View {
         if !g.nom.isEmpty {
             let tot = g.articles.reduce(0) { $0 + ($1.prixAffiche ?? 0) }
@@ -515,7 +515,7 @@ struct CarteArticle: View {
                     Spacer(minLength: 0)
                     if choix != nil, !article.estLot {
                         Image(systemName: choisi ? "checkmark.circle.fill" : "circle").font(.system(size: 17, weight: .semibold)).foregroundStyle(Color.rrAccent)
-                    } else if article.estLot { PastilleLot(n: nbMembres) }
+                    } else if article.estLot { Image(systemName: "shippingbox").font(.system(size: 11, weight: .semibold)).foregroundStyle(Color.rrAccent).accessibilityLabel("Lot de \(nbMembres)") }
                 }
                 HStack(spacing: 6) {
                     PrixEnPlace(appli: appli, article: article, actif: choix == nil, taille: 15)
@@ -541,7 +541,7 @@ struct CarteArticle: View {
                     Spacer(minLength: 0)
                     if choix != nil, !article.estLot {
                         Image(systemName: choisi ? "checkmark.circle.fill" : "circle").font(.system(size: 18, weight: .semibold)).foregroundStyle(Color.rrAccent)
-                    } else if article.estLot { PastilleLot(n: nbMembres) }
+                    }
                 }
                 HStack(spacing: 8) {
                     Text(sousTitre.isEmpty ? " " : sousTitre).font(.caption).foregroundStyle(Color.rrDoux).lineLimit(1).truncationMode(.tail)
@@ -603,13 +603,14 @@ struct CarteArticle: View {
             Text(article.titre).font(.system(size: 14, weight: .bold, design: .rounded)).lineLimit(2, reservesSpace: true)
             // Une seule ligne (sous-titre, puis vues et favoris à droite) : toutes les cartes gardent la même mise en page.
             HStack(spacing: 8) {
-                Text(sousTitre.isEmpty ? " " : sousTitre).font(.caption).foregroundStyle(Color.rrDoux).lineLimit(1).truncationMode(.tail)
+                if let c = colis {   // vendu : où en est le colis compte plus que la console
+                    Label(c, systemImage: article.livreLe.isEmpty ? "shippingbox" : "checkmark.circle").font(.caption.weight(.medium))
+                        .foregroundStyle(article.livreLe.isEmpty ? Color.rrDoux : Libelles.couleursStatut("recu").texte).lineLimit(1)
+                } else {
+                    Text(sousTitre.isEmpty ? " " : sousTitre).font(.caption).foregroundStyle(Color.rrDoux).lineLimit(1).truncationMode(.tail)
+                }
                 Spacer(minLength: 0)
-                StatsCarte(article: article).lineLimit(1).fixedSize()
-            }
-            if let c = colis {
-                Label(c, systemImage: article.livreLe.isEmpty ? "shippingbox" : "checkmark.circle").font(.caption.weight(.medium))
-                    .foregroundStyle(article.livreLe.isEmpty ? Color.rrDoux : Libelles.couleursStatut("recu").texte).lineLimit(1)
+                if !article.vendu { StatsCarte(article: article).lineLimit(1).fixedSize() }
             }
             HStack(alignment: .center, spacing: 6) {
                 HStack(alignment: .firstTextBaseline, spacing: 5) {

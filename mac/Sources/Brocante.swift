@@ -34,7 +34,7 @@ struct BoutonDiscret: ButtonStyle {
         @Environment(\.colorScheme) private var mode
         /// Verre clair en mode clair ; en sombre, verre violet (neutre, il virait au gris foncé).
         private var teinte: Color {
-            mode == .dark ? Color(nsColor: NSColor(hex: 0x6B4BC4)).opacity(appui ? 0.85 : survol ? 0.7 : 0.5)
+            mode == .dark ? Color(nsColor: NSColor(hex: 0x6B4BC4)).opacity(appui ? 0.55 : survol ? 0.4 : 0.22)
                 : Color.rrTexteFort.opacity(appui ? 0.14 : survol ? 0.08 : 0)
         }
         func body(content: Content) -> some View {
