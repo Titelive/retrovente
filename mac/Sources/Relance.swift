@@ -200,6 +200,29 @@ extension ReglesBaisse {
     }
 }
 
+/// Un réglage chiffré : le texte à gauche, « − valeur + » aligné à droite. Celui du système est gris et suit la fin du texte.
+struct LigneReglage: View {
+    let titre: LocalizedStringKey, unite: String
+    @Binding var valeur: Int
+    let bornes: ClosedRange<Int>
+    var pas = 1
+    private func borner(_ v: Int) -> Int { min(bornes.upperBound, max(bornes.lowerBound, v)) }
+    var body: some View {
+        HStack(spacing: 6) {
+            Text(titre).foregroundStyle(Color.rrTexteFort).fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 8)
+            Button { valeur = borner(valeur - pas) } label: { Image(systemName: "minus").frame(width: 12, height: 14) }
+                .boutonVerre().disabled(valeur <= bornes.lowerBound).accessibilityLabel("Moins")
+            // Le nombre se tape aussi ; hors limites, il y revient une fois le champ quitté.
+            ChampNombre(valeur: Binding(get: { Double(valeur) }, set: { if let v = $0, v < 1000 { valeur = Int(v) } }), saisie: { if !$0 { valeur = borner(valeur) } })
+                .textFieldStyle(StyleChamp()).multilineTextAlignment(.center).frame(width: 52)
+            Text(unite).foregroundStyle(Color.rrDoux).frame(width: 36, alignment: .leading)
+            Button { valeur = borner(valeur + pas) } label: { Image(systemName: "plus").frame(width: 12, height: 14) }
+                .boutonVerre().disabled(valeur >= bornes.upperBound).accessibilityLabel("Plus")
+        }
+    }
+}
+
 /// Réglages des baisses conseillées (Mon compte > Vendeur) : enregistrés tout de suite.
 struct ReglagesBaisse: View {
     private static let depart = ReglesBaisse()
@@ -211,9 +234,9 @@ struct ReglagesBaisse: View {
         VStack(alignment: .leading, spacing: 10) {
             Label { Text("Baisses conseillées").font(.headline) } icon: { Image(systemName: "arrow.down.right.circle").foregroundStyle(Color.rrIcone) }
             Text("Quand un article **ne part pas**, l'app te conseille de baisser un peu son prix. **Rien ne change sans ton clic.**").explication()
-            Stepper(value: $jours, in: ReglesBaisse.bornesJours) { Text("Après **\(jours) jours** en vente, puis tous les **\(jours) jours**") }
-            Stepper(value: $pourcent, in: ReglesBaisse.bornesPourcent) { Text("Baisser d'environ **\(pourcent) %**") }
-            Stepper(value: $plancher, in: ReglesBaisse.bornesPlancher, step: 5) { Text("Jamais sous **\(plancher) %** de la cote") }
+            LigneReglage(titre: "**Délai** avant de baisser, et entre deux baisses", unite: "jours", valeur: $jours, bornes: ReglesBaisse.bornesJours)
+            LigneReglage(titre: "**Baisse** proposée", unite: "%", valeur: $pourcent, bornes: ReglesBaisse.bornesPourcent)
+            LigneReglage(titre: "**Minimum**, en part de la cote", unite: "%", valeur: $plancher, bornes: ReglesBaisse.bornesPlancher, pas: 5)
             if ReglesBaisse(jours: jours, pourcent: pourcent, plancher: plancher) != Self.depart {
                 Button("Remettre les valeurs de départ") { jours = Self.depart.jours; pourcent = Self.depart.pourcent; plancher = Self.depart.plancher }.boutonVerre()
             }
