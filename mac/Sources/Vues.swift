@@ -703,7 +703,9 @@ struct Fiche: View {
     private var prixBaisse: Bool { if let p = article.prixDemande, let o = original?.prixDemande { return p >= 1 && p < o }; return false }
     private func proposerRelance(_ prix: Double? = nil) {
         guard peutRelancer, let o = original?.prixDemande else { return }
-        guard let p = prix ?? (prixBaisse ? article.prixDemande : ReglesConseils.prixRelance(o, conseille: article.cote?.conseille, rapide: article.cote?.rapide)) else { return }
+        // Le même prix que le conseil de baisse affiché, s'il y en a un.
+        let conseille = appli.conseils(pour: original ?? article).compactMap { $0.relance?.prix }.first { $0 < o }
+        guard let p = prix ?? (prixBaisse ? article.prixDemande : conseille ?? ReglesConseils.prixRelance(o, conseille: article.cote?.conseille, rapide: article.cote?.rapide)) else { return }
         relance = PrixRelance(prix: p)
     }
     /// Enregistre le reste de la fiche avec le prix actuel ; le nouveau n'est enregistré qu'une fois l'annonce supprimée,
