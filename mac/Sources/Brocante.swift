@@ -34,7 +34,7 @@ struct BoutonDiscret: ButtonStyle {
         @Environment(\.colorScheme) private var mode
         /// Verre clair en mode clair ; en sombre, verre violet (neutre, il virait au gris foncé).
         private var teinte: Color {
-            mode == .dark ? Color(nsColor: NSColor(hex: 0x6B4BC4)).opacity(appui ? 0.85 : survol ? 0.7 : 0.5)
+            mode == .dark ? Color(nsColor: NSColor(hex: 0x6B4BC4)).opacity(appui ? 0.55 : survol ? 0.4 : 0.22)
                 : Color.rrTexteFort.opacity(appui ? 0.14 : survol ? 0.08 : 0)
         }
         func body(content: Content) -> some View {
@@ -72,8 +72,8 @@ struct StyleChamp: TextFieldStyle {
 
 // MARK: Sélecteur en pastilles
 
-/// Sélecteur à la place du contrôle segmenté gris : l'option choisie en pastille violette (lavande en sombre),
-/// les autres en texte prune, le tout dans une capsule lavande. Pas d'orange : il reste à l'action principale.
+/// Sélecteur à la place du contrôle segmenté gris : l'option choisie sur une pastille blanche, en orange,
+/// les autres en texte prune, le tout dans une capsule crème.
 struct Pastilles<Valeur: Hashable>: View {
     @Binding var selection: Valeur
     let options: [(valeur: Valeur, titre: String?, symbole: String?, aide: String?)]
@@ -97,10 +97,13 @@ struct Pastilles<Valeur: Hashable>: View {
                         if let s = o.symbole { Image(systemName: s).font(.system(size: 12, weight: .bold)) }
                         else { Text(o.titre ?? "").font(.system(size: 12, weight: .bold, design: .rounded)) }
                     }
-                    .foregroundStyle(choisi ? Teinte.surVif : Color.rrTexteFort)
+                    .foregroundStyle(choisi ? Teinte.orange.vif : Color.rrTexteFort)
                     .padding(.horizontal, o.symbole == nil ? 11 : 9).padding(.vertical, 5)
                     .background {
-                        if choisi { Capsule().fill(Teinte.violet.vif).matchedGeometryEffect(id: "choix", in: espace) }
+                        if choisi {
+                            Capsule().fill(Color.rrCarte).shadow(color: Color.rrOmbre.opacity(0.14), radius: 3, y: 1)
+                                .matchedGeometryEffect(id: "choix", in: espace)
+                        }
                     }
                     .contentShape(Capsule())
                 }
@@ -110,8 +113,8 @@ struct Pastilles<Valeur: Hashable>: View {
             }
         }
         .padding(3)
-        .background(Capsule().fill(Teinte.violet.pastel.opacity(0.55)))
-        .overlay(Capsule().strokeBorder(Teinte.violet.pastel, lineWidth: 1))
+        .background(Capsule().fill(Color.rrDyn(0xFFEBD8, 0x120C22)))
+        .overlay(Capsule().strokeBorder(Color.rrTrait, lineWidth: 1))
         .fixedSize()
     }
 }
@@ -187,10 +190,10 @@ struct InterrupteurCouleur: ToggleStyle {
         Button { withAnimation(.spring(response: 0.25, dampingFraction: 0.85)) { c.isOn.toggle() } } label: {
             HStack(spacing: 12) {
                 c.label.multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
-                Capsule().fill(c.isOn ? Teinte.violet.vif : Teinte.violet.pastel)
-                    .overlay(Capsule().strokeBorder(Teinte.violet.vif.opacity(c.isOn ? 0 : 0.55), lineWidth: 1))
+                Capsule().fill(c.isOn ? Teinte.orange.vif : Teinte.orange.pastel)
+                    .overlay(Capsule().strokeBorder(Teinte.orange.vif.opacity(c.isOn ? 0 : 0.55), lineWidth: 1))
                     .overlay(alignment: c.isOn ? .trailing : .leading) {
-                        Circle().fill(c.isOn ? Teinte.surVif : Teinte.violet.vif).frame(width: 16, height: 16).padding(3)
+                        Circle().fill(c.isOn ? Teinte.surVif : Teinte.orange.vif).frame(width: 16, height: 16).padding(3)
                     }
                     .frame(width: 40, height: 22)
             }.contentShape(Rectangle())

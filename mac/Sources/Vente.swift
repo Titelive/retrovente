@@ -12,18 +12,17 @@ enum Plateforme: String, CaseIterable {
     case lbc, ebay
     var nom: String { self == .lbc ? "Le Bon Coin" : "eBay" }
     var court: String { self == .lbc ? "LBC" : "eBay" }
-    var couleur: Color { Color(nsColor: NSColor(hex: self == .lbc ? 0xEC5A13 : 0x0064D2)) }
 }
 
-/// Pastille « LBC » ou « eBay », aux couleurs du site.
+/// Pastille « LBC » ou « eBay », la même pour les deux sites : c'est le nom qui les distingue.
 struct PastillePlateforme: View {
     let p: Plateforme
     var contour = false
     var body: some View {
-        Text(p.court).font(.system(size: 10, weight: .heavy)).foregroundStyle(.white)
+        Text(p.court).font(.system(size: 10, weight: .heavy)).foregroundStyle(Color.rrTexteFort)
             .padding(.horizontal, 7).padding(.vertical, 4)
-            .background(p.couleur, in: RoundedRectangle(cornerRadius: 6))
-            .overlay(RoundedRectangle(cornerRadius: 6).stroke(.white.opacity(contour ? 0.9 : 0), lineWidth: 1.5))
+            .background(contour ? Color.rrCarte : Color.rrTrait.opacity(0.6), in: RoundedRectangle(cornerRadius: 6))
+            .overlay(RoundedRectangle(cornerRadius: 6).stroke(Color.rrTrait, lineWidth: contour ? 1 : 0))
             .fixedSize()
     }
 }
@@ -52,9 +51,9 @@ enum EtatVente {
     var couleurs: (fond: Color, texte: Color) {
         switch self {
         case .enLigne: return Libelles.couleursStatut("en_vente")
-        case .validation, .plusEnLigne: return (Color.rrAlerte.opacity(0.16), Color.rrDyn(0x8A4A00, 0xFFC07A))
+        case .validation, .plusEnLigne: return (Teinte.jaune.pastel, Teinte.jaune.vif)
         case .pasEncore: return (Color.rrTrait, Color.rrDoux)
-        case .vendu: return (Color.rrAccent.opacity(0.14), Color.rrAccent)
+        case .vendu: return (Teinte.orange.pastel, Teinte.orange.vif)
         }
     }
 }
@@ -87,15 +86,15 @@ extension View {
     func fondCarte(_ arrondi: CGFloat = Carte.arrondi) -> some View {
         self
             .background(RoundedRectangle(cornerRadius: arrondi, style: .continuous).fill(Color.rrCarte)
-                .shadow(color: Color.rrOmbre.opacity(0.07), radius: 10, y: 3))
+                .shadow(color: Color.rrOmbre.opacity(0.07), radius: 8, y: 2))
             .overlay(RoundedRectangle(cornerRadius: arrondi, style: .continuous).strokeBorder(Color.rrTrait, lineWidth: 1))
     }
-    /// Carte de couleur (chiffres, trophées gagnés) : pastel franc, un peu plus léger vers le bas.
+    /// Carte mise en avant (trophée gagné, idée de lot) : un pastel uni, sans dégradé.
     func fondTeinte(_ teinte: Teinte, _ arrondi: CGFloat = Carte.arrondi) -> some View {
         self
-            .background(LinearGradient(colors: [teinte.pastel, teinte.pastel.opacity(0.6)], startPoint: .topLeading, endPoint: .bottomTrailing), in: RoundedRectangle(cornerRadius: arrondi, style: .continuous))
+            .background(teinte.pastel.opacity(0.7), in: RoundedRectangle(cornerRadius: arrondi, style: .continuous))
             .background(RoundedRectangle(cornerRadius: arrondi, style: .continuous).fill(Color.rrCarte)
-                .shadow(color: Color.rrOmbre.opacity(0.10), radius: 10, y: 4))
+                .shadow(color: Color.rrOmbre.opacity(0.07), radius: 8, y: 2))
             .overlay(RoundedRectangle(cornerRadius: arrondi, style: .continuous).strokeBorder(teinte.vif.opacity(0.22), lineWidth: 1))
     }
 }
@@ -126,11 +125,10 @@ func carteFiche<C: View>(_ titre: String, _ symbole: String, etire: Bool = false
     carteFiche(titre, symbole, etire: etire, droite: { EmptyView() }, contenu)
 }
 
-/// Tuile d'un site dans « Où c'est en vente » : pastille, nom, état, menu ; puis le contenu propre au site.
+/// Tuile d'un site dans « Où c'est en vente » : nom, état, menu ; puis le contenu propre au site.
 func tuileVente<M: View, C: View>(_ p: Plateforme, etat: EtatVente, @ViewBuilder menu: () -> M, @ViewBuilder _ contenu: () -> C) -> some View {
     VStack(alignment: .leading, spacing: 10) {
         HStack(spacing: 8) {
-            PastillePlateforme(p: p)
             Text(p.nom).font(.system(size: 15, weight: .bold, design: .rounded))
             PastilleEtat(etat: etat)
             Spacer(minLength: 0)
@@ -141,8 +139,8 @@ func tuileVente<M: View, C: View>(_ p: Plateforme, etat: EtatVente, @ViewBuilder
     }
     .padding(12)
     .frame(maxWidth: .infinity, alignment: .leading)
-    .background(p.couleur.opacity(0.06), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-    .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(p.couleur.opacity(0.25), lineWidth: 1))
+    .background(Color.rrFond, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+    .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Color.rrTrait, lineWidth: 1))
 }
 
 /// Boutons d'une tuile ou d'une carte, alignés à droite.

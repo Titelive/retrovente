@@ -128,7 +128,7 @@ struct ChoixDepot: View {
                 }.frame(maxHeight: 380)
             }
             HStack {
-                Button("Ouvrir le dépôt Le Bon Coin") { appli.choixDepot = false; appli.fenetre?.allerSurLeSite(.deposer) }.auClavier().buttonStyle(.link)
+                Button("Ouvrir le dépôt Le Bon Coin") { appli.choixDepot = false; appli.fenetre?.allerSurLeSite(.deposer) }.auClavier().buttonStyle(.plain).foregroundStyle(Color.rrAccent)
                     .help("Pour déposer à la main un objet qui n'a pas de fiche")
                 Spacer()
                 Button("Fermer") { appli.choixDepot = false }.keyboardShortcut(.cancelAction).boutonVerre()

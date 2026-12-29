@@ -471,6 +471,11 @@ struct MessagesFiche: View {
         let nom = acheteurOuvert.isEmpty ? "Conversation" : acheteurOuvert
         let prix = m.fil.annonce.first { $0.range(of: #"\d\s?€"#, options: .regularExpression) != nil }
         return HStack(spacing: 12) {
+            // Fenêtre basse : la liste est cachée, on dit combien d'acheteurs il y a et on y revient d'un clic.
+            if basse && liste.count > 1 {
+                Button { m.fermerConversation() } label: { Label("\(liste.count) acheteurs", systemImage: "chevron.left").font(.callout.weight(.semibold)).foregroundStyle(Color.rrAccent).contentShape(Rectangle()) }
+                    .auClavier().buttonStyle(.plain).fixedSize().help("Voir tous les acheteurs")
+            }
             AvatarAcheteur(profil: m.profil(c), initiale: initiale(c), taille: 40, vif: true)
             VStack(alignment: .leading, spacing: 1) {
                 // Note à côté du pseudo, ou dessous quand la colonne est étroite.
@@ -528,7 +533,7 @@ struct MessagesFiche: View {
                 AvatarAcheteur(profil: ouverte.flatMap { m.profil($0) }, initiale: initiale, taille: 26).opacity(suite ? 0 : 1)
             }
             VStack(alignment: moi ? .trailing : .leading, spacing: 3) {
-                Text(msg.texte).textSelection(.enabled).font(.system(size: 13.5))
+                Text(msg.texte.replacingOccurrences(of: " €", with: "\u{00A0}€")).textSelection(.enabled).font(.system(size: 13.5))
                     .padding(.horizontal, 14).padding(.vertical, 9)
                     .foregroundStyle(moi ? Color.white : Color.primary)
                     .background {

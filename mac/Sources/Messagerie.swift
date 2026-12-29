@@ -634,6 +634,7 @@ final class Messagerie: NSObject, ObservableObject, WKNavigationDelegate {
 
     /// Affichage seulement (jamais dans le message envoyé) : montants, nom de l'acheteur et mots qui décident en gras.
     static func enGras(_ t: String, nom: String) -> AttributedString {
+        let t = t.replacingOccurrences(of: " €", with: "\u{00A0}€")   // un prix ne se coupe jamais en fin de ligne
         var a = AttributedString(t)
         var motifs = [#"\d[\d  .,]*\s?€"#,
                       #"(?i)\b(offres? (déjà )?(refusée?s?|acceptée?s?|expirée?s?|reçue?s?)|nouvelle offre|contre-offre|achat immédiat|vendue?|réservée?|paiement sécurisé|remise en main propre|envoi|colis|dernier prix|prix ferme|petit geste|pas en dessous)\b"#]

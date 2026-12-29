@@ -160,7 +160,7 @@ struct AccueilTelephone: View {
         let actif = filtre == id
         return Button { withAnimation(.snappy) { filtre = id; appli.choix = nil } } label: {
             HStack(spacing: 6) {
-                Image(systemName: symbole).font(.system(size: 12, weight: .bold)).foregroundStyle(actif ? Color.white : Teinte.rubrique(id).vif)
+                Image(systemName: symbole).font(.system(size: 12, weight: .bold)).foregroundStyle(actif ? Color.white : Color.rrAccent)
                 Text(nom).font(.system(size: 14, weight: .semibold))
                 Text("\(n)").font(.system(size: 11, weight: .bold, design: .rounded).monospacedDigit()).opacity(0.8)
             }

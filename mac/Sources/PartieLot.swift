@@ -101,26 +101,18 @@ struct CartePartieLot: View {
         demande.articles.enumerated().reduce(Text("")) { t, x in
             let (i, a) = x, dispo = a.statut == "en_vente"
             let prix = dispo ? (a.valeur.map { Libelles.prix($0) } ?? "sans prix") : "plus en vente"
-            return t + Text(i > 0 ? "  ·  " : "") + Text(a.titre + " ") + Text(prix).fontWeight(.heavy).foregroundColor(dispo ? Teinte.violet.vif : Color.rrAlerte)
+            return t + Text(i > 0 ? "  ·  " : "") + Text(a.titre + " ") + Text(prix).fontWeight(.heavy).foregroundColor(dispo ? Teinte.orange.vif : Color.rrAlerte)
         }
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Label { Text("Il ne veut qu'une partie du lot").font(.callout.weight(.heavy)) } icon: { Image(systemName: "square.stack.3d.up.fill").foregroundStyle(Teinte.violet.vif) }
+            Label { Text("Il ne veut qu'une partie du lot").font(.callout.weight(.heavy)) } icon: { Image(systemName: "square.stack.3d.up.fill").foregroundStyle(Teinte.orange.vif) }
             contenu.font(.callout).lineLimit(3).fixedSize(horizontal: false, vertical: true)
-            HStack(alignment: .bottom, spacing: 14) {
-                if let s = demande.somme { chiffre("À l'unité", s, Color.primary) }
-                if let o = demande.offre { chiffre("Son offre", o, Color.rrAlerte) }
-                if demande.conseil == .contre, let p = demande.prix { chiffre("À proposer", p, Teinte.vert.vif) }
-                Spacer(minLength: 0)
-                if !demande.texte.isEmpty {
-                    Button { withAnimation(.easeOut(duration: 0.15)) { brouillon = demande.texte } } label: {
-                        Label(brouillon == demande.texte ? "Réponse placée" : "Préparer la réponse", systemImage: brouillon == demande.texte ? "checkmark" : "text.bubble.fill")
-                    }
-                    .auClavier().buttonStyle(.borderless).foregroundStyle(Color.rrAccent).font(.callout.weight(.bold)).fixedSize()
-                    .help("Place cette réponse dans le message (rien ne part sans ton clic sur Envoyer)")
-                }
+            // Colonne étroite : le bouton passe sous les prix, qui restent toujours lisibles.
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .bottom, spacing: 14) { chiffres; Spacer(minLength: 0); bouton }
+                VStack(alignment: .leading, spacing: 8) { HStack(alignment: .bottom, spacing: 14) { chiffres }; bouton }
             }
             if demande.officielle {
                 Label { Text("**N'accepte pas cette offre sur Le Bon Coin** : elle porte sur le **lot entier**. Réponds par message.").fixedSize(horizontal: false, vertical: true) }
@@ -129,14 +121,28 @@ struct CartePartieLot: View {
             }
         }
         .padding(.horizontal, 12).padding(.vertical, 10).frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Teinte.violet.vif.opacity(0.08)))
-        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Teinte.violet.vif.opacity(0.35)))
+        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Teinte.orange.vif.opacity(0.08)))
+        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Teinte.orange.vif.opacity(0.35)))
         .help(demande.raison)
+    }
+    @ViewBuilder private var chiffres: some View {
+        if let s = demande.somme { chiffre("À l'unité", s, Color.primary) }
+        if let o = demande.offre { chiffre("Son offre", o, Color.rrAlerte) }
+        if demande.conseil == .contre, let p = demande.prix { chiffre("À proposer", p, Teinte.vert.vif) }
+    }
+    @ViewBuilder private var bouton: some View {
+        if !demande.texte.isEmpty {
+            Button { withAnimation(.easeOut(duration: 0.15)) { brouillon = demande.texte } } label: {
+                Label(brouillon == demande.texte ? "Réponse placée" : "Préparer la réponse", systemImage: brouillon == demande.texte ? "checkmark" : "text.bubble.fill")
+            }
+            .auClavier().buttonStyle(.borderless).foregroundStyle(Color.rrAccent).font(.callout.weight(.bold)).fixedSize()
+            .help("Place cette réponse dans le message (rien ne part sans ton clic sur Envoyer)")
+        }
     }
     private func chiffre(_ titre: String, _ v: Double, _ couleur: Color) -> some View {
         VStack(alignment: .leading, spacing: 1) {
             Text(titre).font(.caption).foregroundStyle(Color.rrDoux)
             Text(Libelles.prix(v)).font(.system(size: 17, weight: .heavy, design: .rounded)).foregroundStyle(couleur)
-        }
+        }.fixedSize()
     }
 }

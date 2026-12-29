@@ -239,16 +239,14 @@ enum Libelles {
     static func symboleStatut(_ s: String) -> String {
         ["en_vente": "tag", "reserve": "clock", "vendu": "checkmark", "envoye": "shippingbox", "recu": "house", "retire": "archivebox"][s] ?? "tag"
     }
-    /// Couleurs des statuts du site (fond, texte), claires ou sombres selon l'apparence.
+    /// Couleurs des statuts (fond, texte) : vert, jaune ou orange seulement, claires ou sombres selon l'apparence.
     static func couleursStatut(_ s: String) -> (fond: Color, texte: Color) {
         func c(_ clair: UInt32, _ sombre: UInt32) -> Color { Color(nsColor: NSColor(name: nil) { a in a.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? NSColor(hex: sombre) : NSColor(hex: clair) }) }
         switch s {
-        case "en_vente": return (c(0xDDF7B0, 0x24401A), c(0x1F5E12, 0xB5F09A))
-        case "reserve": return (c(0xFFE993, 0x4A3806), c(0x6A4400, 0xFFD873))
-        case "vendu": return (c(0x6A35D9, 0xC4A8FF), c(0xFFFFFF, 0x1F1235))
-        case "envoye": return (c(0xCFE3FF, 0x1B3260), c(0x12469E, 0xA9CBFF))
-        case "recu": return (c(0xBDF3E0, 0x0F4038), c(0x0B5A4E, 0x8EF0D6))
-        default: return (c(0xFFD0E0, 0x4F1B36), c(0x9A1450, 0xFFB3D1))   // retiré : rose, jamais de gris
+        case "en_vente", "recu": return (c(0xE6F6D2, 0x24401A), c(0x1F5E12, 0xB5F09A))   // tout va bien : vert
+        case "reserve": return (c(0xFFF0B8, 0x4A3806), c(0x6A4400, 0xFFD873))              // ça attend : jaune
+        case "vendu", "envoye": return (c(0xFFE8D6, 0x43230F), c(0xB23300, 0xFF9466))      // vendu, à suivre : orange
+        default: return (c(0xF6EEE4, 0x2C2150), c(0x553285, 0xC9B6FF))                     // retiré : crème et prune, jamais de gris
         }
     }
     static func couleurStatut(_ s: String) -> Color { couleursStatut(s).fond }
@@ -463,6 +461,7 @@ enum CommandeClavier: Equatable {
     // Article ouvert, ou choisi avec les flèches dans la liste
     case ouvrir, statut(String), ecrire(Champ), prixFerme, voisin(Int), onglet(Int), rediger, coter, prendreCote, supprimer
     case categorie(String), etat(String), contenu(String), formatEbay(String), dureeEbay(Int)
+    case suivreConseil, ecarterConseil
     case deposer, mettreAJour, voirLbc, relierLbc, oublierLbc, retirerLbc, vendreEbay, voirEbay, relierEbay
     // Photos
     case agrandir, photosApp, photosFichier, retoucher, retoucherTout, pivoter, original, exporter, photoEnPremier, deplacerPhoto(Int), retirerPhoto
@@ -493,6 +492,9 @@ final class Appli: ObservableObject {
     @Published var panneauActions = false    // « Toutes les actions » (⇧⌘P ou ?)
     let commandes = PassthroughSubject<CommandeClavier, Never>()
     let commandesMessages = PassthroughSubject<CommandeClavier, Never>()   // pour la colonne Messages, une fois affichée
+    @Published var effacerOuvert = false       // bulle « lots à retirer des sites » de l'Accueil
+    let conseilASuivre = PassthroughSubject<RegleConseil, Never>()          // pour la fiche ouverte (Conseils.swift)
+    @Published var conseilsEcartes: [String: Double] = Appli.ecartesEnregistres()
     @Published var page: String? = nil       // trophees, bilan, compte (sinon : mes articles)
     @Published var notifications: [NotifRR] = Appli.notifsEnregistrees()   // cloche en haut à droite (Notifications.swift)
     @Published var nouveauOuvert = false
@@ -588,6 +590,11 @@ final class Appli: ObservableObject {
                     if vendu { x["prixVente"] = 18 + 5 * (i % 9); x["dateVente"] = demoJour(Double(i * 6)) }
                     ex.append(x)
                 }
+            }
+            // Des photos et un texte partout, sauf sur la manette : ses conseils le demandent.
+            for i in ex.indices where ex[i]["id"] as? String != "a6" {
+                ex[i]["photos"] = [["id": "p1", "legende": "Face"], ["id": "p2", "legende": "Dos"], ["id": "p3", "legende": "État"]]
+                ex[i]["texteAnnonce"] = "\(ex[i]["titre"] as? String ?? ""), en bon état.\nRemise en main propre ou envoi."
             }
             articles = ex.map(Article.init); etat = .connecte
             idees = [IdeeLot(["theme": "Mario", "type": "série", "raison": "Une série se vend mieux réunie.", "articles": ["a1", "a2"], "cote": ["conseille": 78, "somme": 84, "ajust": -0.07]]),

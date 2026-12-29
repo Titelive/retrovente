@@ -54,8 +54,8 @@ struct CarteEvolution: View {
         let f = DateFormatter(); f.locale = Locale(identifier: "fr_FR"); f.dateFormat = modele
         return f.string(from: d).replacingOccurrences(of: "\\b1 ", with: "1er ", options: .regularExpression)   // « 1er décembre »
     }
-    private static func couleur(_ p: Plateforme) -> Color { p == .lbc ? .rrDyn(0xB23300, 0xF27B47) : .rrDyn(0x1457C4, 0x5F9BF0) }
-    private static let couleurPrix = Color.rrDyn(0x6A35D9, 0xA886F5)
+    private static func couleur(_ p: Plateforme) -> Color { p == .lbc ? .rrDyn(0xB23300, 0xF27B47) : .rrDyn(0x553285, 0xC9B6FF) }
+    private static let couleurPrix = Color.rrDyn(0x553285, 0xC9B6FF)
 
     private var joursReleves: [Date] { Set(article.stats.values.flatMap { $0.hist.map(\.j) }).compactMap(CarteEvolution.date).sorted() }
     private var joursPrix: [Date] { article.histPrix.compactMap { CarteEvolution.date($0.j) } }
@@ -131,7 +131,7 @@ struct CarteEvolution: View {
         func signe(_ n: Int, _ mot: String) -> String { "**\(n > 0 ? "+" : n < 0 ? "−" : "")\(StatsTexte.nombre(abs(n))) \(mot)\(abs(n) > 1 ? "s" : "")**" }
         let depart = (vues + favoris).compactMap { $0.points.first?.date }.min() ?? debut
         var t = signe(gain(vues), "vue") + " et " + signe(gain(favoris), "favori") + " depuis le \(CarteEvolution.texte(depart, "d MMMM"))."
-        if let c = changements.last { t += " Prix passé de \(Libelles.prix(c.avant)) à **\(Libelles.prix(c.apres))** le \(CarteEvolution.texte(c.date, "d MMMM")) (trait violet)." }
+        if let c = changements.last { t += " Prix passé de \(Libelles.prix(c.avant)) à **\(Libelles.prix(c.apres))** le \(CarteEvolution.texte(c.date, "d MMMM")) (trait vertical)." }
         return t
     }
 

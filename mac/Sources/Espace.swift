@@ -197,7 +197,7 @@ struct Trophees: View {
             }
             .foregroundStyle(choisie ? Teinte.surVif : Color.rrTexteFort)
             .padding(.horizontal, courte ? 8 : 10).padding(.vertical, 8)
-            .background(Capsule().fill(choisie ? Teinte.violet.vif : Color.rrCarte))
+            .background(Capsule().fill(choisie ? Teinte.orange.vif : Color.rrCarte))
             .overlay(Capsule().strokeBorder(choisie ? Color.clear : Color.rrTrait, lineWidth: 1))
             .contentShape(Capsule())
         }.auClavier().buttonStyle(.plain).accessibilityAddTraits(choisie ? .isSelected : [])
@@ -216,8 +216,8 @@ struct CarteTrophee: View {
     @State private var survol = false
     @State private var eclat: CGFloat = -0.6
     @State private var rebond = false
-    /// Une couleur par trophée, à tour de rôle.
-    private var teinte: Teinte { Teinte.allCases[rang % Teinte.allCases.count] }
+    /// Tous les trophées gagnés ont la même couleur ; ceux à gagner restent blancs.
+    private let teinte = Teinte.orange
     private var progres: some View { Text("\(t.val) / \(t.max)").font(.caption.monospacedDigit()).foregroundStyle(Color.rrDoux).fixedSize() }
 
     var body: some View {
@@ -237,7 +237,7 @@ struct CarteTrophee: View {
             HStack(spacing: 8) { GeometryReader { g in
                 ZStack(alignment: .leading) {
                     Capsule().fill(Color.rrTrait)
-                    Capsule().fill(t.ok ? teinte.vif : Color.rrDoux)
+                    Capsule().fill(t.ok ? teinte.vif : Color.rrDoux.opacity(0.6))
                         .frame(width: max(t.val > 0 ? 6 : 0, g.size.width * rempli))
                 }
             }.frame(height: 6)
@@ -302,10 +302,10 @@ struct Bilan: View {
         let enVente = o.filter { ["en_vente", "reserve"].contains($0.statut) }
         let stock = enVente.reduce(0) { $0 + ($1.prixDemande ?? 0) }
         let chiffres = RangeeAdaptee(colonnes: 2) {
-            chiffre("Encaissé", Libelles.prix(encaisse), "eurosign", .jaune)
-            chiffre("Net (après frais)", Libelles.prix(net), "banknote", .violet)
-            chiffre("Marge", achats > 0 ? Libelles.prix(net - achats) : "—", "chart.line.uptrend.xyaxis", .bleu)
-            chiffre(stock > 0 ? "En vente · \(Libelles.prix(stock)) demandés" : "En vente", "\(enVente.count) article\(enVente.count > 1 ? "s" : "")", "tag", .vert)
+            chiffre("Encaissé", Libelles.prix(encaisse), "eurosign")
+            chiffre("Net (après frais)", Libelles.prix(net), "banknote")
+            chiffre("Marge", achats > 0 ? Libelles.prix(net - achats) : "—", "chart.line.uptrend.xyaxis")
+            chiffre(stock > 0 ? "En vente · \(Libelles.prix(stock)) demandés" : "En vente", "\(enVente.count) article\(enVente.count > 1 ? "s" : "")", "tag")
         }
         let fiscal = carte("Seuil fiscal \(an)", "building.columns") {
             if appli.profil.fiscal {
@@ -325,7 +325,7 @@ struct Bilan: View {
                     HStack {
                         Text(a.titre).lineLimit(1)
                         Spacer()
-                        Text(a.dateVente).font(.caption.monospacedDigit()).foregroundStyle(Color.rrDoux)
+                        Text(dateCourte(a.dateVente)).font(.caption.monospacedDigit()).foregroundStyle(Color.rrDoux)
                         Text(Libelles.prix(a.prixVente)).font(.callout.weight(.bold).monospacedDigit()).foregroundStyle(Color.rrAccent).frame(width: 80, alignment: .trailing)
                     }
                     TraitFin()
@@ -358,13 +358,13 @@ struct Bilan: View {
             #endif
         }
     }
-    private func chiffre(_ nom: String, _ valeur: String, _ symbole: String, _ teinte: Teinte) -> some View {
+    private func chiffre(_ nom: String, _ valeur: String, _ symbole: String) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            Image(systemName: symbole).font(.system(size: 13, weight: .bold)).foregroundStyle(Teinte.surVif)
-                .frame(width: 28, height: 28).background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(teinte.vif))
+            Image(systemName: symbole).font(.system(size: 13, weight: .bold)).foregroundStyle(Color.rrAccent)
+                .frame(width: 28, height: 28).background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(Teinte.orange.pastel))
             Text(valeur).font(.system(size: 22, weight: .heavy, design: .rounded)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
             Text(nom).font(.caption).foregroundStyle(Color.rrDoux)
-        }.padding(16).frame(maxWidth: .infinity, alignment: .leading).fondTeinte(teinte)
+        }.padding(16).frame(maxWidth: .infinity, alignment: .leading).fondCarte()
     }
     private func jauge(_ nom: String, _ v: Double, _ max: Double, _ f: (Double) -> String) -> some View {
         let r = v / max
@@ -373,7 +373,7 @@ struct Bilan: View {
             // Jauge dessinée à la main : celle du système restait bleue sur fond gris.
             GeometryReader { g in
                 ZStack(alignment: .leading) {
-                    Capsule().fill(Teinte.bleu.pastel)
+                    Capsule().fill(Teinte.orange.pastel)
                     Capsule().fill(r >= 1 ? Color.rrDanger : r >= 0.8 ? Teinte.jaune.vif : Color.rrAccent)
                         .frame(width: r > 0 ? Swift.max(8, g.size.width * Swift.min(1, r)) : 0)
                 }
