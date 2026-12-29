@@ -191,13 +191,13 @@ struct Trophees: View {
         let choisie = f == famille, k = tf.filter { $0.ok }.count
         return Button { famille = f } label: {
             HStack(spacing: 7) {
-                if !courte { Image(systemName: f.symbole).font(.system(size: 12, weight: .bold)).foregroundStyle(choisie ? Teinte.surVif : Color.rrAccent) }
-                Text(f.nom).lineLimit(1).fixedSize().font(.system(size: courte ? 12 : 13, weight: .bold, design: .rounded))
-                if !courte { Text("\(k)/\(tf.count)").fixedSize().font(.system(size: 11, weight: .bold, design: .rounded).monospacedDigit()) }
+                if !courte { Image(systemName: f.symbole).font(.system(size: 12, weight: .bold)).foregroundStyle(choisie ? Color.white : Color.rrIcone) }
+                Text(f.nom).lineLimit(1).fixedSize().font(.system(size: courte ? 12 : 13, weight: .bold))
+                if !courte { Text("\(k)/\(tf.count)").fixedSize().font(.system(size: 11, weight: .bold).monospacedDigit()) }
             }
-            .foregroundStyle(choisie ? Teinte.surVif : Color.rrTexteFort)
+            .foregroundStyle(choisie ? Color.white : Color.rrTexteFort)
             .padding(.horizontal, courte ? 8 : 10).padding(.vertical, 8)
-            .background(Capsule().fill(choisie ? Teinte.orange.vif : Color.rrCarte))
+            .background(Capsule().fill(choisie ? Color.rrAccentFond : Color.rrCarte))
             .overlay(Capsule().strokeBorder(choisie ? Color.clear : Color.rrTrait, lineWidth: 1))
             .contentShape(Capsule())
         }.auClavier().buttonStyle(.plain).accessibilityAddTraits(choisie ? .isSelected : [])
@@ -312,7 +312,7 @@ struct Bilan: View {
                 jauge("Ventes", Double(va.count), 30, { String(Int($0)) })
                 jauge("Montant", mt, 2000, { Libelles.prix($0) })
                 jauge("Objet le plus cher", gros, 5000, { Libelles.prix($0) })
-                Text(message(Swift.max(Double(va.count) / 30, mt / 2000), gros)).font(.callout).foregroundStyle(Color.rrDoux)
+                Text(message(Swift.max(Double(va.count) / 30, mt / 2000), gros)).font(.callout).foregroundStyle(Color.rrDoux).fixedSize(horizontal: false, vertical: true)
             } else {
                 Text("Avec la formule **Collectionneur**, RetroRevente suit tes ventes de l'année et **te prévient avant d'atteindre les seuils** (30 ventes ou 2 000 €).")
                     .font(.callout).foregroundStyle(Color.rrDoux)
@@ -326,7 +326,7 @@ struct Bilan: View {
                         Text(a.titre).lineLimit(1)
                         Spacer()
                         Text(dateCourte(a.dateVente)).font(.caption.monospacedDigit()).foregroundStyle(Color.rrDoux)
-                        Text(Libelles.prix(a.prixVente)).font(.callout.weight(.bold).monospacedDigit()).foregroundStyle(Color.rrAccent).frame(width: 80, alignment: .trailing)
+                        Text(Libelles.prix(a.prixVente)).font(.callout.weight(.bold).monospacedDigit()).foregroundStyle(Color.rrTexteFort).frame(width: 80, alignment: .trailing)
                     }
                     TraitFin()
                 }
@@ -360,9 +360,9 @@ struct Bilan: View {
     }
     private func chiffre(_ nom: String, _ valeur: String, _ symbole: String) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            Image(systemName: symbole).font(.system(size: 13, weight: .bold)).foregroundStyle(Color.rrAccent)
+            Image(systemName: symbole).font(.system(size: 13, weight: .bold)).foregroundStyle(Color.rrIcone)
                 .frame(width: 28, height: 28).background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(Teinte.orange.pastel))
-            Text(valeur).font(.system(size: 22, weight: .heavy, design: .rounded)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
+            Text(valeur).font(.system(size: 22, weight: .bold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
             Text(nom).font(.caption).foregroundStyle(Color.rrDoux)
         }.padding(16).frame(maxWidth: .infinity, alignment: .leading).fondCarte()
     }
@@ -374,7 +374,7 @@ struct Bilan: View {
             GeometryReader { g in
                 ZStack(alignment: .leading) {
                     Capsule().fill(Teinte.orange.pastel)
-                    Capsule().fill(r >= 1 ? Color.rrDanger : r >= 0.8 ? Teinte.jaune.vif : Color.rrAccent)
+                    Capsule().fill(r >= 1 ? Color.rrDanger : r >= 0.8 ? Teinte.jaune.vif : Color.rrDoux)
                         .frame(width: r > 0 ? Swift.max(8, g.size.width * Swift.min(1, r)) : 0)
                 }
             }.frame(height: 8)
@@ -422,7 +422,7 @@ struct BlocCote: View {
                         Button("Prendre \(Libelles.prix(p)) comme prix") { article.prixDemande = p }.boutonVerre(principal: true)
                     }
                     Spacer()
-                    Text(c.date.isEmpty ? "" : "Estimée le \(c.date)").font(.caption).foregroundStyle(Color.rrDoux)
+                    Text(c.date.isEmpty ? "" : "Estimée le \(CarteEvolution.lisible(c.date))").font(.caption).foregroundStyle(Color.rrDoux)
                     bouton("Réestimer")
                 }
             } else {
@@ -434,7 +434,7 @@ struct BlocCote: View {
     private func releve(_ r: Cote.Releve) -> some View {
         Button { if let u = URL(string: r.url) { NSWorkspace.shared.open(u) } } label: {
             HStack {
-                Text(r.site).font(.caption.weight(.bold)).foregroundStyle(Color.rrAccent).frame(width: 90, alignment: .leading)
+                Text(r.site).font(.caption.weight(.bold)).foregroundStyle(Color.rrDoux).frame(width: 90, alignment: .leading)
                 Text(r.titre).font(.caption).lineLimit(1)
                 Spacer()
                 Text(Libelles.prix(r.prix)).font(.caption.weight(.semibold).monospacedDigit())
@@ -449,7 +449,7 @@ struct BlocCote: View {
     }
     private func valeur(_ nom: String, _ x: Double?, principal: Bool = false, texte: String? = nil) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(texte ?? Libelles.prix(x)).font(.system(size: principal ? 24 : 18, weight: .heavy, design: .rounded)).foregroundStyle(principal ? Color.rrAccent : .primary)
+            Text(texte ?? Libelles.prix(x)).font(.system(size: principal ? 24 : 18, weight: .bold)).foregroundStyle(Color.rrTexteFort)
             Text(nom).font(.caption).foregroundStyle(Color.rrDoux)
         }.frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -490,7 +490,7 @@ struct MonCompte: View {
             }
             ScrollView {
                 VStack(spacing: 16) {
-                    if !info.isEmpty { Text(info).font(.callout).padding(12).frame(maxWidth: .infinity, alignment: .leading).verre(RoundedRectangle(cornerRadius: 14), teinte: .rrAccent) }
+                    if !info.isEmpty { Text(info).font(.callout).padding(12).frame(maxWidth: .infinity, alignment: .leading).verre(RoundedRectangle(cornerRadius: 14)) }
                     if onglet == "profil" {
                         RangeeAdaptee(alignement: .top) {
                             carte("Profil", "person") {
@@ -501,10 +501,10 @@ struct MonCompte: View {
                                         if !appli.profil.avatar.isEmpty { Button("Retirer") { Task { _ = await appli.modifierProfil(["avatar": ""]) } }.auClavier().buttonStyle(.link) }
                                     }
                                 }
-                                TextField("Pseudo", text: $pseudo).textFieldStyle(StyleChamp())
-                                TextField("Code postal et ville (ex. 54000 Nancy)", text: $adresse).textFieldStyle(StyleChamp())
+                                TextField(invite: "Pseudo", text: $pseudo).textFieldStyle(StyleChamp())
+                                TextField(invite: "Code postal et ville (ex. 54000 Nancy)", text: $adresse).textFieldStyle(StyleChamp())
                                     .help("Remplit l'adresse de tes annonces Le Bon Coin. Seule la ville est affichée aux acheteurs.")
-                                TextField("Ta page Le Bon Coin (facultatif)", text: $lbc).textFieldStyle(StyleChamp())
+                                TextField(invite: "Ta page Le Bon Coin (facultatif)", text: $lbc).textFieldStyle(StyleChamp())
                                 Button("Enregistrer le profil") {
                                     var c: [String: Any] = ["pseudo": pseudo, "lbc": lbc]
                                     if adresse != appli.profil.adresse { c["adresse"] = adresse }
@@ -545,7 +545,7 @@ struct MonCompte: View {
                                     Button("Renvoyer le lien") { Task { await appli.renvoyerVerification(); info = "Lien de confirmation renvoyé." } }.auClavier().buttonStyle(.link)
                                 }
                                 if !appli.profil.emailEnAttente.isEmpty { Text("**En attente de confirmation** : \(appli.profil.emailEnAttente)").font(.callout).foregroundStyle(Color.rrDoux) }
-                                TextField("Nouvelle adresse", text: $email).textFieldStyle(StyleChamp())
+                                TextField(invite: "Nouvelle adresse", text: $email).textFieldStyle(StyleChamp())
                                 SecureField("Mot de passe actuel", text: $mdpEmail).textFieldStyle(StyleChamp())
                                 Button("Changer d'adresse") { Task { if let m = await appli.changerEmail(email, motdepasse: mdpEmail) { info = m; email = ""; mdpEmail = "" } } }
                                     .boutonVerre().disabled(email.isEmpty || mdpEmail.isEmpty)
@@ -577,7 +577,7 @@ struct MonCompte: View {
     private var formule: some View {
         carte("Formule", "crown") {
             HStack {
-                Text(appli.profil.formule).font(.system(size: 22, weight: .heavy, design: .rounded))
+                Text(appli.profil.formule).font(.system(size: 22, weight: .bold))
                 Spacer()
                 if !appli.profil.abonnement.isEmpty { Text(appli.profil.resiliation ? "Résiliée" : "Active").font(.caption.weight(.bold)).padding(.horizontal, 8).padding(.vertical, 4).background(appli.profil.resiliation ? Teinte.jaune.vif : Teinte.vert.vif, in: Capsule()).foregroundStyle(Teinte.surVif) }
             }
@@ -629,11 +629,11 @@ struct ProfilVendeur: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Label { Text("Mon profil de vendeur").font(.headline) } icon: { Image(systemName: "person.text.rectangle").foregroundStyle(Color.rrAccent) }
+            Label { Text("Mon profil de vendeur").font(.headline) } icon: { Image(systemName: "person.text.rectangle").foregroundStyle(Color.rrIcone) }
             Label { Text("L'IA s'en sert pour te proposer des **réponses aux acheteurs qui te ressemblent** : ton ton, ta façon de négocier, la main propre ou l'envoi.") }
-                icon: { Image(systemName: "sparkles").foregroundStyle(Color.rrAccent) }
+                icon: { Image(systemName: "sparkles").foregroundStyle(Color.rrIcone) }
                 .font(.callout).padding(10).frame(maxWidth: .infinity, alignment: .leading)
-                .background(Color.rrAccent.opacity(0.1), in: RoundedRectangle(cornerRadius: 10))
+                .background(Color.rrCreux, in: RoundedRectangle(cornerRadius: 10))
             ForEach(Self.questions, id: \.cle) { q in
                 VStack(alignment: .leading, spacing: 8) {
                     Label { Text(q.titre).font(.subheadline.weight(.semibold)) } icon: { Image(systemName: q.symbole).foregroundStyle(Color.rrDoux) }

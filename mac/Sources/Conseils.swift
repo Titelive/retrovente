@@ -166,7 +166,7 @@ struct BandeConseil: View {
     let conseil: Conseil
     var body: some View {
         HStack(spacing: 12) {
-            Image(systemName: conseil.symbole).font(.system(size: 15, weight: .semibold)).foregroundStyle(Color.rrAccent).frame(width: 22)
+            Image(systemName: conseil.symbole).font(.system(size: 15, weight: .semibold)).foregroundStyle(Color.rrIcone).frame(width: 22)
             ViewThatFits(in: .horizontal) {
                 HStack(alignment: .firstTextBaseline, spacing: 8) { titre.fixedSize(); raison.fixedSize() }
                 VStack(alignment: .leading, spacing: 1) { titre; raison.lineLimit(2).fixedSize(horizontal: false, vertical: true) }
@@ -179,7 +179,7 @@ struct BandeConseil: View {
         .background(Teinte.orange.pastel.opacity(0.7), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
         .accessibilityElement(children: .contain).accessibilityLabel("Conseil")
     }
-    private var titre: some View { Text(conseil.titre).font(.system(size: 13.5, weight: .bold, design: .rounded)).foregroundStyle(Color.rrTexteFort) }
+    private var titre: some View { Text(conseil.titre).font(.system(size: 13.5, weight: .bold)).foregroundStyle(Color.rrTexteFort) }
     private var raison: some View { Text(.init(conseil.raison)).font(.system(size: 13)).foregroundStyle(Color.rrDoux) }
 }
 
@@ -197,13 +197,13 @@ struct CarteConseil: View {
         HStack(alignment: .top, spacing: 14) {
             Group {
                 if let a { Vignette(article: a, taille: .mini) }
-                else { Teinte.orange.pastel.overlay { Image(systemName: conseil.symbole).font(.system(size: 20, weight: .semibold)).foregroundStyle(Color.rrAccent) } }
+                else { Teinte.orange.pastel.overlay { Image(systemName: conseil.symbole).font(.system(size: 20, weight: .semibold)).foregroundStyle(Color.rrIcone) } }
             }
             .frame(width: 52, height: 52).clipShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
             VStack(alignment: .leading, spacing: 3) {
-                if let a { Text(a.titre).font(.system(size: 12, weight: .semibold)).foregroundStyle(Color.rrAccent).lineLimit(1).padding(.trailing, 18) }
+                if let a { Text(a.titre).font(.system(size: 12, weight: .semibold)).foregroundStyle(Color.rrDoux).lineLimit(1).padding(.trailing, 18) }
                 HStack(spacing: 4) {
-                    Text(conseil.titre).font(.system(size: 14.5, weight: .bold, design: .rounded)).foregroundStyle(Color.rrTexteFort).lineLimit(1).minimumScaleFactor(0.85)
+                    Text(conseil.titre).font(.system(size: 14.5, weight: .bold)).foregroundStyle(Color.rrTexteFort).lineLimit(1).minimumScaleFactor(0.85)
                 }
                 Text(.init(conseil.raison)).font(.system(size: 12.5)).foregroundStyle(Color.rrDoux).lineLimit(2).help(conseil.raison.replacingOccurrences(of: "**", with: ""))
                 Spacer(minLength: 0)
@@ -230,7 +230,7 @@ struct TousLesConseils: View {
     var body: some View {
         let l = appli.conseilsDuJour
         VStack(alignment: .leading, spacing: 12) {
-            Text("Tous les conseils").font(.system(size: 18, weight: .heavy, design: .rounded)).foregroundStyle(Color.rrTexteFort)
+            Text("Tous les conseils").font(.system(size: 18, weight: .bold)).foregroundStyle(Color.rrTexteFort)
             ScrollView {
                 VStack(spacing: 10) { ForEach(l) { c in CarteConseil(appli: appli, conseil: c) } }.padding(2)
             }

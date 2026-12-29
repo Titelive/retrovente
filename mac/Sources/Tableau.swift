@@ -91,7 +91,7 @@ private struct Raccourcis: View {
                 .boutonVerre().controlSize(.large)
     }
     private func raccourci(_ nom: String, _ symbole: String) -> some View {
-        Label { Text(nom) } icon: { Image(systemName: symbole).foregroundStyle(Color.rrAccent) }
+        Label { Text(nom) } icon: { Image(systemName: symbole).foregroundStyle(Color.rrIcone) }
     }
 }
 
@@ -105,7 +105,7 @@ struct LotsAEffacer: View {
         let l = appli.articles.flatMap { a in a.lotsAEffacer.map { (art: a, e: $0) } }
         if !l.isEmpty {
             VStack(alignment: .leading, spacing: 12) {
-                Text("🗑️ " + (l.count > 1 ? "\(l.count) annonces de lots à effacer" : "Une annonce de lot à effacer")).font(.title3.weight(.heavy))
+                Text("🗑️ " + (l.count > 1 ? "\(l.count) annonces de lots à effacer" : "Une annonce de lot à effacer")).font(.title3.weight(.bold))
                 (Text("Ces lots proposent encore un article vendu. ") + Text(l.count > 1 ? "Supprime leurs annonces" : "Supprime son annonce").bold()
                     + Text(" sur Le Bon Coin et eBay pour ne pas le vendre deux fois."))
                     .font(.callout).foregroundStyle(Color.rrDoux).fixedSize(horizontal: false, vertical: true)
@@ -200,9 +200,9 @@ private struct Tuiles: View {
     private func tuile<P: View>(_ nom: String, _ valeur: String, _ symbole: String, @ViewBuilder pied: () -> P) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 6) {
-                Image(systemName: symbole).font(.system(size: 12, weight: .bold)).foregroundStyle(Color.rrAccent)
+                Image(systemName: symbole).font(.system(size: 12, weight: .bold)).foregroundStyle(Color.rrIcone)
                     .frame(width: 24, height: 24).background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Teinte.orange.pastel))
-                Text(nom).font(.system(size: 12, weight: .semibold, design: .rounded)).foregroundStyle(Color.rrDoux)
+                Text(nom).font(.system(size: 12, weight: .semibold)).foregroundStyle(Color.rrDoux)
             }
             Chiffre(texte: valeur)
             pied()
@@ -247,7 +247,7 @@ private struct CaseChiffre: View {
     var body: some View {
         Button(action: action) {
             VStack(spacing: 1) {
-                Chiffre(texte: valeur, taille: 22).foregroundStyle(survol ? Color.rrAccent : Color.rrTexteFort)
+                Chiffre(texte: valeur, taille: 22).foregroundStyle(survol ? Color.rrDoux : Color.rrTexteFort)
                 Text(nom).font(.caption.weight(.semibold)).foregroundStyle(Color.rrDoux).lineLimit(1)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity).contentShape(Rectangle())
@@ -261,7 +261,7 @@ private struct Chiffre: View {
     let texte: String
     var taille: CGFloat = 28
     var body: some View {
-        let t = Text(texte).font(.system(size: taille, weight: .heavy, design: .rounded)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
+        let t = Text(texte).font(.system(size: taille, weight: .bold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
         if #available(macOS 14.0, *) { t.contentTransition(.numericText()).animation(.snappy, value: texte) } else { t }
     }
 }
@@ -274,7 +274,7 @@ private struct CalculTemps: View {
         let tot = TempsGagne.cles.reduce(0) { $0 + (e[$1] ?? 0) * (m[$1] ?? 0) }
         VStack(alignment: .leading, spacing: 14) {
             VStack(alignment: .leading, spacing: 2) {
-                Text("Temps gagné").font(.title3.weight(.heavy))
+                Text("Temps gagné").font(.title3.weight(.bold))
                 Text("Ce que tu aurais passé **à la main**, étape par étape. **Ajuste les minutes** à ta façon de faire.").font(.callout).foregroundStyle(Color.rrDoux).fixedSize(horizontal: false, vertical: true)
             }
             VStack(spacing: 10) {
@@ -298,7 +298,7 @@ private struct CalculTemps: View {
                 Button("Valeurs d'origine") { m = TempsGagne.defaut; TempsGagne.minutes = m }.auClavier().buttonStyle(.link)
                 Spacer()
                 Text("Total").foregroundStyle(Color.rrDoux)
-                Text(TempsGagne.hm(tot)).font(.title3.weight(.heavy).monospacedDigit()).foregroundStyle(Color.rrAccent)
+                Text(TempsGagne.hm(tot)).font(.title3.weight(.bold).monospacedDigit()).foregroundStyle(Color.rrTexteFort)
             }
         }
         .padding(20).frame(width: 470)
@@ -473,7 +473,7 @@ private struct Colonne: View {
         if sans { return AnyShapeStyle(Color.rrTrait) }
         if valeur < 0 { return AnyShapeStyle(Color.rrDanger) }
         if cours { return AnyShapeStyle(Color.rrDyn(0xE84E10, 0xFF7A45)) }
-        return AnyShapeStyle(actif ? Color.rrDyn(0xF7A070, 0xA85A35) : Color.rrDyn(0xFBC09A, 0x7F4429))
+        return AnyShapeStyle(actif ? Color.rrDyn(0xBDB4E0, 0x6A61A0) : Color.rrDyn(0xD8D2EE, 0x4A4378))
     }
     var body: some View {
         let h = abs(CGFloat(valeur) * echelle) * pousse
@@ -507,7 +507,7 @@ private struct Bulle: View {
     let titre: String; let m: MoisVentes; let mesure: String; let cours: Bool; let fmt: (Double) -> String
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(titre.prefix(1).uppercased() + titre.dropFirst()).font(.callout.weight(.heavy))
+            Text(titre.prefix(1).uppercased() + titre.dropFirst()).font(.callout.weight(.bold))
             let l = m.objets.sorted { ($0.prixVente ?? 0) > ($1.prixVente ?? 0) }
             ForEach(l.prefix(3)) { o in
                 HStack(spacing: 8) {
@@ -562,7 +562,7 @@ struct CartesPhoto: View {
                     if let i = image { Image(nsImage: i).resizable().scaledToFit().clipShape(RoundedRectangle(cornerRadius: 18)).padding(14).opacity(0.6) }
                     else {
                         VStack(spacing: 12) {
-                            Image(systemName: "rectangle.stack").font(.system(size: 52, weight: .light)).foregroundStyle(Color.rrAccent)
+                            Image(systemName: "rectangle.stack").font(.system(size: 52, weight: .light)).foregroundStyle(Color.rrIcone)
                             Text("Glisse une photo de tes cartes ici").font(.title3.weight(.semibold))
                             Text("Une **page de classeur** ou des **cartes étalées** : je repère chaque carte et je cherche **sa cote**.").foregroundStyle(Color.rrDoux).multilineTextAlignment(.center)
                             HStack(spacing: 10) {
@@ -612,7 +612,7 @@ struct CartesPhoto: View {
                         }
                     }
                     .padding(12).frame(maxWidth: .infinity, alignment: .leading)
-                    .background(Color.rrAccent.opacity(0.14), in: RoundedRectangle(cornerRadius: 14))
+                    .background(Color.rrCreux, in: RoundedRectangle(cornerRadius: 14))
                 }
             }
             if !message.isEmpty { Text(message).foregroundStyle(Color.rrAccent).frame(maxWidth: .infinity) }

@@ -63,7 +63,7 @@ struct Presentation: Equatable {
         let maxi = min(Equilibre.maximum(w, mini: 200, espace: espace), max(1, plusGrand))
         for c in 1...maxi {
             let r = CGFloat(Equilibre.rangees(groupes, c))
-            let l = min(290, Equilibre.largeur(w, c, espace: espace))
+            let l = min(520, Equilibre.largeur(w, c, espace: espace))
             let photo = min(l, (h - titres - (r - 1) * espace) / r - texte)
             guard photo >= 130 else { continue }
             // Photo presque carrée, peu de places vides, et la largeur bien remplie.
@@ -165,7 +165,7 @@ struct AccueilExplorer: View {
                 HStack(spacing: 12) {
                     if appli.articles.isEmpty && appli.actualise > 0 { ProgressView().controlSize(.small); Text("Chargement de **tes articles**…") }
                     else {
-                        Image(systemName: "shippingbox").font(.system(size: 22)).foregroundStyle(Color.rrAccent)
+                        Image(systemName: "shippingbox").font(.system(size: 22)).foregroundStyle(Color.rrIcone)
                         Text("**Rien en vente** pour l'instant : prends un article **en photo**, l'annonce se remplit toute seule.")
                     }
                     Spacer(minLength: 0)
@@ -189,11 +189,11 @@ struct TitreRayon: View {
     var action: () -> Void = {}
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
-            Text(titre).font(.system(size: 20, weight: .bold, design: .rounded)).lineLimit(1)
+            Text(titre).font(.system(size: 20, weight: .bold)).lineLimit(1)
             if !detail.isEmpty { Text(detail).font(.callout).foregroundStyle(Color.rrDoux) }
             Spacer(minLength: 8)
             if let l = lien {
-                Button(action: action) { Text(l).font(.callout.weight(.semibold)).foregroundStyle(Color.rrAccent).contentShape(Rectangle()) }.auClavier().buttonStyle(.plain)
+                Button(action: action) { Text(l).font(.callout.weight(.semibold)).foregroundStyle(Color.rrDoux).contentShape(Rectangle()) }.auClavier().buttonStyle(.plain)
             }
         }.frame(height: 28)
     }

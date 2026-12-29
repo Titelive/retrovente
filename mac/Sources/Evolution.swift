@@ -67,6 +67,12 @@ struct CarteEvolution: View {
     static func jour(_ d: Date, court: Bool = false) -> String {
         (court ? jourCourt : jourMois).string(from: d).replacingOccurrences(of: "^1 ", with: "1er ", options: .regularExpression)
     }
+    /// « 2026-11-20 » → « 20 novembre », avec l'année si ce n'est pas celle en cours.
+    static func lisible(_ iso: String) -> String {
+        guard let d = date(iso) else { return iso }
+        let an = Calendar.current.component(.year, from: d)
+        return jour(d) + (an == Calendar.current.component(.year, from: Date()) ? "" : " \(an)")
+    }
     private static let orange = Color.rrDyn(0xB23300, 0xF27B47), prune = Color.rrDyn(0x553285, 0xC9B6FF)
 
     private var joursReleves: [Date] { Set(article.stats.values.flatMap { $0.hist.map(\.j) }).compactMap(CarteEvolution.date).sorted() }
@@ -162,9 +168,9 @@ struct CarteEvolution: View {
         Button { mesure = m } label: {
             VStack(alignment: .leading, spacing: 2) {
                 Label(m.rawValue, systemImage: m == .vues ? "eye" : m == .favoris ? "heart" : "eurosign").labelStyle(StatsLabel())
-                    .font(.caption.weight(.semibold)).foregroundStyle(choisie ? Color.rrAccent : Color.rrDoux)
+                    .font(.caption.weight(.semibold)).foregroundStyle(choisie ? Color.rrTexteFort : Color.rrDoux)
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    Text(d.total.map { CarteEvolution.ecrire(m, $0) } ?? "—").font(.system(size: 20, weight: .heavy, design: .rounded).monospacedDigit()).foregroundStyle(Color.rrTexteFort)
+                    Text(d.total.map { CarteEvolution.ecrire(m, $0) } ?? "—").font(.system(size: 20, weight: .bold).monospacedDigit()).foregroundStyle(Color.rrTexteFort)
                     if d.gain != 0 {
                         Text(m == .prix ? (d.gain > 0 ? "+" : "−") + Libelles.prix(abs(d.gain)) : CarteEvolution.signe(d.gain))
                             .font(.caption.weight(.bold).monospacedDigit()).foregroundStyle(m == .prix || d.gain < 0 ? Color.rrDoux : Teinte.vert.vif)
@@ -225,8 +231,8 @@ private struct CourbeEvolution: View {
                 }
                 // Le prix a changé ce jour-là : une petite étiquette posée sur l'axe.
                 ForEach(Array(changements.enumerated()), id: \.offset) { _, c in
-                    Image(systemName: "tag.fill").font(.system(size: 8, weight: .bold)).foregroundStyle(Color.rrAccent)
-                        .frame(width: 18, height: 18).background(Circle().fill(Color.rrCarte)).overlay(Circle().strokeBorder(Color.rrAccent, lineWidth: 1.5))
+                    Image(systemName: "tag.fill").font(.system(size: 8, weight: .bold)).foregroundStyle(Color.rrIcone)
+                        .frame(width: 18, height: 18).background(Circle().fill(Color.rrCarte)).overlay(Circle().strokeBorder(Color.rrDoux, lineWidth: 1))
                         .help(c.texte).accessibilityLabel(c.texte)
                         .position(x: w * CGFloat(c.x), y: haut + hauteur)
                 }
@@ -292,7 +298,7 @@ private struct LectureCourbe: View {
             }
             .frame(height: 20).opacity(actif ? 0 : 1)
             if let u = x {
-                Capsule().fill(Color.rrAccent.opacity(0.35)).frame(width: 1.5, height: hauteur + 6)
+                Capsule().fill(Color.rrPrune.opacity(0.4)).frame(width: 1.5, height: hauteur + 6)
                     .offset(x: largeur * CGFloat(u) - 0.75, y: CarteEvolution.bandeau - 6).transition(.opacity)
                 PlaceBulle(x: largeur * CGFloat(u)) { bulle(jour(u)) }.frame(height: 24).offset(y: -2).transition(.opacity)
             }
@@ -326,10 +332,10 @@ private struct LectureCourbe: View {
             Text(CarteEvolution.jour(d)).foregroundStyle(Color.rrDoux)
             ForEach(donnees.traces.filter(releve)) { t in
                 if donnees.traces.count > 1 { Circle().fill(t.couleur).frame(width: 7, height: 7) }
-                Text(texte(t, d)).fontWeight(.heavy).foregroundStyle(Color.rrTexteFort)
+                Text(texte(t, d)).fontWeight(.bold).foregroundStyle(Color.rrTexteFort)
             }
         }
-        .font(.system(size: 12.5, weight: .medium, design: .rounded).monospacedDigit()).fixedSize()
+        .font(.system(size: 12.5, weight: .medium).monospacedDigit()).fixedSize()
         .padding(.horizontal, 10).frame(height: 24)
         .background(Capsule().fill(Color.rrCarte).shadow(color: Color.rrOmbre.opacity(0.14), radius: 5, y: 2))
         .overlay(Capsule().strokeBorder(Color.rrTrait, lineWidth: 1))

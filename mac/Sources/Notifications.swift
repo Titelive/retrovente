@@ -63,7 +63,7 @@ struct ListeNotifs: View {
             TraitFin()
             if appli.notifications.isEmpty {
                 VStack(spacing: 8) {
-                    Image(systemName: "bell.slash").font(.system(size: 28, weight: .light)).foregroundStyle(Color.rrAccent)
+                    Image(systemName: "bell.slash").font(.system(size: 28, weight: .light)).foregroundStyle(Color.rrIcone)
                     Text("Rien de nouveau").font(.callout.weight(.semibold))
                     Text("**Annonces prêtes à publier**, **messages** et **demandes** du Bon Coin s'afficheront ici.")
                         .font(.caption).foregroundStyle(Color.rrDoux).multilineTextAlignment(.center)
@@ -83,8 +83,8 @@ struct ListeNotifs: View {
     }
     private func ligne(_ n: NotifRR) -> some View {
         HStack(alignment: .top, spacing: 12) {
-            Image(systemName: n.symbole).font(.system(size: 14, weight: .semibold)).foregroundStyle(Color.rrAccent)
-                .frame(width: 28, height: 28).background(Color.rrAccent.opacity(0.15), in: Circle())
+            Image(systemName: n.symbole).font(.system(size: 14, weight: .semibold)).foregroundStyle(Color.rrIcone)
+                .frame(width: 28, height: 28).background(Color.rrCreux, in: Circle())
             VStack(alignment: .leading, spacing: 2) {
                 HStack(alignment: .firstTextBaseline) {
                     Text(n.titre).font(.callout.weight(n.lue ? .regular : .bold)).fixedSize(horizontal: false, vertical: true)

@@ -18,7 +18,7 @@ struct BoutonDiscret: ButtonStyle {
         var body: some View {
             let grand = taille == .large
             configuration.label
-                .font(.system(size: grand ? 14 : 13, weight: .semibold, design: .rounded))
+                .font(.system(size: grand ? 14 : 13, weight: .semibold))
                 .foregroundStyle(Color.rrTexteFort)
                 .padding(.horizontal, grand ? 16 : 12).padding(.vertical, grand ? 8 : 6)
                 .modifier(FondDiscret(appui: configuration.isPressed, survol: survol))
@@ -34,7 +34,7 @@ struct BoutonDiscret: ButtonStyle {
         @Environment(\.colorScheme) private var mode
         /// Verre clair en mode clair ; en sombre, verre violet (neutre, il virait au gris foncé).
         private var teinte: Color {
-            mode == .dark ? Color(nsColor: NSColor(hex: 0x6B4BC4)).opacity(appui ? 0.55 : survol ? 0.4 : 0.22)
+            mode == .dark ? Color(nsColor: NSColor(hex: 0x5A5290)).opacity(appui ? 0.55 : survol ? 0.4 : 0.22)
                 : Color.rrTexteFort.opacity(appui ? 0.14 : survol ? 0.08 : 0)
         }
         func body(content: Content) -> some View {
@@ -64,10 +64,43 @@ struct StyleChamp: TextFieldStyle {
         var body: some View {
             champ.textFieldStyle(.plain).focused($actif)
                 .padding(.horizontal, 8).padding(.vertical, 3.5)
-                .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(Color.rrDyn(0xFFF9F1, 0x36285C)))
-                .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(actif ? Color.rrAccent : Color.rrDyn(0xF2C9A6, 0x5A4594), lineWidth: actif ? 2 : 1))
+                .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(Color.rrDyn(0xF8F7FD, 0x2B2549)))
+                .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(actif ? Color.rrAccent : Color.rrDyn(0xDDD8EF, 0x4A4378), lineWidth: actif ? 2 : 1))
         }
     }
+}
+
+/// Zone de texte à la taille de ce qu'elle contient : elle grandit pendant la saisie, avec une ligne libre d'avance.
+/// Quand la place manque (ou au-delà de `plafond`), c'est le texte qui défile à l'intérieur. À utiliser à la place de TextEditor.
+struct ZoneTexte: View {
+    @Binding var texte: String
+    var police: Font = .body
+    var minimum: CGFloat = 44
+    var plafond: CGFloat? = nil
+    var body: some View {
+        if let p = plafond { zone.frame(maxHeight: p).fixedSize(horizontal: false, vertical: true) } else { zone }
+    }
+    private var zone: some View {
+        // Le même texte, invisible, donne la hauteur ; l'éditeur se pose dessus.
+        Text(verbatim: texte + "\n ").font(police).padding(.horizontal, 5)
+            .frame(maxWidth: .infinity, alignment: .topLeading)
+            .frame(minHeight: minimum, alignment: .top)
+            .hidden().accessibilityHidden(true)
+            .overlay { TextEditor(text: $texte).font(police).scrollContentBackground(.hidden) }
+    }
+}
+extension View {
+    /// Fond et contour des zones de texte, comme les champs d'une ligne.
+    func fondZone(_ actif: Bool) -> some View {
+        padding(.horizontal, 3).padding(.vertical, 6)
+            .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(Color.rrDyn(0xF8F7FD, 0x2B2549)))
+            .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(actif ? Color.rrAccent : Color.rrDyn(0xDDD8EF, 0x4A4378), lineWidth: actif ? 2 : 1))
+    }
+}
+
+extension TextField where Label == Text {
+    /// Champ dont le texte d'invite est prune : celui du système est gris et trop pâle.
+    init(invite: String, text: Binding<String>) { self.init(invite, text: text, prompt: Text(invite).foregroundColor(.rrDoux)) }
 }
 
 /// Champ de prix : la valeur est prise à chaque frappe. Celui du système attendait Entrée ou un clic dans un autre champ,
@@ -86,7 +119,7 @@ struct ChampNombre: View {
         return .some((v * 100).rounded() / 100)
     }
     var body: some View {
-        TextField("—", text: $texte).focused($actif)
+        TextField(invite: "—", text: $texte).focused($actif)
             .onAppear { texte = ChampNombre.ecrire(valeur) }
             .onChange(of: texte) { t in if let v = ChampNombre.lire(t), v != valeur { valeur = v } }
             .onChange(of: valeur) { v in if let lu = ChampNombre.lire(texte), lu == v { return }; texte = ChampNombre.ecrire(v) }
@@ -120,9 +153,9 @@ struct Pastilles<Valeur: Hashable>: View {
                 Button { withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) { selection = o.valeur } } label: {
                     Group {
                         if let s = o.symbole { Image(systemName: s).font(.system(size: 12, weight: .bold)) }
-                        else { Text(o.titre ?? "").font(.system(size: 12, weight: .bold, design: .rounded)) }
+                        else { Text(o.titre ?? "").font(.system(size: 12, weight: .bold)) }
                     }
-                    .foregroundStyle(choisi ? Teinte.orange.vif : Color.rrTexteFort)
+                    .foregroundStyle(choisi ? Color.rrTexteFort : Color.rrDoux)
                     .padding(.horizontal, o.symbole == nil ? 11 : 9).padding(.vertical, 5)
                     .background {
                         if choisi {
@@ -138,8 +171,7 @@ struct Pastilles<Valeur: Hashable>: View {
             }
         }
         .padding(3)
-        .background(Capsule().fill(Color.rrDyn(0xFFEBD8, 0x120C22)))
-        .overlay(Capsule().strokeBorder(Color.rrTrait, lineWidth: 1))
+        .background(Capsule().fill(Color.rrDyn(0xEAE6F7, 0x110E22)))
         .fixedSize()
     }
 }
@@ -178,7 +210,7 @@ struct FeuilleConfirmation: View {
             let danger = choix.contains { $0.destructif }
             Image(systemName: symbole).font(.system(size: 22, weight: .bold)).foregroundStyle(danger ? Color.rrDanger : Color.rrAccent)
                 .frame(width: 52, height: 52).background(Circle().fill((danger ? Color.rrDanger : Color.rrAccent).opacity(0.13)))
-            Text(titre).font(.system(size: 17, weight: .heavy, design: .rounded)).foregroundStyle(Color.rrTexteFort)
+            Text(titre).font(.system(size: 17, weight: .bold)).foregroundStyle(Color.rrTexteFort)
                 .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
             if let m = message {
                 m.font(.system(size: 13.5)).foregroundStyle(Color.rrTexteFort).multilineTextAlignment(.center)
@@ -187,7 +219,7 @@ struct FeuilleConfirmation: View {
             VStack(spacing: 8) {
                 ForEach(Array(choix.enumerated()), id: \.offset) { i, c in
                     Button { fermer(); c.action() } label: {
-                        Text(c.titre).font(.system(size: 14, weight: .bold, design: .rounded)).frame(maxWidth: .infinity).padding(.vertical, 9)
+                        Text(c.titre).font(.system(size: 14, weight: .bold)).frame(maxWidth: .infinity).padding(.vertical, 9)
                             .foregroundStyle(c.destructif ? Color.white : Color.rrTexteFort)
                             .background(Capsule().fill(c.destructif ? Color.rrDanger : Color.rrTrait.opacity(0.6)))
                             .contentShape(Capsule())
@@ -197,7 +229,7 @@ struct FeuilleConfirmation: View {
                         .help(i > 0 ? "" : c.destructif ? "Confirmer (⌘⌫)" : "Confirmer (Entrée)")
                 }
                 Button(action: fermer) {
-                    Text("Annuler").font(.system(size: 14, weight: .bold, design: .rounded)).frame(maxWidth: .infinity).padding(.vertical, 9)
+                    Text("Annuler").font(.system(size: 14, weight: .bold)).frame(maxWidth: .infinity).padding(.vertical, 9)
                         .foregroundStyle(Color.rrTexteFort)
                         .background(Capsule().fill(Color.rrCarte)).overlay(Capsule().strokeBorder(Color.rrTrait, lineWidth: 1.5))
                         .contentShape(Capsule())
@@ -215,10 +247,10 @@ struct InterrupteurCouleur: ToggleStyle {
         Button { withAnimation(.spring(response: 0.25, dampingFraction: 0.85)) { c.isOn.toggle() } } label: {
             HStack(spacing: 12) {
                 c.label.multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
-                Capsule().fill(c.isOn ? Teinte.orange.vif : Teinte.orange.pastel)
-                    .overlay(Capsule().strokeBorder(Teinte.orange.vif.opacity(c.isOn ? 0 : 0.55), lineWidth: 1))
+                Capsule().fill(c.isOn ? Color.rrAccentFond : Color.rrDyn(0xCFC8E8, 0x4A4378))
+                    .overlay(Capsule().strokeBorder(Color.rrDyn(0x7A70A8, 0x8F86C4).opacity(c.isOn ? 0 : 1), lineWidth: 1))
                     .overlay(alignment: c.isOn ? .trailing : .leading) {
-                        Circle().fill(c.isOn ? Teinte.surVif : Teinte.orange.vif).frame(width: 16, height: 16).padding(3)
+                        Circle().fill(Color.white).frame(width: 16, height: 16).padding(3)
                     }
                     .frame(width: 40, height: 22)
             }.contentShape(Rectangle())

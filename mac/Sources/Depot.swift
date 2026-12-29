@@ -17,7 +17,7 @@ struct FeuilleDepot: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(titreAnnonce).font(.title3.weight(.bold)).lineLimit(2)
                     if let a = article {
-                        Text(Libelles.prix(a.prixDemande)).font(.title2.weight(.heavy).monospacedDigit()).foregroundStyle(Color.rrAccent)
+                        Text(Libelles.prix(a.prixDemande)).font(.title2.weight(.bold).monospacedDigit()).foregroundStyle(Color.rrTexteFort)
                         if !a.sousTitre.isEmpty { Text(a.sousTitre).font(.callout).foregroundStyle(Color.rrDoux) }
                     }
                 }
@@ -34,7 +34,7 @@ struct FeuilleDepot: View {
                     Spacer()
                 }
             case .pret(let bouton, let payant):
-                Label("Ton annonce est prête", systemImage: "checkmark.seal.fill").font(.headline).foregroundStyle(Color.rrAccent)
+                Label("Ton annonce est prête", systemImage: "checkmark.seal.fill").font(.headline).foregroundStyle(Teinte.vert.vif)
                 if payant {
                     Label("Une option payante est cochée sur Le Bon Coin. Vérifie-la avant de publier.", systemImage: "exclamationmark.triangle.fill")
                         .font(.callout.weight(.semibold)).foregroundStyle(Color.rrAlerte).fixedSize(horizontal: false, vertical: true)
@@ -101,13 +101,13 @@ struct ChoixDepot: View {
             .sorted { $0.cree > $1.cree }
         VStack(alignment: .leading, spacing: 14) {
             VStack(alignment: .leading, spacing: 4) {
-                Text("Déposer une annonce").font(.title2.weight(.heavy))
+                Text("Déposer une annonce").font(.title2.weight(.bold))
                 Text("**Choisis l'article** : l'annonce se remplit en coulisses, tu la **relis** puis tu **publies**, sans voir Le Bon Coin.")
                     .font(.callout).foregroundStyle(Color.rrDoux).fixedSize(horizontal: false, vertical: true)
             }
             HStack(spacing: 6) {
                 Image(systemName: "magnifyingglass").foregroundStyle(Color.rrDoux)
-                TextField("Chercher un article", text: $recherche).textFieldStyle(.plain)
+                TextField(invite: "Chercher un article", text: $recherche).textFieldStyle(.plain)
                     .onSubmit { if !recherche.isEmpty, let a = l.first { choisir(a) } }   // Entrée : le premier trouvé
             }.padding(.horizontal, 10).padding(.vertical, 7).verre(Capsule())
             if l.isEmpty {
@@ -125,11 +125,11 @@ struct ChoixDepot: View {
                                         Text(a.estLot ? "Lot · \(appli.membres(a).count) articles" : a.ligne).font(.caption).foregroundStyle(Color.rrDoux).lineLimit(1)
                                     }
                                     Spacer()
-                                    Text(Libelles.prix(a.prixDemande)).font(.callout.weight(.heavy).monospacedDigit())
-                                    Image(systemName: "paperplane.fill").foregroundStyle(Color.rrAccent)
+                                    Text(Libelles.prix(a.prixDemande)).font(.callout.weight(.bold).monospacedDigit())
+                                    Image(systemName: "paperplane.fill").foregroundStyle(Color.rrIcone)
                                 }
                                 .padding(8).contentShape(Rectangle())
-                                .background(Color.rrAccent.opacity(0.07), in: RoundedRectangle(cornerRadius: 12))
+                                .background(Color.rrCreux, in: RoundedRectangle(cornerRadius: 12))
                             }.auClavier().buttonStyle(.plain)
                         }
                     }
@@ -155,12 +155,12 @@ struct ChampAdresse: View {
     @State private var enCours = false
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Label("Où se trouve le bien ?", systemImage: "mappin.and.ellipse").font(.headline).foregroundStyle(Color.rrAccent)
+            Label("Où se trouve le bien ?", systemImage: "mappin.and.ellipse").font(.headline).foregroundStyle(Color.rrTexteFort)
             Text(!explication.contains("pas reconnu") ? "Le Bon Coin demande l'adresse ou la ville où se trouve l'objet. Donne-la une fois : RetroRevente la remplira pour tous tes prochains dépôts."
                                  : "Le Bon Coin n'a pas reconnu cette adresse. Corrige-la (une ville avec son code postal suffit), puis continue.")
                 .font(.callout).foregroundStyle(Color.rrDoux).fixedSize(horizontal: false, vertical: true)
                 .help(explication)
-            TextField("Ex. 54000 Nancy", text: $adresse).textFieldStyle(StyleChamp()).onSubmit(continuer)
+            TextField(invite: "Ex. 54000 Nancy", text: $adresse).textFieldStyle(StyleChamp()).onSubmit(continuer)
             if !erreur.isEmpty { Text(erreur).font(.callout).foregroundStyle(Color.rrAlerte).fixedSize(horizontal: false, vertical: true) }
             Text("Elle est enregistrée dans **Mon compte**. Le Bon Coin n'affiche que **la ville** aux acheteurs. Rien n'a été publié.").font(.caption).foregroundStyle(Color.rrDoux)
             HStack {

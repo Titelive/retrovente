@@ -245,8 +245,8 @@ enum Libelles {
         switch s {
         case "en_vente", "recu": return (c(0xE6F6D2, 0x24401A), c(0x1F5E12, 0xB5F09A))   // tout va bien : vert
         case "reserve": return (c(0xFFF0B8, 0x4A3806), c(0x6A4400, 0xFFD873))              // ça attend : jaune
-        case "vendu", "envoye": return (c(0xFFE8D6, 0x43230F), c(0xB23300, 0xFF9466))      // vendu, à suivre : orange
-        default: return (c(0xF6EEE4, 0x2C2150), c(0x553285, 0xC9B6FF))                     // retiré : crème et prune, jamais de gris
+        case "vendu", "envoye": return (c(0xEFECFA, 0x2E2750), c(0x2B2350, 0xE9E4FF))      // vendu, à suivre : orange
+        default: return (c(0xEFECFA, 0x2E2750), c(0x4B4470, 0xC4BEEA))                     // retiré : crème et prune, jamais de gris
         }
     }
     static func couleurStatut(_ s: String) -> Color { couleursStatut(s).fond }
@@ -348,6 +348,9 @@ func jpegData(_ image: NSImage, max: CGFloat = 2000, poids: Int = 2_000_000) -> 
         guard let ctx = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0,
                                   space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { return nil }
         ctx.interpolationQuality = .high
+        // fond blanc : une photo avec de la transparence ne devient pas noire en JPEG
+        ctx.setFillColor(CGColor(red: 1, green: 1, blue: 1, alpha: 1))
+        ctx.fill(CGRect(x: 0, y: 0, width: w, height: h))
         ctx.draw(cg, in: CGRect(x: 0, y: 0, width: w, height: h))
         guard let r = ctx.makeImage() else { return nil }
         let rep = NSBitmapImageRep(cgImage: r)
@@ -366,7 +369,7 @@ func jpegData(_ image: NSImage, max: CGFloat = 2000, poids: Int = 2_000_000) -> 
 /// téléchargé qu'une fois, même si plusieurs cartes le demandent en même temps.
 @MainActor
 final class Images {
-    enum Taille: CGFloat { case mini = 200, carte = 720, grande = 1600, pleine = 0 }
+    enum Taille: CGFloat { case mini = 200, carte = 1040, grande = 1600, pleine = 0 }
     private static let images: NSCache<NSString, NSImage> = { let c = NSCache<NSString, NSImage>(); c.totalCostLimit = 300 << 20; return c }()
     private static let donnees: NSCache<NSURL, NSData> = { let c = NSCache<NSURL, NSData>(); c.totalCostLimit = 150 << 20; return c }()
     private static var enVol: [String: Task<NSImage?, Never>] = [:]
@@ -934,7 +937,19 @@ final class Appli: ObservableObject {
     struct Redaction { var titre: String; var texte: String; var etat: String?; var legendes: [String]; var defauts: [Defaut]? = nil }
     /// Notes de la fiche après des défauts vus sur les photos : les phrases qui disent le contraire (« sans défaut »,
     /// « en bon état », « impeccable »…) sont retirées, le reste est gardé, et chaque défaut est ajouté s'il n'y est pas.
-    static func notesAvecDefauts(_ notes: String, _ d: [Defaut]) -> String {
+    /// Les défauts vus à la description précédente (`anciens`) sont retirés d'abord : une réécriture ne les ajoute pas en double
+    /// (Jet Force Gemini : « Petite rayure sombre… » puis « Petite rayure et point sombre… » à la suite).
+    static func notesAvecDefauts(_ notes: String, _ d: [Defaut], anciens: [Defaut] = []) -> String {
+        let vieux = Set(anciens.map { $0.texte.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: ". ")) })
+        var notes = notes
+        if !vieux.isEmpty {
+            var gardees: [String] = []
+            notes.enumerateSubstrings(in: notes.startIndex..., options: .bySentences) { p, _, _, _ in
+                guard let p = p?.trimmingCharacters(in: .whitespacesAndNewlines), !p.isEmpty else { return }
+                if !vieux.contains(p.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: ". "))) { gardees.append(p) }
+            }
+            notes = gardees.joined(separator: " ")
+        }
         guard !d.isEmpty else { return notes }
         let contraire = try? NSRegularExpression(pattern: "sans (aucun )?défaut|aucun défaut|(très )?bon état|impeccable|parfait|comme neuf|intact", options: [.caseInsensitive])
         var phrases: [String] = []
@@ -965,7 +980,9 @@ final class Appli: ObservableObject {
             guard let (d, _) = try? await URLSession.shared.data(from: API.urlPhoto(a.id, p.id)), let i = NSImage(data: d), let j = jpegData(i, max: 1200, poids: poids) else { break }
             datas.append(j)
         }
-        guard !datas.isEmpty, let j = try? await API.json("POST", "/api/ia/legender", ["photos": datas, "objet": ["titre": a.titre, "plateforme": a.plateforme, "categorie": a.categorie]]) else { return ([], "", nil, "") }
+        // L'id de l'article et de ses photos : le serveur lit ses propres fichiers (une copie refaite ici arrivait parfois toute noire).
+        let ids = a.photos.prefix(8).map(\.id)
+        guard !datas.isEmpty, let j = try? await API.json("POST", "/api/ia/legender", ["photos": datas, "objet": ["id": a.id, "photoIds": ids, "titre": a.titre, "plateforme": a.plateforme, "categorie": a.categorie]]) else { return ([], "", nil, "") }
         // « code » : « non_utilise » ou « utilise » quand une photo montre un code (téléchargement, DLC, bonus), "" sinon.
         // « defauts » : défauts réels vus sur l'ensemble des photos ; « etatMax » : le meilleur état qu'ils permettent.
         let defauts = (j["defauts"] as? [[String: Any]]).map { $0.compactMap(Defaut.init) }
@@ -1010,7 +1027,9 @@ final class Appli: ObservableObject {
     }
 
     /// Cote IA de l'article, gardée dans sa fiche.
-    func estimerCote(_ a: Article) async -> Article? {
+    /// Une cote introuvable s'affiche dans le bandeau du bas, jamais dans une fenêtre à fermer. « discret » : cote refaite
+    /// toute seule (après la rédaction de l'annonce), l'échec ne s'affiche pas ici.
+    func estimerCote(_ a: Article, discret: Bool = false) async -> Article? {
         do {
             var objet: [String: Any] = ["titre": a.titre, "categorie": a.categorie, "plateforme": a.plateforme, "region": a.region, "etat": a.etat, "contenu": a.contenu, "defauts": a.defauts.map(\.brut)]
             // La cote part toujours de la PREMIÈRE photo (la face de l'objet) : l'IA y reconnaît l'édition exacte.
@@ -1021,7 +1040,11 @@ final class Appli: ObservableObject {
             var b = a; b.cote = Cote(c)
             if b.prixDemande == nil, let p = (c["conseille"] as? NSNumber)?.doubleValue { b.prixDemande = p }   // prix vide : le prix conseillé
             return await enregistrer(b)
-        } catch { signaler(error); return nil }
+        } catch {
+            if let r = error as? ErreurRR, r.status == 401 { signaler(error) }
+            else if !discret { message = "⚠️ " + ((error as? ErreurRR)?.message ?? error.localizedDescription) }
+            return nil
+        }
     }
 
     // Compte

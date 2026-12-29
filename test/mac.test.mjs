@@ -173,6 +173,10 @@ test("publier : toujours avec les valeurs affichées dans la fiche, enregistrée
   assert.match(champs, /onChange\(of: texte\)[^\n]*valeur = v/);
 });
 
+test("zones de texte : à la taille de leur contenu", () => {
+  for (const f of ["Vues", "MessagesFiche", "Espace", "Liste"]) assert.doesNotMatch(lire(`mac/Sources/${f}.swift`), /TextEditor\(/, `${f} : utiliser ZoneTexte`);
+});
+
 test("dépôt : jamais un autre article, jamais deux fois sans accord", () => {
   const s = (f) => lire("mac/Sources/" + f), c = s("Coulisses.swift");
   // Toute la protection est dans l'unique porte d'entrée du dépôt.

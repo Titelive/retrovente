@@ -17,23 +17,29 @@ extension Color {
         Color(nsColor: NSColor(name: nil) { a in a.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? NSColor(hex: sombre) : NSColor(hex: clair) })
     }
     /// Fond de la page : crème chaud en clair, nuit violette en sombre (jamais de gris). Un aplat, sans dégradé.
-    static let rrFond = rrDyn(0xFFF9F1, 0x150F26)
+    static let rrFond = rrDyn(0xF8F7FD, 0x15122A)
     /// Fond de la barre latérale, un cran plus soutenu que la page.
-    static let rrSurface = rrDyn(0xFFF0E0, 0x1C1433)
+    static let rrSurface = rrDyn(0xF0EEF9, 0x1B1732)
     /// Cartes et lignes : blanc franc posé sur la page, violet profond en sombre.
-    static let rrCarte = rrDyn(0xFFFFFF, 0x261B42)
+    static let rrCarte = rrDyn(0xFFFFFF, 0x231E3D)
     /// Texte secondaire : prune (contraste ≥ 7:1 sur blanc), lavande en sombre, à la place du gris.
-    static let rrDoux = rrDyn(0x553285, 0xC9B6FF)
+    static let rrDoux = rrDyn(0x3F3A5E, 0xC4BEEA)
+    /// Icônes : encre, comme le texte. L'orange est réservé à ce qui se clique en premier et à ce qui est choisi.
+    static let rrIcone = rrDyn(0x2B2350, 0xE9E4FF)
+    /// Creux discret : champ, option choisie, pastille, à la place des pastels.
+    static let rrCreux = rrDyn(0xEFECFA, 0x2E2750)
     /// Traits et contours discrets : pêche en clair, violet en sombre, jamais gris.
-    static let rrTrait = rrDyn(0xF9DFC6, 0x3C2C6B)
+    static let rrTrait = rrDyn(0xE5E1F3, 0x353057)
     /// Ombre douce des cartes, teintée de prune.
     static let rrOmbre = rrDyn(0x4A2080, 0x000000)
     /// Dégradé des boutons et pastilles d'accent (orange vif → orange profond).
-    static let rrDegrade = LinearGradient(colors: [Color(nsColor: NSColor(hex: 0xF25A1C)), Color(nsColor: NSColor(hex: 0xD63F00))], startPoint: .topLeading, endPoint: .bottomTrailing)
+    static let rrDegrade = LinearGradient(colors: [Color(nsColor: NSColor(hex: 0xCC3A00)), Color(nsColor: NSColor(hex: 0xCC3A00))], startPoint: .topLeading, endPoint: .bottomTrailing)
     /// Attention, à faire : orange brûlé lisible en texte (celui du système ne l'était pas en clair).
     static let rrAlerte = rrDyn(0x9A4500, 0xFFB070)
     /// Fond des boutons principaux du Mac, texte blanc dessus (≥ 4,5:1 dans les deux modes).
     static let rrAccentFond = rrDyn(0xCC3A00, 0xC93F06)
+    /// Teinte des menus et du texte sélectionné : l'encre donnait une sélection grise.
+    static let rrPrune = rrDyn(0x4B2E83, 0xC9B6FF)
     static let rrNuit = Color(nsColor: NSColor(hex: 0x150F26))
 }
 
@@ -51,7 +57,7 @@ enum Teinte: CaseIterable {
     }
     var pastel: Color {
         switch self {
-        case .orange: return .rrDyn(0xFFE8D6, 0x43230F)
+        case .orange: return .rrDyn(0xEFECFA, 0x2E2750)
         case .vert: return .rrDyn(0xE6F6D2, 0x24401A)
         case .jaune: return .rrDyn(0xFFF0B8, 0x4A3806)
         }
@@ -198,7 +204,7 @@ struct EnTete<Boutons: View>: View {
             // Titre et sous-titre sur une ligne chacun (tronqués si la fenêtre est étroite), boutons jamais repliés :
             // un texte écrasé qui passe à la ligne à chaque lettre agrandissait toute la vue au-delà de la fenêtre.
             VStack(alignment: .leading, spacing: 2) {
-                Text(titre).font(.system(size: EnTete.taille, weight: .heavy, design: .rounded)).tracking(-0.4).lineLimit(1).minimumScaleFactor(0.65).truncationMode(.tail)
+                Text(titre).font(.system(size: EnTete.taille, weight: .bold)).tracking(-0.4).lineLimit(1).minimumScaleFactor(0.65).truncationMode(.tail)
                 if !sousTitre.isEmpty { Text(sousTitre).font(.callout).foregroundStyle(Color.rrDoux).lineLimit(1) }
             }.frame(minWidth: 80, alignment: .leading)
             Spacer(minLength: 8)
@@ -261,10 +267,10 @@ struct Connexion: View {
             Circle().fill(Color.rrAccent.opacity(0.35)).frame(width: 420).blur(radius: 120).offset(x: 220, y: -160)
             VStack(spacing: 18) {
                 Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 72, height: 72)
-                (Text("Retro").foregroundColor(.white) + Text("Revente").foregroundColor(.rrAccent)).font(.system(size: 30, weight: .heavy, design: .rounded))
+                (Text("Retro").foregroundColor(.white) + Text("Revente").foregroundColor(.rrAccent)).font(.system(size: 30, weight: .bold))
                 Text("Content de te revoir").font(.title3.weight(.semibold)).foregroundStyle(.white.opacity(0.8))
                 VStack(spacing: 10) {
-                    TextField("E-mail", text: $email).textContentType(.username)
+                    TextField(invite: "E-mail", text: $email).textContentType(.username)
                         #if os(iOS)
                         .keyboardType(.emailAddress).textInputAutocapitalization(.never).autocorrectionDisabled()
                         #endif
@@ -318,6 +324,19 @@ struct Accueil: View {
     @State private var recacher: DispatchWorkItem?
     @State private var dansPanneau = false
 
+    @Environment(\.accessibilityReduceMotion) private var sansMouvement
+    @ViewBuilder private var page: some View {
+        // La fiche d'abord : ouverte depuis l'accueil ou une liste, « Retour » y ramène.
+        if let id = appli.selection, let a = appli.articles.first(where: { $0.id == id }) {
+            Fiche(appli: appli, article: a, fermer: { appli.selection = nil }).id(id)
+        }
+        else if filtre == "@accueil" { vitrine }
+        else if filtre == "@trophees" { Trophees(appli: appli) }
+        else if filtre == "@bilan" { Bilan(appli: appli) }
+        else if filtre == "@compte" { MonCompte(appli: appli) }
+        else { Grille(appli: appli, articles: appli.visibles(filtre, appli.recherche), titre: titre, filtre: filtre) }
+    }
+
     @ViewBuilder private var barreLaterale: some View {
             List {
                 ligne("@accueil", "Accueil", "house", nil)
@@ -356,17 +375,10 @@ struct Accueil: View {
         NavigationSplitView(columnVisibility: visibilite) {
             barreLaterale
         } detail: {
-            // La fiche d'abord : ouverte depuis l'accueil ou une liste, « Retour » y ramène.
-            if let id = appli.selection, let a = appli.articles.first(where: { $0.id == id }) {
-                Fiche(appli: appli, article: a, fermer: { appli.selection = nil }).id(id)
-            }
-            else if filtre == "@accueil" { vitrine }
-            else if filtre == "@trophees" { Trophees(appli: appli) }
-            else if filtre == "@bilan" { Bilan(appli: appli) }
-            else if filtre == "@compte" { MonCompte(appli: appli) }
-            else {
-                Grille(appli: appli, articles: appli.visibles(filtre, appli.recherche), titre: titre, filtre: filtre)
-            }
+            // Un fondu court d'un écran à l'autre, comme dans les apps du système.
+            ZStack { page.transition(.opacity) }
+                .animation(sansMouvement ? nil : .easeInOut(duration: 0.18), value: appli.selection)
+                .animation(sansMouvement ? nil : .easeInOut(duration: 0.18), value: appli.rubrique)
         }
         .overlay(alignment: .leading) {
             // Barre masquée : la souris sur le bord gauche (ou sur le bouton du haut) l'ouvre, la page se décale.
@@ -422,11 +434,11 @@ struct Accueil: View {
         let actif = filtre == id && appli.selection == nil
         return Button { aller(id) } label: {
             HStack {
-                Label { Text(nom) } icon: { Image(systemName: symbole).foregroundStyle(actif ? Color.white : Color.rrAccent) }
+                Label { Text(nom) } icon: { Image(systemName: symbole).foregroundStyle(actif ? Color.white : Color.rrIcone) }
                 Spacer()
                 // Un compteur seulement quand il y a quelque chose à compter.
                 if let n, n > 0 {
-                    Text("\(n)").font(.system(size: 12, weight: .semibold, design: .rounded).monospacedDigit())
+                    Text("\(n)").font(.system(size: 12, weight: .semibold).monospacedDigit())
                         .foregroundStyle(actif ? Color.white : Color.rrDoux)
                 }
             }
@@ -452,11 +464,11 @@ struct CarteCompte: View {
             HStack(spacing: 10) {
                 Avatar(profil: appli.profil, taille: 32)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(appli.profil.nom).font(.system(size: 13, weight: .bold, design: .rounded)).foregroundStyle(actif ? Color.white : Color.rrTexteFort).lineLimit(1)
+                    Text(appli.profil.nom).font(.system(size: 13, weight: .bold)).foregroundStyle(actif ? Color.white : Color.rrTexteFort).lineLimit(1)
                     Text("Niveau \(n.niv)").font(.system(size: 11, weight: .medium)).foregroundStyle(actif ? Color.white : Color.rrDoux).lineLimit(1)
                 }
                 Spacer(minLength: 0)
-                Image(systemName: "gearshape").font(.system(size: 13, weight: .semibold)).foregroundStyle(actif ? Color.white : Color.rrAccent)
+                Image(systemName: "gearshape").font(.system(size: 13, weight: .semibold)).foregroundStyle(actif ? Color.white : Color.rrIcone)
             }
             .padding(.horizontal, 9).padding(.vertical, 7)
             .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(actif ? Color.rrAccentFond : Color.rrTrait.opacity(survol ? 0.7 : 0)))
@@ -509,12 +521,12 @@ struct Avatar: View {
     let profil: Profil; let taille: CGFloat
     var body: some View {
         ZStack {
-            Circle().fill(Color.rrDoux.opacity(0.22))
+            Circle().fill(Color.rrDyn(0xDCD5F5, 0x40376B))
             if let i = image { Image(nsImage: i).resizable().scaledToFill() }
-            else { Text(String(profil.nom.prefix(1)).uppercased()).font(.system(size: taille * 0.45, weight: .heavy, design: .rounded)).foregroundColor(.primary) }
+            else { Text(String(profil.nom.prefix(1)).uppercased()).font(.system(size: taille * 0.45, weight: .bold)).foregroundColor(.primary) }
         }
         .frame(width: taille, height: taille).clipShape(Circle())
-        .overlay(Circle().stroke(Color.rrAccent.opacity(0.8), lineWidth: 1.5))
+        .overlay(Circle().stroke(Color.rrTrait, lineWidth: 1))
     }
     private var image: NSImage? {
         guard profil.avatar.hasPrefix("data:image"), let v = profil.avatar.split(separator: ",").last, let d = Data(base64Encoded: String(v)) else { return nil }
@@ -533,14 +545,14 @@ struct Vignette: View {
     static func url(_ a: Article, _ photo: Photo?) -> URL? { (photo ?? a.photos.first).map { API.urlPhoto(a.id, $0.id, v: a.modifie) } }
     var body: some View {
         // La photo remplit le cadre sans jamais en sortir (le cadre fixe la taille, la photo est rognée).
-        Rectangle().fill(LinearGradient(colors: [Color.rrAccent.opacity(0.12), Color.rrAccent.opacity(0.07)], startPoint: .topLeading, endPoint: .bottomTrailing))
+        Rectangle().fill(Color.rrCreux)
         .overlay {
             if let i = image { Image(nsImage: i).resizable().interpolation(.medium).scaledToFill() }
             else {
                 // L'icône suit la taille de la case : elle ne touche jamais les bords d'une miniature.
                 GeometryReader { g in
                     Image(systemName: Libelles.symboleCategorie(article.categorie)).font(.system(size: min(38, min(g.size.width, g.size.height) * 0.4), weight: .light))
-                        .foregroundStyle(Color.rrAccent).frame(width: g.size.width, height: g.size.height)
+                        .foregroundStyle(Color.rrDoux).frame(width: g.size.width, height: g.size.height)
                 }
             }
         }
@@ -644,17 +656,20 @@ struct Fiche: View {
         // Défauts vus sur les photos : la cote est refaite en en tenant compte, et un prix demandé égal à l'ancien
         // prix conseillé suit le nouveau (un prix tapé à la main n'est jamais touché).
         if let d = r.defauts, d != article.defauts {
+            let anciens = article.defauts
             article.defauts = d
-            article.notes = Appli.notesAvecDefauts(article.notes, d)
+            article.notes = Appli.notesAvecDefauts(article.notes, d, anciens: anciens)
             if article.cote != nil {
                 let suit = article.prixDemande == nil || article.prixDemande == article.cote?.conseille
                 var b = article; if suit { b.prixDemande = nil }
-                if let n = await appli.estimerCote(b), article.id == avant.id {
+                if let n = await appli.estimerCote(b, discret: true), article.id == avant.id {
                     article.cote = n.cote; if suit { article.prixDemande = n.prixDemande }
                     original = n
                     if !d.isEmpty { appli.message = "Défaut vu sur les photos : \(d.map(\.texte).joined(separator: ", ")). État, cote et prix ajustés." }
                     return
                 }
+                // Cote non refaite : l'ancienne reste, et l'annonce réécrite est bien là.
+                if article.id == avant.id { appli.message = "⚠️ Annonce réécrite. La cote n'a pas pu être refaite : l'ancienne est gardée." }
             }
         }
         // Rédaction automatique d'une fiche sans autre modification en cours : enregistrée tout de suite.
@@ -727,9 +742,11 @@ struct Fiche: View {
             // Toujours la même place pour chaque chose : les photos à gauche, un onglet à la fois au milieu,
             // les messages à droite quand un acheteur a écrit.
             GeometryReader { geo in
-                let l = geo.size.width - 56, basse = geo.size.height < 580, photos: CGFloat = 260, espace: CGFloat = 18
+                let l = geo.size.width - 56, basse = geo.size.height < 580, espace: CGFloat = 18
                 let messages = aConversations, largeurMessages = min(500, max(360, l * 0.3))
-                let aCote = messages && l >= photos + espace + 470 + espace + largeurMessages
+                let aCote = messages && l >= 260 + espace + 470 + espace + largeurMessages
+                // Grande fenêtre : la photo prend la place, tant que les deux colonnes de la fiche tiennent.
+                let photos: CGFloat = messages ? 260 : min(420, max(260, l - espace - 880))
                 let photosACote = l >= photos + espace + 430
                 let centre = l - (photosACote ? photos + espace : 0) - (aCote ? largeurMessages + espace : 0)
                 // La courbe des vues, favoris et prix : sous « Où c'est en vente » s'il y a la place, sinon dans son onglet.
@@ -802,7 +819,7 @@ struct Fiche: View {
             Button(action: fermer) { Image(systemName: "chevron.left").font(.system(size: 14, weight: .bold)).frame(width: 16, height: 18) }
                 .boutonVerre().keyboardShortcut(appli.alertes.isEmpty ? KeyboardShortcut.cancelAction : nil).help("Retour (Échap)")
             VStack(alignment: .leading, spacing: 2) {
-                Text(article.titre.isEmpty ? "Article" : article.titre).font(.system(size: 22, weight: .heavy, design: .rounded)).foregroundStyle(Color.rrTexteFort)
+                Text(article.titre.isEmpty ? "Article" : article.titre).font(.system(size: 22, weight: .bold)).foregroundStyle(Color.rrTexteFort)
                     .lineLimit(1).minimumScaleFactor(0.75).truncationMode(.tail).help(article.titre)
                 if !article.sousTitre.isEmpty { Text(article.sousTitre).font(.callout).foregroundStyle(Color.rrDoux).lineLimit(1) }
             }.layoutPriority(-1)
@@ -817,7 +834,7 @@ struct Fiche: View {
                     .boutonVerre(principal: true).keyboardShortcut("s").disabled(enCours).fixedSize()
                     .help("Enregistrer les modifications (⌘↩ ou ⌘S, depuis n'importe quel champ)")
             } else {
-                Label("Enregistré", systemImage: "checkmark").font(.callout.weight(.semibold)).foregroundStyle(Teinte.vert.vif).fixedSize()
+                Label("Enregistré", systemImage: "checkmark").font(.callout).foregroundStyle(Color.rrDoux).fixedSize()
             }
             Menu {
                 if article.estLot {
@@ -826,12 +843,11 @@ struct Fiche: View {
                 }
                 Button(role: .destructive) { confirmer = true } label: { Label("Supprimer l'article…", systemImage: "trash") }
             } label: { Image(systemName: "ellipsis.circle").font(.system(size: 18, weight: .semibold)) }
-            .menuStyle(.button).menuIndicator(.hidden).buttonStyle(.borderless).foregroundStyle(Color.rrAccent).fixedSize()
+            .menuStyle(.button).menuIndicator(.hidden).buttonStyle(.borderless).foregroundStyle(Color.rrIcone).tint(Color.rrIcone).fixedSize()
             .help("Autres actions sur l'article")
         }
         .padding(.horizontal, 28).padding(.top, 4).padding(.bottom, 12)
-        .background { Color.rrCarte.ignoresSafeArea(edges: .top) }
-        .overlay(alignment: .bottom) { Rectangle().fill(Color.rrTrait).frame(height: 1) }
+        .background { Color.rrFond.ignoresSafeArea(edges: .top) }
     }
     /// Le prix, et dessous ce que l'article rapporte (marge prévue, ou bénéfice une fois vendu).
     @ViewBuilder private var prixEntete: some View {
@@ -840,7 +856,7 @@ struct Fiche: View {
                                   : article.prixDemande.flatMap { p in article.prixAchat.map { p - $0 } }
         if let p = vendu ? article.prixVente : article.prixDemande {
             VStack(alignment: .trailing, spacing: 1) {
-                Text(Libelles.prix(p)).font(.system(size: 22, weight: .heavy, design: .rounded)).foregroundStyle(Color.rrTexteFort)
+                Text(Libelles.prix(p)).font(.system(size: 22, weight: .bold)).foregroundStyle(Color.rrTexteFort)
                 if let g = gain {
                     Text("\(vendu ? "Bénéfice" : "Marge") \(g >= 0 ? "+" : "")\(Libelles.prix(g))").font(.caption.weight(.semibold))
                         .foregroundStyle(g >= 0 ? Teinte.vert.vif : Color.rrDanger)
@@ -860,14 +876,18 @@ struct Fiche: View {
             Pastilles(Binding(get: { choisi }, set: { onglet = $0 }), l.map { ($0, $0 == .messages && nonLus > 0 ? "Messages (\(nonLus))" : $0.rawValue) })
             if choisi == .messages {
                 MessagesFiche(appli: appli, m: appli.messagerie, article: article, pleineLargeur: true, basse: basse).frame(maxHeight: .infinity, alignment: .top)
+            } else if choisi == .annonce {
+                // Le texte prend sa hauteur, puis défile dans sa zone. Pas de ViewThatFits : il changerait de vue en pleine frappe.
+                blocAnnonce.id(choisi).transition(.opacity)
             } else {
                 ViewThatFits(in: .vertical) {
                     contenu(choisi, largeur, courbe: courbe, basse: basse)
                     ScrollView(showsIndicators: false) { contenu(choisi, largeur, courbe: courbe, basse: basse) }
                 }
+                .id(choisi).transition(.opacity)   // d'un onglet à l'autre : un fondu, rien ne glisse
             }
         }
-        .textFieldStyle(StyleChamp()).tint(Teinte.orange.vif)
+        .textFieldStyle(StyleChamp()).tint(Color.rrPrune)   // menus et texte sélectionné en prune : l'orange reste à l'action principale
         .frame(maxHeight: .infinity, alignment: .top)
     }
     @ViewBuilder private func contenu(_ o: Onglet, _ largeur: CGFloat, courbe: Bool, basse: Bool) -> some View {
@@ -880,13 +900,22 @@ struct Fiche: View {
             else { VStack(spacing: 12) { blocVente; if courbe { blocEvolution() } } }
         case .evolution: blocEvolution(basse ? 72 : 96)
         case .article: coteACote(deux) { blocArticle } _: { blocNotes }
-        case .annonce: blocAnnonce(etire: true)
+        case .annonce: blocAnnonce
         case .cote: BlocCote(appli: appli, article: $article, original: $original, compact: true)
         case .messages: EmptyView()
         }
     }
+    /// Une colonne calée sur son bord haut. Un champ à l'intérieur impose son propre repère d'alignement :
+    /// sans le remettre au bord, la carte « Prix » descendait de 5 points par rapport à sa voisine.
+    private func colonneHaute<V: View>(_ v: V) -> some View {
+        v.alignmentGuide(VerticalAlignment.top) { _ in 0 }.alignmentGuide(VerticalAlignment.center) { $0.height / 2 }
+            .frame(maxWidth: .infinity, alignment: .top).alignmentGuide(VerticalAlignment.top) { _ in 0 }
+    }
     @ViewBuilder private func coteACote<A: View, B: View>(_ deux: Bool, @ViewBuilder _ a: () -> A, @ViewBuilder _ b: () -> B) -> some View {
-        if deux { HStack(alignment: .top, spacing: 12) { a().frame(maxWidth: .infinity); b().frame(maxWidth: .infinity) } }
+        if deux { HStack(alignment: .top, spacing: 12) {
+                colonneHaute(a()); colonneHaute(b())
+            }
+         }
         else { VStack(spacing: 12) { a(); b() } }
     }
     #endif
@@ -962,7 +991,8 @@ struct Fiche: View {
             Task {
                 let n = await appli.estimerCote(article)
                 if let n { article.cote = n.cote; original?.cote = n.cote }
-                appli.message = n?.cote?.conseille.map { "Cote à jour : \(Libelles.prix($0)) conseillés." }
+                // Échec : estimerCote a déjà écrit la raison dans le bandeau.
+                if let n { appli.message = n.cote?.conseille.map { "Cote à jour : \(Libelles.prix($0)) conseillés." } }
                 enCours = false
             }
         case .prendreCote:
@@ -1122,12 +1152,12 @@ struct Fiche: View {
                     }
                     if ajoutEnCours > 0 { ProgressView().controlSize(.small).frame(width: 58, height: 58) }
                     Button { photosOuvert = true } label: { Image(systemName: "photo.on.rectangle.angled").font(.title3).frame(width: 58, height: 58) }
-                        .auClavier().buttonStyle(.plain).foregroundStyle(Teinte.orange.vif).background(Teinte.orange.pastel, in: RoundedRectangle(cornerRadius: 12)).help("Ajouter des photos depuis l'app Photos")
+                        .auClavier().buttonStyle(.plain).foregroundStyle(Color.rrIcone).background(Color.rrCreux, in: RoundedRectangle(cornerRadius: 12)).help("Ajouter des photos depuis l'app Photos")
                     #if os(iOS)
                     Button { cameraOuverte = true } label: { Image(systemName: "camera").font(.title3).frame(width: 58, height: 58) }
-                        .auClavier().buttonStyle(.plain).foregroundStyle(Teinte.orange.vif).background(Teinte.orange.pastel, in: RoundedRectangle(cornerRadius: 12))
+                        .auClavier().buttonStyle(.plain).foregroundStyle(Color.rrIcone).background(Color.rrCreux, in: RoundedRectangle(cornerRadius: 12))
                     Button { choisirPhoto() } label: { Image(systemName: "folder").font(.title3).frame(width: 58, height: 58) }
-                        .auClavier().buttonStyle(.plain).foregroundStyle(Teinte.orange.vif).background(Teinte.orange.pastel, in: RoundedRectangle(cornerRadius: 12)).help("Ajouter des photos depuis un dossier")
+                        .auClavier().buttonStyle(.plain).foregroundStyle(Color.rrIcone).background(Color.rrCreux, in: RoundedRectangle(cornerRadius: 12)).help("Ajouter des photos depuis un dossier")
                     #endif
                 }.padding(2)
                 // Vignette lâchée à côté des autres (entre deux, au bout de la bande) : l'ordre déjà pris est gardé.
@@ -1167,7 +1197,7 @@ struct Fiche: View {
             if !article.photos.isEmpty { outilsPhoto }
             // Seul rouge de la fiche : un simple lien, sans fond, sous les autres actions.
             Button(role: .destructive) { confirmer = true } label: {
-                Label("Supprimer l'article", systemImage: "trash").font(.system(size: 13, weight: .semibold, design: .rounded))
+                Label("Supprimer l'article", systemImage: "trash").font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(Color.rrDanger).frame(maxWidth: .infinity).padding(.vertical, 6).contentShape(Rectangle())
             }.auClavier().buttonStyle(.plain).padding(.top, 4)
             #endif
@@ -1214,7 +1244,7 @@ struct Fiche: View {
                     Button(role: .destructive) { executer(.retirerPhoto) } label: { Label("Retirer cette photo", systemImage: "trash") }
                 }
             } label: { Image(systemName: "ellipsis.circle").font(.system(size: 18, weight: .semibold)) }
-            .menuStyle(.button).menuIndicator(.hidden).buttonStyle(.borderless).foregroundStyle(Color.rrAccent).fixedSize()
+            .menuStyle(.button).menuIndicator(.hidden).buttonStyle(.borderless).foregroundStyle(Color.rrIcone).tint(Color.rrIcone).fixedSize()
             .help("Ajouter, pivoter, exporter ou retirer des photos")
         }
     }
@@ -1273,7 +1303,7 @@ struct Fiche: View {
                     if enCours { ProgressView().controlSize(.small) } else { Image(systemName: symbole).font(.system(size: 15, weight: .semibold)) }
                 }
                 .frame(width: 30, height: 30).foregroundStyle(ia ? Color.rrAccent : Color.rrTexteFort)
-                Text(nom).font(.system(size: 11.5, weight: .semibold, design: .rounded)).lineLimit(1).foregroundStyle(Color.rrTexteFort)
+                Text(nom).font(.system(size: 11.5, weight: .semibold)).lineLimit(1).foregroundStyle(Color.rrTexteFort)
             }
             .frame(maxWidth: .infinity).padding(.vertical, 8)
             .background(Color.rrCarte, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
@@ -1301,7 +1331,7 @@ struct Fiche: View {
             blocVente
             blocEvolution()
             BlocCote(appli: appli, article: $article, original: $original, compact: true)
-            blocAnnonce(etire: false)
+            blocAnnonce
             blocNotes
         }
         .textFieldStyle(StyleChamp())
@@ -1311,37 +1341,37 @@ struct Fiche: View {
 
     private var blocNotes: some View {
         bloc("Notes", "note.text") {
-            TextEditor(text: $article.notes).focused($champActif, equals: .notes).font(.body).frame(minHeight: 44, idealHeight: 44, maxHeight: 90).scrollContentBackground(.hidden)
-                .padding(6).background(Color.rrAccent.opacity(0.07), in: RoundedRectangle(cornerRadius: 8))
+            ZoneTexte(texte: $article.notes, plafond: 180).focused($champActif, equals: .notes).fondZone(champActif == .notes)
         }
     }
 
     private var blocArticle: some View {
             bloc("Article", "gamecontroller") {
-                champ("Titre") { TextField("Nom du jeu, de la console…", text: $article.titre).focused($champActif, equals: .titre) }
+                champ("Titre") { TextField(invite: "Nom du jeu, de la console…", text: $article.titre).focused($champActif, equals: .titre) }
                 RangeeAdaptee(espacement: nil, colonnes: 2) {
                     champ("Catégorie") { Picker("", selection: $article.categorie) { ForEach(Libelles.categories, id: \.0) { Text($0.1).tag($0.0) } }.labelsHidden() }
-                    champ(article.estObjet ? "Type" : "Plateforme") { TextField(article.categorie == "connectes" ? "Écouteurs sans fil…" : article.estObjet ? "Livre, figurine…" : "Nintendo 64…", text: $article.plateforme) }
-                    champ(article.categorie == "connectes" ? "Couleur" : "Région") { TextField(article.categorie == "connectes" ? "Blanc…" : "PAL EUR…", text: $article.region) }
+                    champ(article.estObjet ? "Type" : "Plateforme") { TextField(invite: article.categorie == "connectes" ? "Écouteurs sans fil…" : article.estObjet ? "Livre, figurine…" : "Nintendo 64…", text: $article.plateforme) }
+                    champ(article.categorie == "connectes" ? "Couleur" : "Région") { TextField(invite: article.categorie == "connectes" ? "Blanc…" : "PAL EUR…", text: $article.region) }
                 }
                 RangeeAdaptee(espacement: nil, colonnes: 2) {
                     champ("État") { Picker("", selection: $article.etat) { ForEach(Libelles.etats, id: \.0) { Text($0.1).tag($0.0) } }.labelsHidden() }
                     if !article.sansRarete {
                         champ("Contenu") { Picker("", selection: $article.contenu) { ForEach(Libelles.contenus(pour: article.plateforme), id: \.0) { Text($0.1).tag($0.0) } }.labelsHidden() }
+                            .layoutPriority(1)   // « Complet (boîte et notice) » se lit en entier
                             .onAppear { if Libelles.sansNotice(article.plateforme), article.contenu == "boite" { article.contenu = "complet" } }
                             .onChange(of: article.plateforme) { p in if Libelles.sansNotice(p), article.contenu == "boite" { article.contenu = "complet" } }
                         // Rareté sur le marché de l'occasion, comme sur le site : établie par l'IA, pas modifiable à la main.
                         if !article.estLot {
                             champ("Rareté") {
                                 HStack(spacing: 8) {
-                                    if article.rangRarete >= 2 { BadgeRarete(article: article) }
-                                    else if article.rareteJeu == "commun" {
-                                        Text("Commun").font(.system(size: 11, weight: .heavy, design: .rounded)).foregroundStyle(Color.rrDoux)
+                                    if article.rangRarete >= 3 { BadgeRarete(article: article) }
+                                    else if article.rangRarete >= 1 {
+                                        Text(Libelles.rarete[article.rareteJeu] ?? "Commun").font(.system(size: 11, weight: .bold)).foregroundStyle(Color.rrDoux)
                                             .padding(.horizontal, 8).frame(height: 22).background(RoundedRectangle(cornerRadius: 7).fill(Color.rrTrait))
                                     }
-                                    Text(article.rareteJeu.isEmpty ? "Établie par l'IA à l'enregistrement" : article.rangRarete >= 2 ? "" : "établie par l'IA").font(.caption).foregroundStyle(Color.rrDoux).lineLimit(1)
+                                    if article.rangRarete < 2 { Text(article.rareteJeu.isEmpty ? "Établie par l'IA à l'enregistrement" : "établie par l'IA").font(.caption).foregroundStyle(Color.rrDoux).lineLimit(1) }
                                 }
-                                .frame(height: 22)
+                                .frame(height: 24)
                                 .help("Rareté du jeu sur le marché de l'occasion, estimée par l'IA puis précisée par la cote")
                             }
                         }
@@ -1468,7 +1498,7 @@ struct Fiche: View {
             Button { Task { await oublierLien() } } label: { Label("Oublier le lien", systemImage: "link.badge.plus") }
             Button(role: .destructive) { retirer = true } label: { Label("Supprimer du Bon Coin…", systemImage: "trash") }
         } label: { Image(systemName: "ellipsis.circle").font(.system(size: 16, weight: .semibold)) }
-        .menuStyle(.button).menuIndicator(.hidden).buttonStyle(.borderless).foregroundStyle(Color.rrAccent).fixedSize()
+        .menuStyle(.button).menuIndicator(.hidden).buttonStyle(.borderless).foregroundStyle(Color.rrIcone).tint(Color.rrIcone).fixedSize()
         .help("Voir, mettre à jour ou supprimer l'annonce Le Bon Coin")
     }
 
@@ -1508,7 +1538,7 @@ struct Fiche: View {
             Divider()
             Button { Task { await lier(.ebay, "") } } label: { Label("Oublier le lien", systemImage: "link.badge.plus") }
         } label: { Image(systemName: "ellipsis.circle").font(.system(size: 16, weight: .semibold)) }
-        .menuStyle(.button).menuIndicator(.hidden).buttonStyle(.borderless).foregroundStyle(Color.rrAccent).fixedSize()
+        .menuStyle(.button).menuIndicator(.hidden).buttonStyle(.borderless).foregroundStyle(Color.rrIcone).tint(Color.rrIcone).fixedSize()
         .help("Voir l'annonce eBay ou oublier son lien")
     }
     /// Achat immédiat (au prix demandé) ou enchère (prix de départ, durée, achat immédiat facultatif).
@@ -1543,7 +1573,7 @@ struct Fiche: View {
     /// « Déjà en ligne ? » : coller le lien d'une annonce publiée hors de l'app pour la relier à la fiche.
     private func boutonLier(_ p: Plateforme) -> some View {
         Button { lienSaisi = ""; aLier = p } label: { Label("Déjà en ligne ?", systemImage: "link").font(.caption.weight(.semibold)) }
-            .auClavier().buttonStyle(.borderless).foregroundStyle(Color.rrAccent)
+            .auClavier().buttonStyle(.borderless).foregroundStyle(Color.rrDoux)
             .help("Tu l'as déjà publiée sur \(p.nom) ? Colle son lien pour la relier à la fiche")
             .popover(isPresented: Binding(get: { aLier == p }, set: { if !$0 { aLier = nil } }), arrowEdge: .bottom) {
                 VStack(alignment: .leading, spacing: 10) {
@@ -1596,12 +1626,12 @@ struct Fiche: View {
     }
     #endif
 
-    private func blocAnnonce(etire: Bool) -> some View {
-            carteFiche("Annonce", "text.alignleft", etire: etire, droite: {
+    private var blocAnnonce: some View {
+            carteFiche("Annonce", "text.alignleft", droite: {
                     Button { Task { await rediger(forcer: true) } } label: {
                         Label(article.texteAnnonce.isEmpty ? "Rédiger avec l'IA" : "Réécrire avec l'IA", systemImage: "sparkles")
                     }
-                    .auClavier().buttonStyle(.borderedProminent).pilule().tint(.rrAccent).foregroundStyle(.white)
+                    .boutonVerre(principal: article.texteAnnonce.isEmpty)   // déjà rédigée : l'orange reste à « Enregistrer »
                     .disabled(redaction || article.estLot).help("Titre et texte de l'annonce rédigés par l'IA RetroRevente, qui regarde chaque photo")
             }) {
                 HStack(spacing: 8) {
@@ -1609,12 +1639,10 @@ struct Fiche: View {
                     Text(redaction ? LocalizedStringKey("L'IA **regarde chaque photo** et **rédige ton annonce**…")
                                    : "**Un seul texte** pour **Le Bon Coin** et **eBay** (sur eBay, la remise en main propre devient un **envoi suivi**).").explication()
                 }
-                champ("Titre de l'annonce") { TextField("Repris du titre si vide", text: $article.titreAnnonce) }
+                champ("Titre de l'annonce") { TextField(invite: "Repris du titre si vide", text: $article.titreAnnonce) }
                 champ("Texte de l'annonce") {
-                    TextEditor(text: $article.texteAnnonce).focused($champActif, equals: .annonce).font(.body).frame(minHeight: 110, idealHeight: 110, maxHeight: etire ? .infinity : 220).scrollContentBackground(.hidden)
-                        .padding(6).background(Color.rrAccent.opacity(0.07), in: RoundedRectangle(cornerRadius: 8))
+                    ZoneTexte(texte: $article.texteAnnonce, minimum: 80).focused($champActif, equals: .annonce).fondZone(champActif == .annonce)
                 }
-                .frame(maxHeight: etire ? .infinity : nil)
             }
     }
     private func bloc<C: View>(_ titre: String, _ symbole: String, etire: Bool = false, @ViewBuilder _ c: () -> C) -> some View {
@@ -1632,17 +1660,17 @@ struct Fiche: View {
         if let g = gain {
             let c: Color = g >= 0 ? Teinte.vert.vif : Color.rrDanger
             VStack(alignment: .trailing, spacing: 2) {
-                Text((g >= 0 ? "+" : "") + Libelles.prix(g)).font(.system(size: 26, weight: .heavy, design: .rounded)).foregroundStyle(c)
+                Text((g >= 0 ? "+" : "") + Libelles.prix(g)).font(.system(size: 26, weight: .bold)).foregroundStyle(c)
                 Text(vendu ? "Bénéfice" : "Marge prévue").font(.caption.weight(.semibold)).foregroundStyle(Color.rrDoux)
             }
             .padding(.horizontal, 14).padding(.vertical, 8).background(c.opacity(0.12), in: RoundedRectangle(cornerRadius: 14))
         } else if let p = article.prixDemande {
             VStack(alignment: .trailing, spacing: 2) {
-                Text(Libelles.prix(p)).font(.system(size: 26, weight: .heavy, design: .rounded)).foregroundStyle(Color.rrAccent)
+                Text(Libelles.prix(p)).font(.system(size: 26, weight: .bold)).foregroundStyle(Color.rrAccent)
                 Text("Prix demandé").font(.caption.weight(.semibold)).foregroundStyle(Color.rrDoux)
             }
             .fixedSize()
-            .padding(.horizontal, 14).padding(.vertical, 8).background(Color.rrAccent.opacity(0.12), in: RoundedRectangle(cornerRadius: 14))
+            .padding(.horizontal, 14).padding(.vertical, 8).background(Color.rrCreux, in: RoundedRectangle(cornerRadius: 14))
         }
     }
     #endif
@@ -1703,7 +1731,7 @@ struct Nouveau: View {
                     if let i = image { Image(nsImage: i).resizable().scaledToFit().clipShape(RoundedRectangle(cornerRadius: 18)).padding(14) }
                     else {
                         VStack(spacing: 12) {
-                            Image(systemName: film ? "film" : "camera.viewfinder").font(.system(size: 52, weight: .light)).foregroundStyle(Color.rrAccent)
+                            Image(systemName: film ? "film" : "camera.viewfinder").font(.system(size: 52, weight: .light)).foregroundStyle(Color.rrIcone)
                             #if os(iOS)
                             Text(film ? "Prends la jaquette en photo" : "Prends l'article en photo").font(.title3.weight(.semibold))
                             #else
@@ -1745,10 +1773,10 @@ struct Nouveau: View {
                 }
             } else {
                 Form {
-                    TextField("Titre", text: $article.titre)
+                    TextField(invite: "Titre", text: $article.titre)
                     Picker("Catégorie", selection: $article.categorie) { ForEach(Libelles.categories, id: \.0) { Text($0.1).tag($0.0) } }
-                    TextField(article.estObjet ? "Type" : "Plateforme", text: $article.plateforme)
-                    TextField(article.categorie == "connectes" ? "Couleur" : "Région", text: $article.region)
+                    TextField(invite: article.estObjet ? "Type" : "Plateforme", text: $article.plateforme)
+                    TextField(invite: article.categorie == "connectes" ? "Couleur" : "Région", text: $article.region)
                     Picker("État", selection: $article.etat) { ForEach(Libelles.etats, id: \.0) { Text($0.1).tag($0.0) } }
                     if !article.sansRarete {
                         Picker("Contenu", selection: $article.contenu) { ForEach(Libelles.contenus(pour: article.plateforme), id: \.0) { Text($0.1).tag($0.0) } }
@@ -1827,7 +1855,7 @@ struct Fete: View {
             }
             VStack(spacing: 8) {
                 Text("🎉").font(.system(size: 56))
-                Text("Annonce publiée !").font(.system(size: 28, weight: .heavy, design: .rounded))
+                Text("Annonce publiée !").font(.system(size: 28, weight: .bold))
                 Text("« \(titre) » est **en ligne** sur Le Bon Coin.").foregroundStyle(Color.rrDoux)
             }.padding(30).verre(RoundedRectangle(cornerRadius: 28))
         }.onAppear { debut = Date() }
@@ -1875,7 +1903,7 @@ struct ParcoursStatut: View {
                 Image(systemName: enValidation ? "hourglass" : aPublier ? "paperplane" : Libelles.symboleStatut(statut)).font(.system(size: 17, weight: .bold))
                     .foregroundStyle(enValidation ? Color.rrAlerte : aPublier ? Color.rrDoux : cs.texte)
                     .frame(width: 38, height: 38).background(enValidation ? Color.rrAlerte.opacity(0.15) : aPublier ? Color.rrTrait : cs.fond, in: RoundedRectangle(cornerRadius: 11))
-                Text(titre).font(.system(size: 18, weight: .heavy, design: .rounded)).lineLimit(1).minimumScaleFactor(0.7)
+                Text(titre).font(.system(size: 18, weight: .bold)).lineLimit(1).minimumScaleFactor(0.7)
                 Spacer(minLength: 0)
                 boutonRetirer.controlSize(.small)
             }
@@ -1942,7 +1970,7 @@ extension Fiche {
             VStack(alignment: .leading, spacing: 14) {
                 VStack(alignment: .leading, spacing: 3) {
                     Text(article.titre.isEmpty ? "Article" : article.titre)
-                        .font(.system(size: 26, weight: .heavy, design: .rounded)).tracking(-0.3).fixedSize(horizontal: false, vertical: true)
+                        .font(.system(size: 26, weight: .bold)).tracking(-0.3).fixedSize(horizontal: false, vertical: true)
                     if !sousTitreFiche.isEmpty { Text(sousTitreFiche).font(.callout).foregroundStyle(Color.rrDoux) }
                 }
                 ScrollView(.horizontal, showsIndicators: false) { HStack(spacing: 8) { actionsFiche }.padding(.vertical, 2) }
