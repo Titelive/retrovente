@@ -107,8 +107,21 @@ test("envoi confirmé par Le Bon Coin : article Envoyé, sans alerte ni bulle", 
   assert.ok(envoi("Commande envoyée"));
   for (const t of ["Bonjour, l'envoi est possible ?", "Vous avez envoyé la commande ?", "Colis livré"]) assert.ok(!envoi(t), t);
   assert.ok(v.indexOf("if estEnvoi(texte) { return .envoye }") < v.indexOf("return .vendu }"), "l'envoi se lit avant la vente");
-  assert.match(m, /Appli\.estEnvoi\(s\) \|\| s\.range/, "message automatique : pas d'alerte");
+  assert.match(m, /Appli\.estEnvoi\(s\) \|\| Appli\.estSuivi\(s\) \|\| s\.range/, "message automatique : pas d'alerte");
   assert.match(m, /ancienLu \|\| ConversationLbc\.autoLbc\(c\.apercu\)/, "message automatique : pas de rond non lu");
   assert.match(f, /ForEach\(Array\(m\.fil\.affiches/, "absent du fil affiché");
   assert.match(f, /fermerAlertes\(\)[\s\S]*?cancelAction/, "l'alerte se ferme avec la croix ou Échap");
+});
+
+test("messages de suivi du Bon Coin : reconnus tels qu'ils arrivent dans le fil, à droite, avec titre et lien", () => {
+  const v = lire("mac/Sources/Ventes.swift"), m = lire("mac/Sources/Messagerie.swift");
+  const motif = v.slice(v.indexOf("func estRappelEnvoi(")).match(/#"(.+?)"#/)[1];
+  const net = (t) => t.normalize("NFD").replace(/\p{M}/gu, "").replace(/’/g, "'");
+  const suivi = (t) => new RegExp(motif, "i").test(net(t)) || /nous avons bien pris en compte l'envoi/i.test(net(t));
+  for (const t of ["Retrouvez aussi votre QR code dans votre boite mail ou votre détail de transaction.\nTrouver un point de dépôt",
+    "Avez-vous envoyé le colis ?\nIl vous reste encore 24 heures pour confirmer l'envoi. Passé ce délai, l'achat sera annulé.",
+    "Commande envoyée !\nNous avons bien pris en compte l'envoi de la commande. Le colis sera livré dans un délai de 3 à 5 jours ouvrés.\nSuivre mon colis"]) assert.ok(suivi(t), t);
+  for (const t of ["Je vais essayer d’envoyer l’Expansion Pak à midi. Sinon, ça sera ce soir ! 🙂", "Top !", "Avez-vous envoyé le colis ?", "Commande envoyée ce matin !", "Offre reçue\nVoici l'offre de Bab : 40 €"]) assert.ok(!suivi(t), t);
+  const ranger = m.slice(m.indexOf("static func ranger("), m.indexOf("struct ReponseIA"));
+  assert.match(ranger, /\|\| Appli\.estSuivi\(m\.texte\) \{ m\.genre = \.auto \}/, "reconnu quel que soit le côté");
 });
