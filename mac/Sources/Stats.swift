@@ -59,7 +59,7 @@ final class ReleveStats: NSObject, ObservableObject, WKNavigationDelegate {
     private var file: [String] = []
     private var pages: [String] = []        // pages suivantes de « Mes annonces »
     private var lignes: [String: [String: Any]] = [:]
-    private var vus: [String: String] = [:], enAttente: Set<String> = []   // annonces de « Mes annonces » (id → texte) et celles pas encore validées
+    private var vus: [String: String] = [:], enAttente: Set<String> = [], enPause: Set<String> = []   // annonces de « Mes annonces » (id → texte) et celles pas encore validées
     private var minuterie: Timer?, veille: Timer?
     private var essais = 0, precedent = -1, complet = false
     /// Relevé demandé à la main (↻, ⌘R) : un petit bandeau dit ce qui a été relu à la fin.
@@ -116,7 +116,7 @@ final class ReleveStats: NSObject, ObservableObject, WKNavigationDelegate {
         guard enCours == nil, !file.isEmpty else { return }
         let s = file.removeFirst()
         guard let u = URL(string: ReleveStats.adresses[s] ?? "") else { return suivant() }
-        enCours = s; lignes = [:]; vus = [:]; enAttente = []; pages = []; essais = 0; precedent = -1; complet = false
+        enCours = s; lignes = [:]; vus = [:]; enAttente = []; enPause = []; pages = []; essais = 0; precedent = -1; complet = false
         if vue == nil {
             let conf = WKWebViewConfiguration()
             conf.websiteDataStore = .default()   // la même session Le Bon Coin / eBay que le reste de l'app
@@ -159,15 +159,26 @@ final class ReleveStats: NSObject, ObservableObject, WKNavigationDelegate {
           var r = typeof RR_STATS !== "undefined" ? RR_STATS.tout() : { site: "", annonces: [] };
           var s = [].find.call(document.querySelectorAll("a[rel=next], a[aria-label], a[title]"), function (a) { return a.rel === "next" || /page suivante|suivant/i.test((a.getAttribute("aria-label") || "") + " " + (a.title || "")); });
           // Annonces de la page : en ligne, ou encore en attente de validation par Le Bon Coin (texte de leur carte).
-          var enLigne = {}, attente = [];
+          var enLigne = {}, attente = [], pause = {};
+          var plat = function (s) { return String(s || "").normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").replace(/\\s+/g, " ").toLowerCase(); };
+          // Le plus grand bloc autour du lien qui ne parle que de cette annonce : « Annonce mise en pause » y est écrit.
+          var seule = function (a, id) {
+            var c = a;
+            for (var p = a.parentElement, k = 0; p && p !== document.body && k < 12; p = p.parentElement, k++) {
+              if ([].some.call(p.querySelectorAll("a[href*='/ad/']"), function (x) { var y = /\\/(\\d{6,15})(?:[/?#]|$)/.exec(x.getAttribute("href") || ""); return y && y[1] !== id; })) break;
+              c = p;
+            }
+            return c;
+          };
           [].forEach.call(document.querySelectorAll("a[href*='/ad/']"), function (a) {
             var m = /\\/(\\d{6,15})(?:[/?#]|$)/.exec(a.getAttribute("href") || ""); if (!m) return;
             var c = a; for (var k = 0; k < 6 && c.parentElement; k++) { var p = c.parentElement; if ((p.innerText || "").length > 700 || p.querySelectorAll("a[href*='/ad/']").length > 3) break; c = p; }
             var t = (c.innerText || a.innerText || "").replace(/\\s+/g, " ").trim();
             if (/en attente|en cours de (validation|mod[ée]ration|v[ée]rification)|validation en cours|pas encore (en ligne|visible)|sera (bient[ôo]t )?(en ligne|visible)/i.test(t)) attente.push(m[1]);
+            if (/annonce mise en pause|reactiver l.annonce/.test(plat(seule(a, m[1]).innerText))) pause[m[1]] = 1;
             enLigne[m[1]] = ((enLigne[m[1]] || "") + " " + t).slice(0, 400);
           });
-          r.enLigne = enLigne; r.attente = attente;
+          r.enLigne = enLigne; r.attente = attente; r.pause = Object.keys(pause);
           r.suivante = s && s.href && s.href.indexOf(location.origin) === 0 ? s.href : "";
           return JSON.stringify(r);
         })()
@@ -185,6 +196,7 @@ final class ReleveStats: NSObject, ObservableObject, WKNavigationDelegate {
                 if self.enCours == "lbc" {
                     for (k, v) in o["enLigne"] as? [String: String] ?? [:] { self.vus[k] = v }
                     self.enAttente.formUnion(o["attente"] as? [String] ?? [])
+                    self.enPause.formUnion(o["pause"] as? [String] ?? [])
                 }
                 let n = self.lignes.count
                 if n > 0 && n == self.precedent {
@@ -212,6 +224,7 @@ final class ReleveStats: NSObject, ObservableObject, WKNavigationDelegate {
         let l = Array(lignes.values)
         if s == "lbc", !vus.isEmpty {
             appli?.validerAnnonces(enLigne: vus, attente: enAttente)
+            appli?.pausesRelues(Set(vus.keys), pause: enPause)
             appli?.annoncesRelues(Set(vus.keys), complet: complet)
         }
         enCours = nil; lignes = [:]; vus = [:]; enAttente = []

@@ -29,10 +29,11 @@ struct PastillePlateforme: View {
 
 /// Où en est l'annonce d'un site.
 enum EtatVente {
-    case enLigne, validation, plusEnLigne, pasEncore, vendu
+    case enLigne, pause, validation, plusEnLigne, pasEncore, vendu
     var libelle: String {
         switch self {
         case .enLigne: return "En ligne"
+        case .pause: return "En pause"
         case .validation: return "En validation"
         case .plusEnLigne: return "Plus en ligne"
         case .pasEncore: return "Pas encore en vente"
@@ -42,6 +43,7 @@ enum EtatVente {
     var symbole: String {
         switch self {
         case .enLigne: return "dot.radiowaves.left.and.right"
+        case .pause: return "pause.fill"
         case .validation: return "hourglass"
         case .plusEnLigne: return "exclamationmark.triangle.fill"
         case .pasEncore: return "circle.dashed"
@@ -51,7 +53,7 @@ enum EtatVente {
     var couleurs: (fond: Color, texte: Color) {
         switch self {
         case .enLigne: return Libelles.couleursStatut("en_vente")
-        case .validation, .plusEnLigne: return (Teinte.jaune.pastel, Teinte.jaune.vif)
+        case .pause, .validation, .plusEnLigne: return (Teinte.jaune.pastel, Teinte.jaune.vif)
         case .pasEncore: return (Color.rrTrait, Color.rrDoux)
         case .vendu: return (Color.rrCreux, Color.rrTexteFort)
         }

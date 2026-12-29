@@ -26,7 +26,7 @@ struct Relance: Equatable {
 extension Appli {
     /// Une annonce en ligne d'un article à vendre, dont on connaît le numéro.
     func relancable(_ a: Article) -> Bool {
-        a.statut == "en_vente" && a.publiee && !a.annonceMorte(self) && !enAttente(a) && !Relance.numero(a.annonce).isEmpty
+        a.statut == "en_vente" && a.publiee && !a.annonceMorte(self) && !enAttente(a) && !enPause(a) && !Relance.numero(a.annonce).isEmpty
     }
 }
 
@@ -241,6 +241,6 @@ struct ReglagesBaisse: View {
                 Button("Remettre les valeurs de départ") { jours = Self.depart.jours; pourcent = Self.depart.pourcent; plancher = Self.depart.plancher }.boutonVerre()
             }
         }
-        .padding(18).frame(maxWidth: .infinity, alignment: .leading).fondCarte(22)
+        .padding(18).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).fondCarte(22)
     }
 }

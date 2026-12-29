@@ -473,6 +473,7 @@ struct MonCompte: View {
     @AppStorage("retirerDePhotos") private var retirerDePhotos = true
     /// Le compte est rangé en quatre onglets courts, au lieu d'une longue page.
     @State private var onglet = ProcessInfo.processInfo.environment["RR_DEMO_ONGLET"] ?? "profil"   // démo : onglet à photographier
+    private func ouvrirOnglet() { if let o = appli.ongletCompte { onglet = o; appli.ongletCompte = nil } }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -481,6 +482,8 @@ struct MonCompte: View {
                 let l = ["profil", "vendeur", "liens", "securite"]
                 onglet = l[((l.firstIndex(of: onglet) ?? 0) + d + l.count) % l.count]
             }
+            .onAppear { ouvrirOnglet() }
+            .onChange(of: appli.ongletCompte) { _ in ouvrirOnglet() }
             EnTete(titre: "Mon compte", sousTitre: appli.profil.email) {
                 Button(role: .destructive) { Task { await appli.deconnecter() } } label: { Label("Me déconnecter", systemImage: "rectangle.portrait.and.arrow.right") }.boutonVerre()
             }
@@ -518,8 +521,11 @@ struct MonCompte: View {
                             formule
                         }
                     } else if onglet == "vendeur" {
-                        // Côte à côte et en premier : tous les réglages se voient sans défiler.
-                        RangeeAdaptee(alignement: .top) { ReglagesBaisse(); ReglagesOffres() }
+                        #if os(macOS)
+                        ReglagesVacances(appli: appli, vacances: appli.vacances)
+                        #endif
+                        // Côte à côte : tous les réglages se voient sans défiler.
+                        RangeeAdaptee(alignement: .top) { ReglagesBaisse(); ReglagesOffres() }.fixedSize(horizontal: false, vertical: true)   // deux cartes de la même hauteur
                         ProfilVendeur(appli: appli, info: $info)
                     } else if onglet == "liens" {
                         carte("Le Bon Coin", "bolt.fill") {

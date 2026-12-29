@@ -470,7 +470,7 @@ enum CommandeClavier: Equatable {
     case agrandir, photosApp, photosFichier, retoucher, retoucherTout, pivoter, original, exporter, photoEnPremier, deplacerPhoto(Int), retirerPhoto
     // Messages
     case conversation(Int), proposition(Int), autresIdees, consigne, ecrireMessage, envoyer, fermerConversation, masquer, bloquer, supprimerConversation
-    case relireMessages, repondreAlerte, alertePlusTard
+    case vacances, relireMessages, repondreAlerte, alertePlusTard
 }
 
 @MainActor
@@ -487,6 +487,7 @@ final class Appli: ObservableObject {
     @Published var erreur: String? = nil
     @Published var fete: String? = nil        // titre de l'annonce publiée (confettis)
     @Published var compteOuvert = false
+    @Published var ongletCompte: String? = nil   // onglet de « Mon compte » à montrer en l'ouvrant
     /// Rubrique affichée : « @accueil », « @trophees »…, un statut, ou nil pour tous les articles.
     @Published var rubrique: String? = "@accueil"
     /// Article choisi avec les flèches du clavier (contour orange), et la disposition de la liste à l'écran, rangée par rangée.
@@ -544,6 +545,9 @@ final class Appli: ObservableObject {
         didSet { UserDefaults.standard.set(annoncesMortes, forKey: "annoncesMortes") }
     }
     let verif = VerifAnnonces()
+    /// Annonces du Bon Coin vues en pause (article → numéro de l'annonce, jour où c'est vu), par la personne ou par l'app (Vacances.swift).
+    @Published var pauses: [String: PauseAnnonce] = PauseAnnonce.lire() { didSet { PauseAnnonce.ecrire(pauses) } }
+    let vacances = Vacances()                  // annonces en pause pendant une absence (Vacances.swift)
     /// Dernière lecture complète de « Mes annonces » (onglet En ligne) : les identifiants des annonces vues, et quand.
     var listeLbc: (ids: Set<String>, date: Date)?
     private var retraitsEnCours: Set<String> = []
@@ -690,7 +694,7 @@ final class Appli: ObservableObject {
     /// encore en ligne sur eBay.
     func annonceSupprimee(_ a: Article) {
         let ad = a.annonce.split(separator: "/").last.map(String.init) ?? ""
-        guard a.statut == "en_vente", !enAttente(a), a.annonceEbay.isEmpty, !ad.isEmpty, annoncesMortes[a.id] == a.annonce,
+        guard a.statut == "en_vente", !enAttente(a), !enPause(a), a.annonceEbay.isEmpty, !ad.isEmpty, annoncesMortes[a.id] == a.annonce,
               !verif.expiree(a), let l = listeLbc, Date().timeIntervalSince(l.date) < 7200, !l.ids.contains(ad),
               !retraitsEnCours.contains(a.id), relance?.id != a.id else { return }
         retraitsEnCours.insert(a.id)
@@ -720,6 +724,7 @@ final class Appli: ObservableObject {
             dernierChargement = Date()
             verif.appli = self; verif.planifier(articles)
             releve.appli = self; releve.planifier(articles)
+            vacances.appli = self; vacances.verifier()
             veilleMessagerie()
             mails.appli = self; mails.demarrer()
             return true
