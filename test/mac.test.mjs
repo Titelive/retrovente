@@ -211,3 +211,10 @@ test("dépôt : jamais un autre article, jamais deux fois sans accord", () => {
   // Retirer une annonce permet de la remettre en ligne tout de suite.
   assert.match(s("Gestion.swift"), /g\.action == \.supprimer \{\s*modele\.oublierDepot/);
 });
+
+test("grilles : chaque rangée remplit la largeur, aucune rangée centrée", () => {
+  const e = lire("mac/Sources/Explorer.swift"), l = lire("mac/Sources/Liste.swift");
+  assert.match(e, /func parRangee[\s\S]{0,250}n \/ r \+ \(\$0 < n % r \? 1 : 0\)/);
+  assert.match(e, /Equilibre\.parRangee\(l\.count, colonnes\)/);
+  assert.match(l, /func noterRangees[\s\S]{0,120}Rangee\.decouper\(l, colonnes\)/, "les flèches du clavier suivent les rangées affichées");
+});

@@ -79,7 +79,7 @@ extension Appli {
     }
     /// La liste telle qu'elle est à l'écran, rangée par rangée : les flèches du clavier s'y déplacent.
     func noterRangees(_ groupes: [[Article]], _ colonnes: Int) {
-        rangees = groupes.flatMap { l in stride(from: 0, to: l.count, by: max(1, colonnes)).map { l[$0..<min($0 + max(1, colonnes), l.count)].map(\.id) } }
+        rangees = groupes.flatMap { l in Rangee.decouper(l, colonnes).map { $0.elements.map(\.id) } }
     }
     static let groupesStatut = ["en_vente": "En vente", "reserve": "Réservés", "vendu": "Vendus", "envoye": "Envoyés", "recu": "Reçus", "retire": "Retirés"]
     func grouper(_ l: [Article]) -> [GroupeArticles] {

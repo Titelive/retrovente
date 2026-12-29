@@ -1771,7 +1771,7 @@ struct Nouveau: View {
             }
             if etape < 2 {
                 ZStack {
-                    RoundedRectangle(cornerRadius: 26).strokeBorder(style: StrokeStyle(lineWidth: 2, dash: [8, 6])).foregroundStyle(cible ? Color.rrAccent : Color.rrDoux.opacity(0.4))
+                    RoundedRectangle(cornerRadius: 26).strokeBorder(style: StrokeStyle(lineWidth: 2, dash: [8, 6])).foregroundStyle(cible ? Color.rrAccent : Color.rrPrune.opacity(0.5))
                     if let i = image { Image(nsImage: i).resizable().scaledToFit().clipShape(RoundedRectangle(cornerRadius: 18)).padding(14) }
                     else {
                         VStack(spacing: 12) {

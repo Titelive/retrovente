@@ -404,7 +404,7 @@ struct GraphiqueVentes: View {
                 let lc = W / CGFloat(max(1, mois.count))
                 ZStack(alignment: .topLeading) {
                     ForEach(graduations, id: \.self) { t in
-                        Rectangle().fill(t == 0 ? Color.rrDoux.opacity(0.6) : Color.rrTrait)
+                        Rectangle().fill(t == 0 ? Color.rrPrune.opacity(0.7) : Color.rrTrait)
                             .frame(width: W, height: t == 0 ? 1.2 : 1).offset(x: axe, y: y(t))
                         if !sans {
                             Text(court(t)).font(.system(size: 10).monospacedDigit()).foregroundStyle(Color.rrDoux)
@@ -523,7 +523,7 @@ private struct Bulle: View {
         }
         .padding(12).frame(minWidth: 200)
         .background(Color.rrCarte, in: RoundedRectangle(cornerRadius: 14))
-        .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(Color.rrDoux.opacity(0.2)))
+        .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(Color.rrTrait))
         .shadow(color: .black.opacity(0.18), radius: 12, y: 4)
     }
     private func rang(_ k: String, _ nom: String, _ v: String) -> some View {
@@ -558,7 +558,7 @@ struct CartesPhoto: View {
             }
             if etape < 2 {
                 ZStack {
-                    RoundedRectangle(cornerRadius: 26).strokeBorder(style: StrokeStyle(lineWidth: 2, dash: [8, 6])).foregroundStyle(cible ? Color.rrAccent : Color.rrDoux.opacity(0.4))
+                    RoundedRectangle(cornerRadius: 26).strokeBorder(style: StrokeStyle(lineWidth: 2, dash: [8, 6])).foregroundStyle(cible ? Color.rrAccent : Color.rrPrune.opacity(0.5))
                     if let i = image { Image(nsImage: i).resizable().scaledToFit().clipShape(RoundedRectangle(cornerRadius: 18)).padding(14).opacity(0.6) }
                     else {
                         VStack(spacing: 12) {
