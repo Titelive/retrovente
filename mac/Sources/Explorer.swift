@@ -295,6 +295,8 @@ struct Heros: View {
     @State private var courante: String? = nil
     @State private var survol = false
     @State private var lotsAEffacer = false
+    /// Gardé sans être observé : suivre les doigts ne recalcule que le décalage, pas toute la bannière.
+    @State private var glissement = Glissement()
     @Environment(\.accessibilityReduceMotion) private var sansMouvement
 
     private var diapos: [Diapo] {
@@ -349,9 +351,19 @@ struct Heros: View {
                         .allowsHitTesting(d.id == l[i].id).accessibilityHidden(d.id != l[i].id)
                 }
             }
-            .offset(x: marge - CGFloat(i) * (largeur + ecart))
-            .animation(sansMouvement ? nil : .spring(response: 0.55, dampingFraction: 0.86), value: i)
+            .modifier(Defile(glissement: glissement, base: marge - CGFloat(i) * (largeur + ecart), page: i, sansMouvement: sansMouvement))
             .frame(width: g.size.width, alignment: .leading)
+            .background {
+                // Deux doigts sur le trackpad (ou un doigt sur la Magic Mouse) : la bannière suit, puis se cale.
+                CapteurTrackpad(actif: l.count > 1 && appli.visionneuse == nil, avant: i > 0, apres: i < l.count - 1, largeur: largeur + ecart,
+                                suivre: { glissement.x = $0 },
+                                lacher: { d in
+                                    withAnimation(sansMouvement ? nil : Defile.ressort) {
+                                        if d != 0 { aller(l, i + d) }
+                                        glissement.x = 0
+                                    }
+                                })
+            }
         }
         .clipped()
         .overlay(alignment: .bottom) { if l.count > 1 { points(l, i).padding(.bottom, 12) } }
@@ -458,6 +470,120 @@ struct Heros: View {
             Image(systemName: symbole).font(.system(size: 13, weight: .bold)).foregroundStyle(Color(nsColor: NSColor(hex: 0x1F1235)))
                 .frame(width: Self.tailleFleche, height: Self.tailleFleche).background(Color.white.opacity(0.92), in: Circle()).contentShape(Circle())
         }.buttonStyle(.plain).help(aide)
+    }
+}
+
+/// Le décalage de la bannière pendant qu'on la fait glisser au trackpad.
+private final class Glissement: ObservableObject { @Published var x: CGFloat = 0 }
+
+private struct Defile: ViewModifier {
+    @ObservedObject var glissement: Glissement
+    let base: CGFloat, page: Int, sansMouvement: Bool
+    static let ressort = Animation.spring(response: 0.55, dampingFraction: 0.86)
+    func body(content: Content) -> some View {
+        content.offset(x: base + glissement.x).animation(sansMouvement ? nil : Self.ressort, value: page)
+    }
+}
+
+/// Lit les gestes de défilement au-dessus de la bannière. Un geste horizontal fait glisser les diapositives (une par geste) ;
+/// un geste vertical reste au défilement de la page.
+private struct CapteurTrackpad: NSViewRepresentable {
+    let actif: Bool, avant: Bool, apres: Bool, largeur: CGFloat
+    let suivre: (CGFloat) -> Void
+    /// -1 : diapositive précédente, 1 : suivante, 0 : on revient en place.
+    let lacher: (Int) -> Void
+
+    func makeNSView(context: Context) -> Vue { let v = Vue(); v.reglages = self; return v }
+    func updateNSView(_ v: Vue, context: Context) { v.reglages = self }
+
+    final class Vue: NSView {
+        var reglages: CapteurTrackpad?
+        private enum Geste { case repos, hesite, horizontal, autre }
+        private var geste = Geste.repos
+        private var retenus: [NSEvent] = []
+        private var x: CGFloat = 0, y: CGFloat = 0, vitesse: CGFloat = 0
+        private var dernier: TimeInterval = 0, dernierCran: TimeInterval = 0
+        private var ecoute: Any?
+
+        override func hitTest(_ point: NSPoint) -> NSView? { nil }   // les clics vont aux boutons
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            arreter()
+            guard window != nil else { return }
+            ecoute = NSEvent.addLocalMonitorForEvents(matching: .scrollWheel) { [weak self] e in
+                guard let vue = self else { return e }
+                return vue.lire(e)
+            }
+        }
+        private func arreter() {
+            if let e = ecoute { NSEvent.removeMonitor(e); ecoute = nil }
+            geste = .repos; retenus = []
+        }
+
+        private func dessus(_ e: NSEvent) -> Bool {
+            guard reglages?.actif == true, let f = window, e.window === f, !isHiddenOrHasHiddenAncestor else { return false }
+            return visibleRect.contains(convert(e.locationInWindow, from: nil))
+        }
+
+        /// Rend l'événement à laisser passer, ou `nil` s'il est pour la bannière.
+        private func lire(_ e: NSEvent) -> NSEvent? {
+            // Souris à molette (sans phases) : un cran horizontal, ou ⇧ + molette, change de diapositive.
+            if e.phase.isEmpty && e.momentumPhase.isEmpty {
+                guard dessus(e), abs(e.scrollingDeltaX) > abs(e.scrollingDeltaY) else { return e }
+                if e.timestamp - dernierCran > 0.35 { dernierCran = e.timestamp; reglages?.lacher(sens(e.scrollingDeltaX)) }
+                return nil
+            }
+            if e.phase.contains(.mayBegin) || e.phase.contains(.began) {
+                if geste == .horizontal { reglages?.lacher(0) }
+                if geste != .hesite || !dessus(e) { retenus = [] }
+                x = 0; y = 0; vitesse = 0; dernier = e.timestamp
+                geste = dessus(e) ? .hesite : .autre
+            }
+            switch geste {
+            case .repos, .autre: return e
+            case .hesite:
+                x += e.scrollingDeltaX; y += e.scrollingDeltaY
+                let fini = e.phase.contains(.ended) || e.phase.contains(.cancelled)
+                if !fini && hypot(x, y) < 3 { retenus.append(e); return nil }
+                if !fini && abs(x) > abs(y) {
+                    geste = .horizontal; retenus = []; x = 0
+                    avancer(e)
+                    return nil
+                }
+                // Geste vertical : la page reçoit d'abord le début du geste, retenu le temps de choisir.
+                geste = .autre
+                let debut = retenus; retenus = []
+                debut.forEach { window?.sendEvent($0) }
+                return e
+            case .horizontal:
+                if !e.momentumPhase.isEmpty {                         // l'élan : déjà compté au lâcher
+                    if e.momentumPhase.contains(.ended) { geste = .repos }
+                } else if e.phase.contains(.ended) || e.phase.contains(.cancelled) {
+                    // Doigts arrêtés avant d'être levés : seule la distance compte.
+                    if e.phase.contains(.cancelled) || e.timestamp - dernier > 0.1 { vitesse = 0 }
+                    let l = reglages?.largeur ?? 1, vise = x + vitesse * 0.25
+                    let change = !e.phase.contains(.cancelled) && abs(vise) > min(l * 0.3, 260) && vise * x > 0
+                    reglages?.lacher(change ? sens(x) : 0)
+                    x = 0
+                } else { avancer(e) }
+                return nil
+            }
+        }
+
+        private func avancer(_ e: NSEvent) {
+            let dt = max(0.004, e.timestamp - dernier)
+            dernier = e.timestamp
+            vitesse = vitesse * 0.5 + e.scrollingDeltaX / CGFloat(dt) * 0.5
+            guard let r = reglages else { return }
+            x = max(-r.largeur, min(r.largeur, x + e.scrollingDeltaX))
+            // Au bout, la bannière résiste comme un élastique.
+            let libre = x > 0 ? r.avant : r.apres
+            r.suivre(libre ? x : x / (1 + abs(x) / 90) * 0.6)
+        }
+        private func sens(_ d: CGFloat) -> Int {
+            guard let r = reglages, d != 0 else { return 0 }
+            return d > 0 ? (r.avant ? -1 : 0) : (r.apres ? 1 : 0)
+        }
     }
 }
 
