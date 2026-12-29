@@ -203,9 +203,9 @@ extension ReglesBaisse {
 /// Réglages des baisses conseillées (Mon compte > Vendeur) : enregistrés tout de suite.
 struct ReglagesBaisse: View {
     private static let depart = ReglesBaisse()
-    @AppStorage(ReglesBaisse.cleJours) private var jours = depart.jours
-    @AppStorage(ReglesBaisse.clePourcent) private var pourcent = depart.pourcent
-    @AppStorage(ReglesBaisse.clePlancher) private var plancher = depart.plancher
+    @AppStorage(ReglesBaisse.cleJours) private var jours = ReglagesBaisse.depart.jours
+    @AppStorage(ReglesBaisse.clePourcent) private var pourcent = ReglagesBaisse.depart.pourcent
+    @AppStorage(ReglesBaisse.clePlancher) private var plancher = ReglagesBaisse.depart.plancher
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
