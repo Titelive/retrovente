@@ -78,3 +78,18 @@ test("messagerie : une alerte de message ne survit pas à la lecture et n'alerte
   assert.match(signaler, /dernierAutoSansOffre/, "un message automatique du Bon Coin (hors offre) ne doit pas faire d'alerte");
   assert.match(non, /aSignaler\.append\(c\)/, "l'alerte passe par la vérification de l'auteur");
 });
+
+test("envoi confirmé par Le Bon Coin : article Envoyé, sans alerte ni bulle", () => {
+  const v = lire("mac/Sources/Ventes.swift"), m = lire("mac/Sources/Messagerie.swift"), f = lire("mac/Sources/MessagesFiche.swift");
+  const motif = v.slice(v.indexOf("func estEnvoi(")).match(/#"(.+?)"#/)[1];
+  const envoi = (t) => new RegExp(motif, "i").test(t.normalize("NFD").replace(/\p{M}/gu, "").replace(/’/g, "'"));
+  assert.ok(envoi("Nous avons bien pris en compte l'envoi de la commande. Le colis sera livré dans un délai de 3 à 5 jours ouvrés."));
+  assert.ok(envoi("Nous avons bien pris en compte l’envoi de la commande."));
+  assert.ok(envoi("Commande envoyée"));
+  for (const t of ["Bonjour, l'envoi est possible ?", "Vous avez envoyé la commande ?", "Colis livré"]) assert.ok(!envoi(t), t);
+  assert.ok(v.indexOf("if estEnvoi(texte) { return .envoye }") < v.indexOf("return .vendu }"), "l'envoi se lit avant la vente");
+  assert.match(m, /Appli\.estEnvoi\(s\) \|\| s\.range/, "message automatique : pas d'alerte");
+  assert.match(m, /ancienLu \|\| ConversationLbc\.autoLbc\(c\.apercu\)/, "message automatique : pas de rond non lu");
+  assert.match(f, /ForEach\(Array\(m\.fil\.affiches/, "absent du fil affiché");
+  assert.match(f, /fermerAlertes\(\)[\s\S]*?cancelAction/, "l'alerte se ferme avec la croix ou Échap");
+});

@@ -6,9 +6,9 @@ import Foundation
 /// encore payer), « Vendu ! » ou « Paiement effectué » (vente conclue), « Offre expirée » ou « refusée ». L'app en déduit
 /// le statut de l'article (ou du lot) dont le titre correspond, sans rien demander :
 ///   offre acceptée → Réservé ; vente conclue → Vendu (au prix de l'offre) ; offre expirée/refusée → de nouveau En vente
-///   (seulement un article que l'app avait elle-même passé en Réservé) ; colis livré ou réception confirmée → Reçu.
+///   (seulement un article que l'app avait elle-même passé en Réservé) ; envoi pris en compte → Envoyé ; colis livré ou réception confirmée → Reçu.
 /// Un statut n'est jamais « reculé » à la main de la personne : Envoyé, Reçu ou Retiré ne bougent pas.
-enum SignalVente: String { case accepte, vendu, annule, livre }
+enum SignalVente: String { case accepte, vendu, envoye, annule, livre }
 
 extension Appli {
     private static let cleSignaux = "signauxVente", cleAutoReserves = "reservesAuto", cleLotsAcheteurs = "lotsAcheteurs"
@@ -18,9 +18,17 @@ extension Appli {
         let t = texte.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: Locale(identifier: "fr_FR"))
         if t.range(of: #"colis (a ete |est )?livre|a confirme la reception|reception (du colis )?confirmee|commande (a ete )?livree|objet (a ete )?livre"#, options: .regularExpression) != nil { return .livre }
         if t.range(of: #"offre (a ete )?(refusee|expiree|annulee)|transaction annulee|vente (a ete |est )?annulee|achat annule|(l'acheteur|commande) a (ete )?annule"#, options: .regularExpression) != nil { return .annule }
-        if t.range(of: #"^\s*vendu\b|vous avez vendu|(a ete|est) vendue?\b|article vendu|objet vendu|paiement (a ete )?(effectue|recu|valide|confirme)|vous avez recu (un|le) paiement|achat (a ete )?confirme|transaction (confirmee|terminee)|vente (confirmee|conclue)|porte-monnaie (leboncoin )?a ete credite|votre paiement va bientot arriver|^\s*commande (a ete )?envoyee"#, options: .regularExpression) != nil { return .vendu }
+        if estEnvoi(texte) { return .envoye }
+        if t.range(of: #"^\s*vendu\b|vous avez vendu|(a ete|est) vendue?\b|article vendu|objet vendu|paiement (a ete )?(effectue|recu|valide|confirme)|vous avez recu (un|le) paiement|achat (a ete )?confirme|transaction (confirmee|terminee)|vente (confirmee|conclue)|porte-monnaie (leboncoin )?a ete credite|votre paiement va bientot arriver"#, options: .regularExpression) != nil { return .vendu }
         if t.range(of: #"offre (a ete )?acceptee|vous avez accepte (l'|son |cette )?offre"#, options: .regularExpression) != nil { return .accepte }
         return nil
+    }
+
+    /// Message automatique du Bon Coin après l'envoi (« Nous avons bien pris en compte l'envoi de la commande. Le colis sera
+    /// livré dans un délai de 3 à 5 jours ouvrés. ») : il fait passer l'article en Envoyé, sans alerte ni bulle dans le fil.
+    nonisolated static func estEnvoi(_ texte: String) -> Bool {
+        let t = texte.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: Locale(identifier: "fr_FR")).replacingOccurrences(of: "’", with: "'")
+        return t.range(of: #"nous avons bien pris en compte l'envoi|^\s*commande (a ete )?envoyee"#, options: .regularExpression) != nil
     }
 
     /// Mots qui comptent dans un titre (comme le serveur et l'extension).
@@ -50,14 +58,18 @@ extension Appli {
 
     /// Conversations relues : chaque nouveau signal de vente met à jour le statut de l'article concerné.
     func signauxMessagerie(_ conversations: [ConversationLbc]) {
-        for c in conversations { traiterSignal(cle: c.cle, texteAnnonce: c.lignes.joined(separator: " "), message: c.apercu) }
+        for c in conversations { traiterSignal(cle: c.cle, texteAnnonce: c.lignes.joined(separator: " "), message: c.apercu, recent: c.recent) }
     }
     /// Fil ouvert : le dernier message automatique (« Vendu ! », « Offre acceptée »…) fait foi.
     /// Si l'encadré de l'annonce dit « Article vendu », la vente est conclue, même si le message « Vendu ! » est passé.
     func signauxFil(_ f: FilLbc) {
         guard !f.cle.isEmpty else { return }
-        let m = f.messages.last(where: { $0.genre == .auto && Appli.signal($0.titreAuto) != nil })
-        if Appli.venduDansEncadre(f), m.flatMap({ Appli.signal($0.titreAuto) }) != .livre {
+        // Le message d'envoi peut porter un titre au-dessus de sa phrase : il se reconnaît sur tout son texte.
+        let signalDe: (MessageLbc) -> SignalVente? = { Appli.signal($0.titreAuto) ?? (Appli.estEnvoi($0.texte) ? .envoye : nil) }
+        let m = f.messages.last(where: { $0.genre == .auto && signalDe($0) != nil })
+        let s = m.flatMap(signalDe)
+        if s == .envoye { return traiterSignal(cle: f.cle, texteAnnonce: f.annonce.joined(separator: " "), message: "Commande envoyée") }
+        if Appli.venduDansEncadre(f), s != .livre {
             // le montant de la vente : « crédité de 80,00 € », sinon le prix de l'encadré
             let credit = f.messages.last { $0.genre == .auto && Appli.signal($0.texte) == .vendu && $0.texte.contains("€") }
             let prix = f.annonce.first { $0.range(of: #"\d\s?€"#, options: .regularExpression) != nil } ?? ""
@@ -71,7 +83,7 @@ extension Appli {
     }
     /// Le fil dit que l'article est vendu (encadré « Article vendu » ou message automatique de vente).
     static func venteDansFil(_ f: FilLbc) -> Bool {
-        venduDansEncadre(f) || f.messages.contains { $0.genre == .auto && Appli.signal($0.texte) == .vendu }
+        venduDansEncadre(f) || f.messages.contains { $0.genre == .auto && (Appli.signal($0.texte) == .vendu || Appli.estEnvoi($0.texte)) }
     }
 
     /// E-mail du Bon Coin ou d'eBay (Mails.swift) : son objet donne le signal, l'objet et le début du message l'article.
@@ -131,15 +143,27 @@ extension Appli {
         return parts.map { Double($0) / 100 }
     }
 
-    private func traiterSignal(cle: String, texteAnnonce: String, message: String) {
+    private static func venteRecente(_ a: Article) -> Bool {
+        let f = DateFormatter(); f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "yyyy-MM-dd"
+        guard let d = f.date(from: String(a.dateVente.prefix(10))) else { return false }
+        return Date().timeIntervalSince(d) < 7 * 86400
+    }
+
+    private func traiterSignal(cle: String, texteAnnonce: String, message: String, recent: Bool = true) {
         guard etat == .connecte, ProcessInfo.processInfo.environment["RR_DEMO"] == nil,
               let s = Appli.signal(message.components(separatedBy: "\n").first ?? message) else { return }
         var faits = UserDefaults.standard.dictionary(forKey: Appli.cleSignaux) as? [String: String] ?? [:]
         guard faits[cle] != s.rawValue else { return }
         var reserves = UserDefaults.standard.dictionary(forKey: Appli.cleAutoReserves) as? [String: String] ?? [:]
-        let statuts = s == .livre ? ["vendu", "envoye"] : ["en_vente", "reserve"]
+        let statuts = s == .livre ? ["vendu", "envoye"] : s == .envoye ? ["en_vente", "reserve", "vendu"] : ["en_vente", "reserve"]
         let cibles: [Article]
-        if let a = articlePour(texteAnnonce, statuts: statuts) { cibles = [a] }
+        // Envoi : la vente a pu passer inaperçue (app fermée), l'article est alors encore En vente. À titre égal, l'exemplaire
+        // déjà vendu passe devant celui qui reste à vendre.
+        let trouve = articlePour(texteAnnonce, statuts: statuts) ?? (s == .envoye ? articlePour(texteAnnonce, statuts: ["vendu"]) ?? articlePour(texteAnnonce, statuts: ["reserve"]) : nil)
+        // Un autre exemplaire déjà envoyé : le message parle de lui s'il est ancien, ou si cette vente date de moins de 7 jours.
+        if s == .envoye, trouve?.statut == "en_vente", let autre = articlePour(texteAnnonce, statuts: ["envoye", "recu"]),
+           !recent || Appli.venteRecente(autre) { return }
+        if let a = trouve { cibles = [a] }
         else if let l = articlesLotAcheteur(cle: cle, texte: texteAnnonce, message: message, statuts: statuts) { cibles = l }
         else { return }
         let prix = message.range(of: #"(\d{1,3}(?:[  ]\d{3})*|\d+)(?:,\d{2})?\s?€"#, options: .regularExpression)
@@ -160,6 +184,15 @@ extension Appli {
             titre = "Vendu !"
             texte = groupe ? "\(nom) sont passés en Vendu, vendus ensemble" + (total.map { " à " + Libelles.prix($0) } ?? "") + " (achat groupé), d'après ta messagerie Le Bon Coin."
                 : "\(nom) est passé en Vendu" + (total.map { " à " + Libelles.prix($0) } ?? "") + ", d'après ta messagerie Le Bon Coin."
+        case .envoye:
+            // Vente jamais vue : le prix demandé compte comme prix de vente (modifiable dans la fiche).
+            for a in cibles {
+                var corps: [String: Any] = ["statut": "envoye", "remise": "envoi"]
+                if a.prixVente == nil, let p = a.prixDemande { corps["prixVente"] = p }
+                envois.append((a, corps)); reserves[a.id] = nil
+            }
+            titre = "Colis envoyé"
+            texte = "\(nom) " + (groupe ? "sont passés" : "est passé") + " en Envoyé, d'après ta messagerie Le Bon Coin."
         case .accepte:
             for a in cibles where a.statut == "en_vente" { envois.append((a, ["statut": "reserve"])); reserves[a.id] = cle }
             titre = groupe ? "Articles réservés" : "Article réservé"
@@ -178,7 +211,7 @@ extension Appli {
             do {
                 for e in envois { _ = try await API.json("PUT", "/api/objets/\(e.a.id)", ["objet": e.corps]) }
                 await recharger()
-                noter(titre, texte, symbole: s == .vendu ? "eurosign.circle.fill" : s == .livre ? "shippingbox.fill" : s == .accepte ? "clock.badge.checkmark" : "arrow.uturn.backward", cible: .article, article: envois[0].a.id)
+                noter(titre, texte, symbole: s == .vendu ? "eurosign.circle.fill" : s == .livre || s == .envoye ? "shippingbox.fill" : s == .accepte ? "clock.badge.checkmark" : "arrow.uturn.backward", cible: .article, article: envois[0].a.id)
                 if s == .vendu { fete = groupe ? "Achat groupé" : envois[0].a.titre; DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in self?.fete = nil } }
             } catch {
                 var f = UserDefaults.standard.dictionary(forKey: Appli.cleSignaux) as? [String: String] ?? [:]
