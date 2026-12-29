@@ -298,7 +298,7 @@ private struct LectureCourbe: View {
             }
             .frame(height: 20).opacity(actif ? 0 : 1)
             if let u = x {
-                Capsule().fill(Color.rrAccent.opacity(0.35)).frame(width: 1.5, height: hauteur + 6)
+                Capsule().fill(Color.rrDoux.opacity(0.4)).frame(width: 1.5, height: hauteur + 6)
                     .offset(x: largeur * CGFloat(u) - 0.75, y: CarteEvolution.bandeau - 6).transition(.opacity)
                 PlaceBulle(x: largeur * CGFloat(u)) { bulle(jour(u)) }.frame(height: 24).offset(y: -2).transition(.opacity)
             }

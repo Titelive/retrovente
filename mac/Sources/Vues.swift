@@ -38,6 +38,8 @@ extension Color {
     static let rrAlerte = rrDyn(0x9A4500, 0xFFB070)
     /// Fond des boutons principaux du Mac, texte blanc dessus (≥ 4,5:1 dans les deux modes).
     static let rrAccentFond = rrDyn(0xCC3A00, 0xC93F06)
+    /// Teinte des menus et du texte sélectionné : l'encre donnait une sélection grise.
+    static let rrPrune = rrDyn(0x4B2E83, 0xC9B6FF)
     static let rrNuit = Color(nsColor: NSColor(hex: 0x150F26))
 }
 
@@ -841,7 +843,7 @@ struct Fiche: View {
                 }
                 Button(role: .destructive) { confirmer = true } label: { Label("Supprimer l'article…", systemImage: "trash") }
             } label: { Image(systemName: "ellipsis.circle").font(.system(size: 18, weight: .semibold)) }
-            .menuStyle(.button).menuIndicator(.hidden).buttonStyle(.borderless).foregroundStyle(Color.rrIcone).fixedSize()
+            .menuStyle(.button).menuIndicator(.hidden).buttonStyle(.borderless).foregroundStyle(Color.rrIcone).tint(Color.rrIcone).fixedSize()
             .help("Autres actions sur l'article")
         }
         .padding(.horizontal, 28).padding(.top, 4).padding(.bottom, 12)
@@ -885,7 +887,7 @@ struct Fiche: View {
                 .id(choisi).transition(.opacity)   // d'un onglet à l'autre : un fondu, rien ne glisse
             }
         }
-        .textFieldStyle(StyleChamp()).tint(Color.rrIcone)   // menus à l'encre : l'orange reste à l'action principale
+        .textFieldStyle(StyleChamp()).tint(Color.rrPrune)   // menus et texte sélectionné en prune : l'orange reste à l'action principale
         .frame(maxHeight: .infinity, alignment: .top)
     }
     @ViewBuilder private func contenu(_ o: Onglet, _ largeur: CGFloat, courbe: Bool, basse: Bool) -> some View {
@@ -903,11 +905,15 @@ struct Fiche: View {
         case .messages: EmptyView()
         }
     }
+    /// Une colonne calée sur son bord haut. Un champ à l'intérieur impose son propre repère d'alignement :
+    /// sans le remettre au bord, la carte « Prix » descendait de 5 points par rapport à sa voisine.
+    private func colonneHaute<V: View>(_ v: V) -> some View {
+        v.alignmentGuide(VerticalAlignment.top) { _ in 0 }.alignmentGuide(VerticalAlignment.center) { $0.height / 2 }
+            .frame(maxWidth: .infinity, alignment: .top).alignmentGuide(VerticalAlignment.top) { _ in 0 }
+    }
     @ViewBuilder private func coteACote<A: View, B: View>(_ deux: Bool, @ViewBuilder _ a: () -> A, @ViewBuilder _ b: () -> B) -> some View {
         if deux { HStack(alignment: .top, spacing: 12) {
-                // Le haut de la carte, et rien d'autre : un champ de texte y glissait son propre repère, et la carte descendait de 5 points.
-                a().frame(maxWidth: .infinity).alignmentGuide(.top) { _ in 0 }
-                b().frame(maxWidth: .infinity).alignmentGuide(.top) { _ in 0 }
+                colonneHaute(a()); colonneHaute(b())
             }
          }
         else { VStack(spacing: 12) { a(); b() } }
@@ -1238,7 +1244,7 @@ struct Fiche: View {
                     Button(role: .destructive) { executer(.retirerPhoto) } label: { Label("Retirer cette photo", systemImage: "trash") }
                 }
             } label: { Image(systemName: "ellipsis.circle").font(.system(size: 18, weight: .semibold)) }
-            .menuStyle(.button).menuIndicator(.hidden).buttonStyle(.borderless).foregroundStyle(Color.rrIcone).fixedSize()
+            .menuStyle(.button).menuIndicator(.hidden).buttonStyle(.borderless).foregroundStyle(Color.rrIcone).tint(Color.rrIcone).fixedSize()
             .help("Ajouter, pivoter, exporter ou retirer des photos")
         }
     }
@@ -1351,6 +1357,7 @@ struct Fiche: View {
                     champ("État") { Picker("", selection: $article.etat) { ForEach(Libelles.etats, id: \.0) { Text($0.1).tag($0.0) } }.labelsHidden() }
                     if !article.sansRarete {
                         champ("Contenu") { Picker("", selection: $article.contenu) { ForEach(Libelles.contenus(pour: article.plateforme), id: \.0) { Text($0.1).tag($0.0) } }.labelsHidden() }
+                            .layoutPriority(1)   // « Complet (boîte et notice) » se lit en entier
                             .onAppear { if Libelles.sansNotice(article.plateforme), article.contenu == "boite" { article.contenu = "complet" } }
                             .onChange(of: article.plateforme) { p in if Libelles.sansNotice(p), article.contenu == "boite" { article.contenu = "complet" } }
                         // Rareté sur le marché de l'occasion, comme sur le site : établie par l'IA, pas modifiable à la main.
@@ -1362,9 +1369,9 @@ struct Fiche: View {
                                         Text(Libelles.rarete[article.rareteJeu] ?? "Commun").font(.system(size: 11, weight: .bold)).foregroundStyle(Color.rrDoux)
                                             .padding(.horizontal, 8).frame(height: 22).background(RoundedRectangle(cornerRadius: 7).fill(Color.rrTrait))
                                     }
-                                    Text(article.rareteJeu.isEmpty ? "Établie par l'IA à l'enregistrement" : article.rangRarete >= 2 ? "" : "établie par l'IA").font(.caption).foregroundStyle(Color.rrDoux).lineLimit(1)
+                                    if article.rangRarete < 2 { Text(article.rareteJeu.isEmpty ? "Établie par l'IA à l'enregistrement" : "établie par l'IA").font(.caption).foregroundStyle(Color.rrDoux).lineLimit(1) }
                                 }
-                                .frame(height: 22)
+                                .frame(height: 24)
                                 .help("Rareté du jeu sur le marché de l'occasion, estimée par l'IA puis précisée par la cote")
                             }
                         }
@@ -1491,7 +1498,7 @@ struct Fiche: View {
             Button { Task { await oublierLien() } } label: { Label("Oublier le lien", systemImage: "link.badge.plus") }
             Button(role: .destructive) { retirer = true } label: { Label("Supprimer du Bon Coin…", systemImage: "trash") }
         } label: { Image(systemName: "ellipsis.circle").font(.system(size: 16, weight: .semibold)) }
-        .menuStyle(.button).menuIndicator(.hidden).buttonStyle(.borderless).foregroundStyle(Color.rrIcone).fixedSize()
+        .menuStyle(.button).menuIndicator(.hidden).buttonStyle(.borderless).foregroundStyle(Color.rrIcone).tint(Color.rrIcone).fixedSize()
         .help("Voir, mettre à jour ou supprimer l'annonce Le Bon Coin")
     }
 
@@ -1531,7 +1538,7 @@ struct Fiche: View {
             Divider()
             Button { Task { await lier(.ebay, "") } } label: { Label("Oublier le lien", systemImage: "link.badge.plus") }
         } label: { Image(systemName: "ellipsis.circle").font(.system(size: 16, weight: .semibold)) }
-        .menuStyle(.button).menuIndicator(.hidden).buttonStyle(.borderless).foregroundStyle(Color.rrIcone).fixedSize()
+        .menuStyle(.button).menuIndicator(.hidden).buttonStyle(.borderless).foregroundStyle(Color.rrIcone).tint(Color.rrIcone).fixedSize()
         .help("Voir l'annonce eBay ou oublier son lien")
     }
     /// Achat immédiat (au prix demandé) ou enchère (prix de départ, durée, achat immédiat facultatif).

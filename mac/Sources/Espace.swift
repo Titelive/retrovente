@@ -312,7 +312,7 @@ struct Bilan: View {
                 jauge("Ventes", Double(va.count), 30, { String(Int($0)) })
                 jauge("Montant", mt, 2000, { Libelles.prix($0) })
                 jauge("Objet le plus cher", gros, 5000, { Libelles.prix($0) })
-                Text(message(Swift.max(Double(va.count) / 30, mt / 2000), gros)).font(.callout).foregroundStyle(Color.rrDoux)
+                Text(message(Swift.max(Double(va.count) / 30, mt / 2000), gros)).font(.callout).foregroundStyle(Color.rrDoux).fixedSize(horizontal: false, vertical: true)
             } else {
                 Text("Avec la formule **Collectionneur**, RetroRevente suit tes ventes de l'année et **te prévient avant d'atteindre les seuils** (30 ventes ou 2 000 €).")
                     .font(.callout).foregroundStyle(Color.rrDoux)
