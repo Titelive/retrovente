@@ -574,7 +574,7 @@ struct Fiche: View {
     @State private var enCours = false
     @State private var confirmer = false
     @State private var retirer = false
-    @State private var relance: PrixRelance? = nil   // « 🦅 Remettre en ligne moins cher » : le prix proposé (Relance.swift)
+    @State private var relance: PrixRelance? = nil   // « 🚀 Remettre en ligne moins cher » : le prix proposé (Relance.swift)
     private struct PrixRelance: Identifiable { let prix: Double; var id: Double { prix } }
     @State private var original: Article? = nil
     @State private var photosOuvert = false
@@ -1476,8 +1476,8 @@ struct Fiche: View {
                     Button { appli.fenetre?.voirAnnonce(article) } label: { Label("Voir", systemImage: "arrow.up.right.square") }.boutonVerre()
                     // Prix baissé dans la fiche : l'autre façon de faire, sans montrer la baisse. Sinon, dans « … ».
                     if prixBaisse, peutRelancer {
-                        Button("🦅 Remettre en ligne") { proposerRelance() }.boutonVerre()
-                            .help("Supprime l'annonce et la remet en ligne à \(Libelles.prix(article.prixDemande)) : les vautours ne voient pas le prix descendre")
+                        Button("🚀 Remettre en ligne") { proposerRelance() }.boutonVerre()
+                            .help("Supprime l'annonce et la remet en ligne à \(Libelles.prix(article.prixDemande)) : les acheteurs vautours, qui guettent les baisses, ne voient pas le prix descendre")
                             .accessibilityLabel("Supprimer et remettre en ligne moins cher")
                     }
                     Button { Task { await mettreAJour() } } label: { Label("Mettre à jour", systemImage: "arrow.triangle.2.circlepath") }
@@ -1518,7 +1518,7 @@ struct Fiche: View {
         Menu {
             Button { appli.fenetre?.voirAnnonce(article) } label: { Label("Voir l'annonce", systemImage: "eye") }
             Button { Task { await mettreAJour() } } label: { Label("Mettre à jour l'annonce", systemImage: "arrow.triangle.2.circlepath") }
-            Button("🦅 Supprimer et remettre en ligne moins cher…") { proposerRelance() }.disabled(!peutRelancer)
+            Button("🚀 Supprimer et remettre en ligne moins cher…") { proposerRelance() }.disabled(!peutRelancer)
             Divider()
             Button { Task { await oublierLien() } } label: { Label("Oublier le lien", systemImage: "link.badge.plus") }
             Button(role: .destructive) { retirer = true } label: { Label("Supprimer du Bon Coin…", systemImage: "trash") }

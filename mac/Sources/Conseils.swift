@@ -51,7 +51,9 @@ extension Appli {
         f.vues = a.vuesTotal; f.favoris = a.favorisTotal
         let s = a.stats.values.compactMap { $0.semaine?.vues }
         f.vuesSemaine = s.isEmpty || s.count < a.stats.count ? nil : s.reduce(0, +)
-        f.conversations = messagerie.conversationsDe(a.id).count
+        let convs = messagerie.conversationsDe(a.id)
+        f.conversations = convs.count; f.conversationsRecentes = convs.filter(\.recent).count
+        // Date de la première mise en vente : la remettre en ligne ne la change pas.
         f.jours = Appli.joursDepuis(a.dateMiseEnVente.isEmpty ? a.cree : a.dateMiseEnVente)
         f.joursDepuisPrix = a.histPrix.count > 1 ? a.histPrix.last.flatMap { Appli.joursDepuis($0.j) } : nil
         f.photos = a.photos.count
@@ -172,8 +174,8 @@ private struct BoutonRelance: View {
     let appli: Appli, conseil: Conseil
     var body: some View {
         if let r = conseil.relance {
-            Button("🦅 Remettre en ligne") { appli.suivre(r, article: conseil.article) }.boutonVerre().fixedSize()
-                .help("Supprime l'annonce et la remet en ligne à \(r.prix.map(ReglesConseils.euros) ?? "ce prix") : les vautours ne voient pas le prix descendre")
+            Button("🚀 Remettre en ligne") { appli.suivre(r, article: conseil.article) }.boutonVerre().fixedSize()
+                .help("Supprime l'annonce et la remet en ligne à \(r.prix.map(ReglesConseils.euros) ?? "ce prix") : les acheteurs vautours, qui guettent les baisses, ne voient pas le prix descendre")
                 .accessibilityLabel("Supprimer et remettre en ligne moins cher")
         }
     }

@@ -118,7 +118,7 @@ struct Trophees: View {
                 ("⚡", "Attrapez-les tous", "Ajoute une carte Pokémon.", cartes, 1),
                 ("🃏", "Dresseur", "10 cartes Pokémon.", cartes, 10),
                 ("📕", "Pokédex complet", "151 cartes Pokémon, comme au premier jour.", cartes, 151),
-                ("🛡️", "Sous coque", "Ajoute une carte gradée.", o.filter { $0.categorie == "cartes" && !vide($0.gradation) }.count, 1),
+                ("🚀", "Sous coque", "Ajoute une carte gradée.", o.filter { $0.categorie == "cartes" && !vide($0.gradation) }.count, 1),
                 ("🎬", "Moteur, ça tourne !", "Ajoute un film.", films, 1),
                 ("📼", "Vidéoclub", "10 films dans tes articles.", films, 10),
                 ("🍿", "Cinémathèque", "25 films dans tes articles.", films, 25),

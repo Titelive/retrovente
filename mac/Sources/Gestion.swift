@@ -227,7 +227,7 @@ struct FeuilleGestion: View {
                 HStack(spacing: 10) { ProgressView().controlSize(.small); Text(t).font(.headline) }
                 Text(gestion.action == .modifier
                      ? "Le Bon Coin s'ouvre en coulisses avec le titre, la description et le prix de ta fiche. Rien n'est envoyé sans toi."
-                     : appli.relance != nil ? "🦅 L'annonce est supprimée d'abord. Dès qu'elle n'est plus dans « Mes annonces », je prépare la nouvelle : tu la relis et tu publies."
+                     : appli.relance != nil ? "🚀 L'annonce est supprimée d'abord. Dès qu'elle n'est plus dans « Mes annonces », je prépare la nouvelle : tu la relis et tu publies."
                      : "Le Bon Coin s'ouvre en coulisses pour retirer l'annonce, comme tu l'as demandé.")
                     .font(.callout).foregroundStyle(Color.rrDoux).fixedSize(horizontal: false, vertical: true)
                 boutons(principal: nil)

@@ -187,7 +187,7 @@ enum Menus {
             sous("Le Bon Coin", [
                 cmd("Déposer cet article", .deposer, "d", [.command, .shift]),
                 cmd("Mettre à jour l'annonce", .mettreAJour, "u", [.command, .shift]),
-                cmd("🦅 Supprimer et remettre en ligne moins cher…", .relancerLbc, "u", [.command, .option]),
+                cmd("🚀 Supprimer et remettre en ligne moins cher…", .relancerLbc, "u", [.command, .option]),
                 cmd("Voir l'annonce", .voirLbc, "b", [.command, .shift]),
                 cmd("Relier une annonce déjà en ligne…", .relierLbc, "b", [.command, .option]),
                 cmd("Oublier le lien", .oublierLbc),

@@ -5,7 +5,7 @@ import UIKit
 #endif
 import SwiftUI
 
-/// « 🦅 Anti-vautours » : au lieu de baisser le prix d'une annonce en ligne (les acheteurs le voient descendre et attendent
+/// « 🚀 Remettre en ligne » : au lieu de baisser le prix d'une annonce en ligne (les acheteurs le voient descendre et attendent
 /// la baisse suivante), l'app supprime l'annonce puis la remet en ligne, neuve, au nouveau prix.
 /// 1. la personne choisit le prix et confirme ; 2. l'annonce est supprimée en coulisses (Gestion.swift) ;
 /// 3. « Mes annonces » doit confirmer qu'elle n'y est plus : jamais deux annonces du même article ;
@@ -117,13 +117,13 @@ struct FeuilleRelance: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             HStack(spacing: 14) {
-                Text("🦅").font(.system(size: 40)).accessibilityHidden(true)
+                Text("🚀").font(.system(size: 40)).accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 3) {
                     Text("Remettre en ligne moins cher").font(.system(size: 18, weight: .bold)).foregroundStyle(Color.rrTexteFort)
                     Text(article.titre).font(.callout).foregroundStyle(Color.rrDoux).lineLimit(1)
                 }
             }
-            Text("L'annonce est **supprimée**, puis déposée **à neuf** au nouveau prix. Les vautours ne voient pas le prix descendre : ils n'ont **rien à attendre**.")
+            Text("L'annonce est **supprimée**, puis déposée **à neuf** au nouveau prix. Les **acheteurs vautours**, qui guettent chaque baisse, ne voient pas le prix descendre : ils n'ont **rien à attendre**.")
                 .font(.system(size: 13.5)).foregroundStyle(Color.rrTexteFort).fixedSize(horizontal: false, vertical: true)
             HStack(spacing: 10) {
                 Text(Libelles.prix(article.prixDemande)).strikethrough().foregroundStyle(Color.rrDoux)
