@@ -47,6 +47,13 @@ verifier("remise en ligne : pas sous le prix rapide", ReglesConseils.prixRelance
 verifier("remise en ligne : toujours moins cher, jamais zéro", [2, 3, 12, 45, 205, 999].allSatisfy { p in
     [nil, 1, p, p * 2].allSatisfy { r in ReglesConseils.prixRelance(p, conseille: nil, rapide: r).map { $0 >= 1 && $0 <= p - 1 } ?? false } })
 verifier("remise en ligne : rien à baisser à 1 €", ReglesConseils.prixRelance(1, conseille: nil, rapide: nil) == nil)
+func avec(_ b: ReglesBaisse, _ f: (inout FaitsArticle) -> Void) -> [RegleConseil] {
+    var a = FaitsArticle(); a.surLbc = true; a.surEbay = true; a.prix = 50; a.conseille = 60; a.photos = 4; f(&a); return ReglesConseils.pour(a, b)
+}
+verifier("réglages : délai choisi", avec(ReglesBaisse(jours: 30)) { $0.jours = 29 }.first?.genre == .monter && avec(ReglesBaisse(jours: 30)) { $0.jours = 30 }.first?.genre == .baisser)
+verifier("réglages : délai court entre deux baisses", avec(ReglesBaisse(jours: 4)) { $0.jours = 20; $0.joursDepuisPrix = 4 }.first?.genre == .baisser)
+verifier("réglages : montant choisi", avec(ReglesBaisse(pourcent: 10)) { $0.jours = 20 }.first?.prix == 45)
+verifier("réglages : plancher choisi", !avec(ReglesBaisse(plancher: 85)) { $0.jours = 20 }.contains { $0.prix != nil })
 verifier("arrondis", [47.4, 63, 214].map(ReglesConseils.arrondi) == [47, 65, 210])
 print(rates == 0 ? "Conseils : tout est bon" : "\(rates) règle(s) à revoir")
 exit(rates == 0 ? 0 : 1)

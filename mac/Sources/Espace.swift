@@ -118,7 +118,7 @@ struct Trophees: View {
                 ("⚡", "Attrapez-les tous", "Ajoute une carte Pokémon.", cartes, 1),
                 ("🃏", "Dresseur", "10 cartes Pokémon.", cartes, 10),
                 ("📕", "Pokédex complet", "151 cartes Pokémon, comme au premier jour.", cartes, 151),
-                ("🚀", "Sous coque", "Ajoute une carte gradée.", o.filter { $0.categorie == "cartes" && !vide($0.gradation) }.count, 1),
+                ("🛡️", "Sous coque", "Ajoute une carte gradée.", o.filter { $0.categorie == "cartes" && !vide($0.gradation) }.count, 1),
                 ("🎬", "Moteur, ça tourne !", "Ajoute un film.", films, 1),
                 ("📼", "Vidéoclub", "10 films dans tes articles.", films, 10),
                 ("🍿", "Cinémathèque", "25 films dans tes articles.", films, 25),
@@ -472,7 +472,7 @@ struct MonCompte: View {
     @State private var confirmerSuppression = false
     @AppStorage("retirerDePhotos") private var retirerDePhotos = true
     /// Le compte est rangé en quatre onglets courts, au lieu d'une longue page.
-    @State private var onglet = "profil"
+    @State private var onglet = ProcessInfo.processInfo.environment["RR_DEMO_ONGLET"] ?? "profil"   // démo : onglet à photographier
 
     var body: some View {
         VStack(spacing: 0) {
@@ -519,6 +519,7 @@ struct MonCompte: View {
                         }
                     } else if onglet == "vendeur" {
                         ProfilVendeur(appli: appli, info: $info)
+                        ReglagesBaisse()
                         ReglagesOffres()
                     } else if onglet == "liens" {
                         carte("Le Bon Coin", "bolt.fill") {

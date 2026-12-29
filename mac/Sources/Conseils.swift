@@ -63,7 +63,7 @@ extension Appli {
 
     /// Les conseils d'un article, le plus utile d'abord, sans ceux écartés.
     func conseils(pour a: Article) -> [Conseil] {
-        ReglesConseils.pour(faits(a)).map { r in
+        ReglesConseils.pour(faits(a), ReglesBaisse.enregistrees).map { r in
             let bouton: String, symbole: String
             switch r.genre {
             case .envoyer: (bouton, symbole) = ("C'est envoyé", "shippingbox")
@@ -72,6 +72,7 @@ extension Appli {
             case .coter: (bouton, symbole) = ("Estimer la cote", "chart.line.uptrend.xyaxis")
             case .deposer: (bouton, symbole) = ("Déposer", "paperplane")
             case .photos: (bouton, symbole) = ("Ajouter", "camera")
+            // Le prix se modifie encore après le clic (FeuillePrix).
             case .monter: (bouton, symbole) = ("Passer à \(r.prix.map(ReglesConseils.euros) ?? "")", "arrow.up.right.circle")
             case .baisser: (bouton, symbole) = ("Passer à \(r.prix.map(ReglesConseils.euros) ?? "")", "arrow.down.right.circle")
             case .rediger: (bouton, symbole) = ("Réécrire", "sparkles")

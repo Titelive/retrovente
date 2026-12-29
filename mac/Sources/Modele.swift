@@ -555,7 +555,7 @@ final class Appli: ObservableObject {
 
     func demarrer() async {
         // Captures automatiques (GitHub) : données d'exemple, sans réseau.
-        if let d = ProcessInfo.processInfo.environment["RR_DEMO"], ["articles", "fiche", "fichevente", "ficheebay", "relance", "nouveau", "compte", "depot", "gestion", "choixdepot", "fichelot", "adresse", "messages", "messageslot", "alerte"].contains(d) {
+        if let d = ProcessInfo.processInfo.environment["RR_DEMO"], ["articles", "fiche", "fichevente", "ficheebay", "relance", "conseilprix", "nouveau", "compte", "depot", "gestion", "choixdepot", "fichelot", "adresse", "messages", "messageslot", "alerte"].contains(d) {
             profil = Profil(["email": "demo@retrorevente.fr", "nom": "Titelive", "pseudo": "Titelive", "cree": "2025-06-01T10:00:00Z",
                              "formule": ["nom": "Collectionneur", "id": "collectionneur", "fiscal": true, "abonnement": "collectionneur", "statut": "active"], "quota": ["max": NSNull(), "utilise": 37]])
             var ex: [[String: Any]] = [
@@ -604,7 +604,7 @@ final class Appli: ObservableObject {
             idees = [IdeeLot(["theme": "Mario", "type": "série", "raison": "Une série se vend mieux réunie.", "articles": ["a1", "a2"], "cote": ["conseille": 78, "somme": 84, "ajust": -0.07]]),
                      IdeeLot(["theme": "Rareware", "type": "studio", "raison": "Les fans les cherchent ensemble.", "articles": ["a9", "a2"], "cote": ["conseille": 210, "somme": 224, "ajust": -0.06]])]
             if d == "fiche" { selection = "a1"; annoncesMortes = ["a1": articles.first { $0.id == "a1" }?.annonce ?? ""] }
-            else if d == "fichevente" || d == "ficheebay" || d == "relance" { selection = "a1"; annoncesMortes = [:] }
+            else if d == "fichevente" || d == "ficheebay" || d == "relance" || d == "conseilprix" { selection = "a1"; annoncesMortes = [:] }
             else if d == "fichelot" { selection = "l1"; annoncesMortes = ["l1": articles.first { $0.id == "l1" }?.annonce ?? ""] }
             else { annoncesMortes = [:] }
             if d == "nouveau" { nouveauOuvert = true }

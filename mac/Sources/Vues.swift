@@ -577,6 +577,7 @@ struct Fiche: View {
     @State private var confirmer = false
     @State private var retirer = false
     @State private var relance: PrixRelance? = nil   // « 🚀 Remettre en ligne moins cher » : le prix proposé (Relance.swift)
+    @State private var nouveauPrix: PrixRelance? = nil   // conseil de prix suivi : à confirmer ou à modifier (FeuillePrix)
     private struct PrixRelance: Identifiable { let prix: Double; var id: Double { prix } }
     @State private var original: Article? = nil
     @State private var photosOuvert = false
@@ -700,6 +701,14 @@ struct Fiche: View {
         await apresEnregistrement()
         appli.fenetre?.modifierEnCoulisses(article)
     }
+    /// Prix d'un conseil validé (tel quel ou modifié) : enregistré, et reporté sur Le Bon Coin si l'annonce est en ligne.
+    private func prendrePrix(_ p: Double) async {
+        guard !enCours, !article.vendu else { return }
+        article.prixDemande = p; accorder()
+        let ebay = surEbay
+        if etatLbc == .enLigne { await mettreAJour() } else { await enregistrer() }
+        if ebay { appli.message = "Prix enregistré : \(Libelles.prix(p)). Sur eBay, change-le aussi sur l'annonce." }
+    }
     /// L'annonce en ligne avec le prix d'avant : c'est elle qu'on supprime. Un prix plus bas déjà tapé dans la fiche sert de proposition.
     private var peutRelancer: Bool { !enCours && etatLbc == .enLigne && article.statut == "en_vente" && original.map { appli.relancable($0) && ($0.prixDemande ?? 0) >= 2 } ?? false }
     private var prixBaisse: Bool { if let p = article.prixDemande, let o = original?.prixDemande { return p >= 1 && p < o }; return false }
@@ -798,6 +807,7 @@ struct Fiche: View {
         .onAppear {
             if appli.conversationAOuvrir != nil { onglet = .messages }
             if ProcessInfo.processInfo.environment["RR_DEMO"] == "relance" { DispatchQueue.main.asyncAfter(deadline: .now() + 1) { proposerRelance() } }
+            if ProcessInfo.processInfo.environment["RR_DEMO"] == "conseilprix" { DispatchQueue.main.asyncAfter(deadline: .now() + 1) { nouveauPrix = PrixRelance(prix: 43) } }
             original = article; prixTexte = article.prixDemande; photo = article.photos.first; appli.verif.appli = appli; appli.verif.verifierMaintenant(article)
             #if os(macOS)
             // Clavier : ← → passent d'une photo à l'autre, sauf pendant la saisie d'un texte ou quand la visionneuse est ouverte (elle gère ses flèches).
@@ -833,6 +843,9 @@ struct Fiche: View {
         .confirmationBrocante("Supprimer l'annonce du Bon Coin ?", isPresented: $retirer, symbole: "trash.fill",
                               message: Text("L'annonce « \(article.titreAnnonce.isEmpty ? article.titre : article.titreAnnonce) » sera **retirée du Bon Coin**. Ta fiche RetroRevente **est gardée**."),
                               choix: [ChoixConfirmation(titre: "Supprimer du Bon Coin", destructif: true) { appli.fenetre?.supprimerEnCoulisses(article) }])
+        .sheet(item: $nouveauPrix) { r in
+            FeuillePrix(article: article, prix: r.prix, valider: { p in Task { await prendrePrix(p) } }, fermer: { nouveauPrix = nil })
+        }
         .sheet(item: $relance) { r in
             FeuilleRelance(article: original ?? article, conversations: appli.messagerie.conversationsDe(article.id).count, prix: r.prix,
                            relancer: { p in Task { await relancer(p) } }, fermer: { relance = nil })
@@ -967,13 +980,7 @@ struct Fiche: View {
         switch r.genre {
         case .fixerPrix, .monter, .baisser:
             guard let p = r.prix, !article.vendu else { return }
-            onglet = .prix
-            article.prixDemande = p; accorder()
-            let enLigne = etatLbc == .enLigne, ebay = surEbay
-            Task {
-                if enLigne { await mettreAJour() } else { await enregistrer() }
-                if ebay { appli.message = "Prix enregistré : \(Libelles.prix(p)). Sur eBay, change-le aussi sur l'annonce." }
-            }
+            onglet = .prix; nouveauPrix = PrixRelance(prix: p)   // modifiable avant de valider
         case .redeposer: Task { await redeposer() }
         case .relancer: proposerRelance(r.prix)
         case .deposer: executer(.deposer)

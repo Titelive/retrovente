@@ -152,3 +152,72 @@ struct FeuilleRelance: View {
         .padding(24).frame(maxWidth: 480).background(Color.rrFond)
     }
 }
+
+/// Suivre un conseil de prix : le prix proposé se modifie avant de valider.
+struct FeuillePrix: View {
+    let article: Article
+    @State var prix: Double?
+    let valider: (Double) -> Void
+    let fermer: () -> Void
+    private var valable: Double? { prix.flatMap { $0 >= 1 && $0 != article.prixDemande ? $0 : nil } }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text("Changer le prix").font(.system(size: 18, weight: .bold)).foregroundStyle(Color.rrTexteFort)
+                Text(article.titre).font(.callout).foregroundStyle(Color.rrDoux).lineLimit(1)
+            }
+            HStack(spacing: 10) {
+                if article.prixDemande != nil {
+                    Text(Libelles.prix(article.prixDemande)).strikethrough().foregroundStyle(Color.rrDoux)
+                    Image(systemName: "arrow.right").foregroundStyle(Color.rrDoux).accessibilityLabel("devient")
+                }
+                ChampNombre(valeur: $prix).textFieldStyle(StyleChamp()).frame(width: 110)
+                    .overlay(alignment: .trailing) { Text("€").foregroundStyle(Color.rrDoux).padding(.trailing, 8) }
+                    .accessibilityLabel("Nouveau prix")
+            }.font(.system(size: 16, weight: .semibold))
+            Text("C'est le prix conseillé : **change-le** si tu veux.").explication()
+            HStack {
+                Button("Annuler", action: fermer).boutonVerre().keyboardShortcut(.cancelAction)
+                Spacer(minLength: 8)
+                Button { if let p = valable { fermer(); valider(p) } } label: { Text("Prendre ce prix") }
+                    .boutonVerre(principal: true).keyboardShortcut(.defaultAction).disabled(valable == nil)
+            }
+        }
+        .padding(24).frame(maxWidth: 400).background(Color.rrFond)
+    }
+}
+
+extension ReglesBaisse {
+    static let cleJours = "baisseJours", clePourcent = "baissePourcent", clePlancher = "baissePlancher"
+    /// Les valeurs choisies sur ce Mac, sinon celles de départ.
+    static var enregistrees: ReglesBaisse {
+        func lire(_ cle: String, _ defaut: Int, _ bornes: ClosedRange<Int>) -> Int {
+            min(bornes.upperBound, max(bornes.lowerBound, UserDefaults.standard.object(forKey: cle) as? Int ?? defaut))
+        }
+        let d = ReglesBaisse()
+        return ReglesBaisse(jours: lire(cleJours, d.jours, bornesJours), pourcent: lire(clePourcent, d.pourcent, bornesPourcent), plancher: lire(clePlancher, d.plancher, bornesPlancher))
+    }
+}
+
+/// Réglages des baisses conseillées (Mon compte > Vendeur) : enregistrés tout de suite.
+struct ReglagesBaisse: View {
+    private static let depart = ReglesBaisse()
+    @AppStorage(ReglesBaisse.cleJours) private var jours = depart.jours
+    @AppStorage(ReglesBaisse.clePourcent) private var pourcent = depart.pourcent
+    @AppStorage(ReglesBaisse.clePlancher) private var plancher = depart.plancher
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Label { Text("Baisses conseillées").font(.headline) } icon: { Image(systemName: "arrow.down.right.circle").foregroundStyle(Color.rrIcone) }
+            Text("Quand un article **ne part pas**, l'app te conseille de baisser un peu son prix. **Rien ne change sans ton clic.**").explication()
+            Stepper(value: $jours, in: ReglesBaisse.bornesJours) { Text("Après **\(jours) jours** en vente, puis tous les **\(jours) jours**") }
+            Stepper(value: $pourcent, in: ReglesBaisse.bornesPourcent) { Text("Baisser d'environ **\(pourcent) %**") }
+            Stepper(value: $plancher, in: ReglesBaisse.bornesPlancher, step: 5) { Text("Jamais sous **\(plancher) %** de la cote") }
+            if ReglesBaisse(jours: jours, pourcent: pourcent, plancher: plancher) != Self.depart {
+                Button("Remettre les valeurs de départ") { jours = Self.depart.jours; pourcent = Self.depart.pourcent; plancher = Self.depart.plancher }.boutonVerre()
+            }
+        }
+        .padding(18).frame(maxWidth: .infinity, alignment: .leading).fondCarte(22)
+    }
+}
