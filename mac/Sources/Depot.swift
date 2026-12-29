@@ -107,7 +107,7 @@ struct ChoixDepot: View {
             }
             HStack(spacing: 6) {
                 Image(systemName: "magnifyingglass").foregroundStyle(Color.rrDoux)
-                TextField("Chercher un article", text: $recherche).textFieldStyle(.plain)
+                TextField(invite: "Chercher un article", text: $recherche).textFieldStyle(.plain)
                     .onSubmit { if !recherche.isEmpty, let a = l.first { choisir(a) } }   // Entrée : le premier trouvé
             }.padding(.horizontal, 10).padding(.vertical, 7).verre(Capsule())
             if l.isEmpty {
@@ -160,7 +160,7 @@ struct ChampAdresse: View {
                                  : "Le Bon Coin n'a pas reconnu cette adresse. Corrige-la (une ville avec son code postal suffit), puis continue.")
                 .font(.callout).foregroundStyle(Color.rrDoux).fixedSize(horizontal: false, vertical: true)
                 .help(explication)
-            TextField("Ex. 54000 Nancy", text: $adresse).textFieldStyle(StyleChamp()).onSubmit(continuer)
+            TextField(invite: "Ex. 54000 Nancy", text: $adresse).textFieldStyle(StyleChamp()).onSubmit(continuer)
             if !erreur.isEmpty { Text(erreur).font(.callout).foregroundStyle(Color.rrAlerte).fixedSize(horizontal: false, vertical: true) }
             Text("Elle est enregistrée dans **Mon compte**. Le Bon Coin n'affiche que **la ville** aux acheteurs. Rien n'a été publié.").font(.caption).foregroundStyle(Color.rrDoux)
             HStack {

@@ -294,7 +294,7 @@ struct BoutonReleve: View {
         HStack(spacing: 6) {
             if releve.enCours != nil { ProgressView().controlSize(.small) }
             Button { releve.releverMaintenant(manuel: true) } label: { Label("Actualiser", systemImage: "arrow.clockwise") }
-                .auClavier().buttonStyle(.borderless).foregroundStyle(Color.rrAccent).disabled(releve.enCours != nil)
+                .auClavier().buttonStyle(.borderless).foregroundStyle(Color.rrDoux).disabled(releve.enCours != nil)
                 .help("Relit les vues, favoris et observateurs sur Le Bon Coin et eBay, en arrière-plan")
         }
     }

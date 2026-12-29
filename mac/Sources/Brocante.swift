@@ -98,6 +98,11 @@ extension View {
     }
 }
 
+extension TextField where Label == Text {
+    /// Champ dont le texte d'invite est prune : celui du système est gris et trop pâle.
+    init(invite: String, text: Binding<String>) { self.init(invite, text: text, prompt: Text(invite).foregroundColor(.rrDoux)) }
+}
+
 /// Champ de prix : la valeur est prise à chaque frappe. Celui du système attendait Entrée ou un clic dans un autre champ,
 /// et « Déposer » partait avec l'ancien prix alors que le nouveau était affiché.
 struct ChampNombre: View {
@@ -114,7 +119,7 @@ struct ChampNombre: View {
         return .some((v * 100).rounded() / 100)
     }
     var body: some View {
-        TextField("—", text: $texte).focused($actif)
+        TextField(invite: "—", text: $texte).focused($actif)
             .onAppear { texte = ChampNombre.ecrire(valeur) }
             .onChange(of: texte) { t in if let v = ChampNombre.lire(t), v != valeur { valeur = v } }
             .onChange(of: valeur) { v in if let lu = ChampNombre.lire(texte), lu == v { return }; texte = ChampNombre.ecrire(v) }

@@ -63,7 +63,7 @@ struct Presentation: Equatable {
         let maxi = min(Equilibre.maximum(w, mini: 200, espace: espace), max(1, plusGrand))
         for c in 1...maxi {
             let r = CGFloat(Equilibre.rangees(groupes, c))
-            let l = min(290, Equilibre.largeur(w, c, espace: espace))
+            let l = min(440, Equilibre.largeur(w, c, espace: espace))
             let photo = min(l, (h - titres - (r - 1) * espace) / r - texte)
             guard photo >= 130 else { continue }
             // Photo presque carrée, peu de places vides, et la largeur bien remplie.
@@ -193,7 +193,7 @@ struct TitreRayon: View {
             if !detail.isEmpty { Text(detail).font(.callout).foregroundStyle(Color.rrDoux) }
             Spacer(minLength: 8)
             if let l = lien {
-                Button(action: action) { Text(l).font(.callout.weight(.semibold)).foregroundStyle(Color.rrAccent).contentShape(Rectangle()) }.auClavier().buttonStyle(.plain)
+                Button(action: action) { Text(l).font(.callout.weight(.semibold)).foregroundStyle(Color.rrDoux).contentShape(Rectangle()) }.auClavier().buttonStyle(.plain)
             }
         }.frame(height: 28)
     }

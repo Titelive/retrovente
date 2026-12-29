@@ -67,6 +67,12 @@ struct CarteEvolution: View {
     static func jour(_ d: Date, court: Bool = false) -> String {
         (court ? jourCourt : jourMois).string(from: d).replacingOccurrences(of: "^1 ", with: "1er ", options: .regularExpression)
     }
+    /// « 2026-11-20 » → « 20 novembre », avec l'année si ce n'est pas celle en cours.
+    static func lisible(_ iso: String) -> String {
+        guard let d = date(iso) else { return iso }
+        let an = Calendar.current.component(.year, from: d)
+        return jour(d) + (an == Calendar.current.component(.year, from: Date()) ? "" : " \(an)")
+    }
     private static let orange = Color.rrDyn(0xB23300, 0xF27B47), prune = Color.rrDyn(0x553285, 0xC9B6FF)
 
     private var joursReleves: [Date] { Set(article.stats.values.flatMap { $0.hist.map(\.j) }).compactMap(CarteEvolution.date).sorted() }
@@ -226,7 +232,7 @@ private struct CourbeEvolution: View {
                 // Le prix a changé ce jour-là : une petite étiquette posée sur l'axe.
                 ForEach(Array(changements.enumerated()), id: \.offset) { _, c in
                     Image(systemName: "tag.fill").font(.system(size: 8, weight: .bold)).foregroundStyle(Color.rrIcone)
-                        .frame(width: 18, height: 18).background(Circle().fill(Color.rrCarte)).overlay(Circle().strokeBorder(Color.rrAccent, lineWidth: 1.5))
+                        .frame(width: 18, height: 18).background(Circle().fill(Color.rrCarte)).overlay(Circle().strokeBorder(Color.rrDoux, lineWidth: 1))
                         .help(c.texte).accessibilityLabel(c.texte)
                         .position(x: w * CGFloat(c.x), y: haut + hauteur)
                 }
@@ -292,7 +298,7 @@ private struct LectureCourbe: View {
             }
             .frame(height: 20).opacity(actif ? 0 : 1)
             if let u = x {
-                Capsule().fill(Color.rrAccent.opacity(0.35)).frame(width: 1.5, height: hauteur + 6)
+                Capsule().fill(Color.rrDoux.opacity(0.4)).frame(width: 1.5, height: hauteur + 6)
                     .offset(x: largeur * CGFloat(u) - 0.75, y: CarteEvolution.bandeau - 6).transition(.opacity)
                 PlaceBulle(x: largeur * CGFloat(u)) { bulle(jour(u)) }.frame(height: 24).offset(y: -2).transition(.opacity)
             }
