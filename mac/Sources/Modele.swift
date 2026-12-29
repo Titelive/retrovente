@@ -116,6 +116,8 @@ struct Article: Identifiable, Hashable {
     var histPrix: [JourPrix] = []          // prix demandé, un par changement, voir Evolution.swift
     var lotsAEffacer: [LotAEffacer] = []    // article vendu : les lots qui le proposent encore en ligne
     var defauts: [Defaut] = []              // défauts vus par l'IA sur les photos : ils baissent l'état et la cote
+    var rangement = ""                      // où il est rangé (« boîte 3 ») : pour toi, jamais dans l'annonce
+    var preuves: [Preuve] = []              // photos de preuve d'envoi, à part de la galerie, voir Preuves.swift
     var prixFerme = false                   // prix non négociable : dit dans l'annonce, offres écartées (voir OffresEcartees.swift)
     // Format de vente eBay : « fixe » (achat immédiat, par défaut) ou « enchere » (prix de départ, durée, achat immédiat facultatif).
     var formatEbay = "fixe", departEbay: Double? = nil, dureeEbay = 7, immediatEbay: Double? = nil
@@ -151,6 +153,7 @@ struct Article: Identifiable, Hashable {
         stats = Article.lireStats(d); histPrix = Article.lireHistPrix(d)
         defauts = (d["defauts"] as? [[String: Any]] ?? []).compactMap(Defaut.init)
         prixFerme = d["prixFerme"] as? Bool ?? false
+        rangement = t("rangement"); preuves = (d["preuves"] as? [[String: Any]] ?? []).compactMap(Preuve.init)
         formatEbay = t("formatEbay") == "enchere" ? "enchere" : "fixe"
         departEbay = n("departEbay"); immediatEbay = n("immediatEbay"); dureeEbay = (d["dureeEbay"] as? NSNumber)?.intValue ?? 7
         lotsAEffacer = (d["lotsAEffacer"] as? [[String: Any]] ?? []).compactMap { e in
@@ -186,7 +189,7 @@ struct Article: Identifiable, Hashable {
         func p(_ x: Double?) -> Any { x.map { $0 as Any } ?? NSNull() }
         return ["titre": titre, "categorie": categorie, "plateforme": plateforme, "region": region, "etat": etat, "contenu": contenu,
                 "prixAchat": p(prixAchat), "prixDemande": p(prixDemande), "prixVente": p(prixVente), "frais": p(frais),
-                "statut": statut, "titreAnnonce": titreAnnonce, "texteAnnonce": texteAnnonce, "annonce": annonce, "notes": notes, "ia": ia,
+                "statut": statut, "titreAnnonce": titreAnnonce, "texteAnnonce": texteAnnonce, "annonce": annonce, "notes": notes, "rangement": rangement, "ia": ia,
                 "remise": remise, "cote": cote?.brut ?? NSNull(), "defauts": defauts.map(\.brut), "prixFerme": prixFerme,
                 "formatEbay": formatEbay, "departEbay": p(departEbay), "dureeEbay": dureeEbay, "immediatEbay": p(immediatEbay), "photos": photos.map { ["id": $0.id, "legende": $0.legende] }]
     }
@@ -458,13 +461,13 @@ struct GestionAnnonce: Identifiable, Equatable {
 
 /// Tout ce qui se commande au clavier : les menus et le panneau « Toutes les actions » (Clavier.swift) envoient, les écrans exécutent.
 enum CommandeClavier: Equatable {
-    enum Champ: Equatable { case titre, prix, annonce, notes }
+    enum Champ: Equatable { case titre, prix, annonce, notes, rangement }
     // Rubriques, liste et lots
     case rubrique(String?), tri(String), groupe(String), affichage(String), triSuivant, groupeSuivant, affichageSuivant, composerLot, ideesIA
     // Article ouvert, ou choisi avec les flèches dans la liste
     case ouvrir, statut(String), ecrire(Champ), prixFerme, voisin(Int), onglet(Int), rediger, coter, prendreCote, supprimer
     case categorie(String), etat(String), contenu(String), formatEbay(String), dureeEbay(Int)
-    case suivreConseil, ecarterConseil
+    case suivreConseil, ecarterConseil, preuves
     case deposer, mettreAJour, voirLbc, relierLbc, oublierLbc, retirerLbc, vendreEbay, voirEbay, relierEbay
     // Photos
     case agrandir, photosApp, photosFichier, retoucher, retoucherTout, pivoter, original, exporter, photoEnPremier, deplacerPhoto(Int), retirerPhoto
@@ -554,7 +557,7 @@ final class Appli: ObservableObject {
 
     func demarrer() async {
         // Captures automatiques (GitHub) : données d'exemple, sans réseau.
-        if let d = ProcessInfo.processInfo.environment["RR_DEMO"], ["articles", "fiche", "fichevente", "ficheebay", "nouveau", "compte", "depot", "gestion", "choixdepot", "fichelot", "adresse", "messages", "messageslot", "alerte"].contains(d) {
+        if let d = ProcessInfo.processInfo.environment["RR_DEMO"], ["articles", "fiche", "fichevente", "ficheebay", "nouveau", "compte", "depot", "gestion", "choixdepot", "fichelot", "adresse", "messages", "messageslot", "alerte", "preuves"].contains(d) {
             profil = Profil(["email": "demo@retrorevente.fr", "nom": "Titelive", "pseudo": "Titelive", "cree": "2025-06-01T10:00:00Z",
                              "formule": ["nom": "Collectionneur", "id": "collectionneur", "fiscal": true, "abonnement": "collectionneur", "statut": "active"], "quota": ["max": NSNull(), "utilise": 37]])
             var ex: [[String: Any]] = [
@@ -583,6 +586,11 @@ final class Appli: ObservableObject {
                 ex[0]["stats"] = ["lbc": ["vues": 128, "favoris": 7, "at": demoIl(2), "hist": demoHist(40, vues: 128, favoris: 7)]] as [String: Any]
             }
             if d == "fichevente" || d == "ficheebay" { ex[0]["histPrix"] = [["j": demoJour(40), "p": 55], ["j": demoJour(9), "p": 45]] }
+            // « preuves » : un article vendu aujourd'hui, rangé, dont une photo de preuve est déjà prise.
+            if d == "preuves", let i = ex.firstIndex(where: { $0["id"] as? String == "a5" }) {
+                ex[i]["rangement"] = "Boîte 3, étagère du haut"; ex[i]["dateVente"] = demoJour(0)
+                ex[i]["preuves"] = [["id": "e1", "genre": "jeu", "le": "2026-12-29T14:05:00.000Z"]]
+            }
             // RR_DEMO_NB : complète la liste jusqu'à ce nombre d'articles (présentation des longues listes).
             if let nb = Int(ProcessInfo.processInfo.environment["RR_DEMO_NB"] ?? "") {
                 let jeux = ["Banjo-Kazooie", "Mario Kart 64", "GoldenEye 007", "Diddy Kong Racing", "Paper Mario", "Lylat Wars", "Yoshi's Story", "Donkey Kong 64"]
@@ -606,6 +614,7 @@ final class Appli: ObservableObject {
             else if d == "fichevente" || d == "ficheebay" { selection = "a1"; annoncesMortes = [:] }
             else if d == "fichelot" { selection = "l1"; annoncesMortes = ["l1": articles.first { $0.id == "l1" }?.annonce ?? ""] }
             else { annoncesMortes = [:] }
+            if d == "preuves" { selection = "a5" }
             if d == "nouveau" { nouveauOuvert = true }
             if d == "choixdepot" { choixDepot = true }
             if d == "gestion" { selection = "a1"; gestion = GestionAnnonce(id: "a1", titre: articles.first { $0.id == "a1" }?.titre ?? "", action: .modifier, etape: .pret(bouton: "Valider les modifications")) }

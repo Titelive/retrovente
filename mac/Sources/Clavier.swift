@@ -150,6 +150,7 @@ final class Clavier {
         case .ouvrir: return !fiche
         case .statut(let s): return fiche || s != a.statut
         case .prixFerme: return !a.vendu
+        case .preuves: return a.vendu && !(m.lotDe(a)?.vendu ?? false)
         case .contenu(let x): return !a.sansRarete && Libelles.contenus(pour: a.plateforme).contains { $0.0 == x }
         case .formatEbay, .dureeEbay: return a.annonceEbay.isEmpty && !a.vendu
         case .prendreCote: return a.cote?.conseille != nil

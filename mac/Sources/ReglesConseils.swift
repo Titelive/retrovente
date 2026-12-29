@@ -10,6 +10,8 @@ struct FaitsArticle {
     var enVente = true
     /// Payé, pas encore envoyé, depuis ce nombre de jours (nil : pas concerné).
     var aEnvoyerDepuis: Int? = nil
+    var rangement = ""         // où aller le chercher
+    var preuvesFaites = false  // l'article et le colis sont photographiés
     var surLbc = false, surEbay = false
     var attente = false        // déposée, pas encore validée par Le Bon Coin
     var morte = false          // l'annonce n'est plus en ligne
@@ -55,7 +57,8 @@ enum ReglesConseils {
         if let j = a.aEnvoyerDepuis {
             guard j <= 10 else { return [] }   // plus vieux : sans doute remis en main propre, on n'insiste pas
             return [RegleConseil(genre: .envoyer, force: 92, titre: "Colis à envoyer",
-                                 raison: j < 1 ? "**Vendu aujourd'hui** : passe-le en **Envoyé** une fois le colis parti." : "**Vendu il y a \(duree(j))** : passe-le en **Envoyé** une fois le colis parti.")]
+                                 raison: (j < 1 ? "**Vendu aujourd'hui**" : "**Vendu il y a \(duree(j))**") + (a.rangement.isEmpty ? "." : ", rangé : **\(a.rangement)**.")
+                                    + (a.preuvesFaites ? " Passe-le en **Envoyé** une fois le colis parti." : " Prends-le en **photo** avant l'envoi."))]
         }
         guard a.enVente, !a.attente else { return [] }
         if a.morte {

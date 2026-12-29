@@ -51,7 +51,7 @@ extension Appli {
         let l = articles.filter { a in
             let statutOk = filtre == nil || a.statut == filtre || (filtre == "vendu" && a.vendu)
             let place = choix != nil ? !a.estLot : !(lotDe(a)?.vendu ?? false)
-            let cherche = recherche.isEmpty || (a.titre + " " + a.plateforme + " " + a.titreAnnonce + " " + a.themeNom).localizedCaseInsensitiveContains(recherche)
+            let cherche = recherche.isEmpty || (a.titre + " " + a.plateforme + " " + a.titreAnnonce + " " + a.themeNom + " " + a.rangement).localizedCaseInsensitiveContains(recherche)
             return statutOk && place && cherche
         }
         return trier(l)
@@ -128,7 +128,7 @@ extension Appli {
             if a.estLot || j["lot"] != nil || lotDe(a) != nil { await recharger() }
             else if let i = articles.firstIndex(where: { $0.id == n.id }) { articles[i] = n }
             let prix = vente ? (n.prixVente.map { " à " + Libelles.prix($0) } ?? "") : ""
-            message = "« \(n.titre) » : \(Libelles.statut(n.statut).lowercased())\(prix)."
+            message = "« \(n.titre) » : \(Libelles.statut(n.statut).lowercased())\(prix)." + (s == "vendu" ? rappelRangement([n]) : "")
             if vente && ["en_vente", "reserve"].contains(a.statut) { fete = n.titre; DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in self?.fete = nil } }
         } catch { signaler(error) }
     }
