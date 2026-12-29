@@ -362,6 +362,60 @@ extension Appli {
 
 #if os(macOS)
 /// « Mon compte » > vendeur : les dates, ce que l'app a mis en pause, et de quoi arrêter.
+/// Un mois, semaine commençant le lundi, aux couleurs de l'app (celui de macOS est gris).
+private struct Calendrier: View {
+    @Binding var jour: Date
+    let depuis: Date
+    let choisi: () -> Void
+    @State private var mois = Date()
+    private static let cal: Calendar = { var c = Calendar(identifier: .gregorian); c.locale = Locale(identifier: "fr_FR"); c.firstWeekday = 2; return c }()
+    private var debut: Date { Self.cal.dateInterval(of: .month, for: mois)?.start ?? mois }
+    private var titre: String { let f = DateFormatter(); f.locale = Locale(identifier: "fr_FR"); f.dateFormat = "LLLL yyyy"; return f.string(from: debut).capitalized }
+    /// Les cases du mois, précédées des cases vides jusqu'au premier jour.
+    private var cases: [Date?] {
+        let vides = (Self.cal.component(.weekday, from: debut) + 5) % 7
+        let n = Self.cal.range(of: .day, in: .month, for: debut)?.count ?? 30
+        return Array(repeating: nil, count: vides) + (0..<n).map { Self.cal.date(byAdding: .day, value: $0, to: debut) }
+    }
+    private func aller(_ n: Int) { if let m = Self.cal.date(byAdding: .month, value: n, to: debut) { mois = m } }
+
+    var body: some View {
+        let premier = Self.cal.startOfDay(for: depuis)
+        VStack(spacing: 10) {
+            HStack {
+                Button { aller(-1) } label: { Image(systemName: "chevron.left") }.boutonVerre().accessibilityLabel("Mois précédent").disabled(debut <= premier)
+                Spacer()
+                Text(titre).font(.headline).foregroundStyle(Color.rrTexteFort)
+                Spacer()
+                Button { aller(1) } label: { Image(systemName: "chevron.right") }.boutonVerre().accessibilityLabel("Mois suivant")
+            }
+            LazyVGrid(columns: Array(repeating: GridItem(.fixed(34), spacing: 4), count: 7), spacing: 4) {
+                ForEach(Array(["L", "M", "M", "J", "V", "S", "D"].enumerated()), id: \.offset) { x in
+                    Text(x.element).font(.caption.weight(.bold)).foregroundStyle(Color.rrDoux)
+                }
+                ForEach(Array(cases.enumerated()), id: \.offset) { x in
+                    if let d = x.element { caseJour(d, permis: d >= premier) } else { Color.clear.frame(height: 32) }
+                }
+            }
+        }
+        .frame(width: 262)
+        .onAppear { mois = jour }
+    }
+    private func caseJour(_ d: Date, permis: Bool) -> some View {
+        let choix = Self.cal.isDate(d, inSameDayAs: jour)
+        return Button { jour = d; choisi() } label: {
+            Text("\(Self.cal.component(.day, from: d))").font(.callout.weight(choix ? .bold : .medium)).monospacedDigit()
+                .foregroundStyle(choix ? Color.white : Color.rrTexteFort).opacity(permis ? 1 : 0.35)
+                .frame(width: 34, height: 32)
+                .background { if choix { Circle().fill(Color.rrAccentFond) } }
+                .contentShape(Rectangle())
+        }
+        .auClavier().buttonStyle(.plain).disabled(!permis)
+        .accessibilityLabel(ReglesVacances.lisible(ReglesVacances.jour(d)))
+        .accessibilityAddTraits(choix ? .isSelected : [])
+    }
+}
+
 /// Une date, en toutes lettres, qui ouvre un calendrier (le champ de date de macOS a des flèches grises).
 private struct ChoixJour: View {
     let titre: String
@@ -374,9 +428,7 @@ private struct ChoixJour: View {
             Button { ouvert = true } label: { Label(ReglesVacances.lisible(ReglesVacances.jour(jour)), systemImage: "calendar") }.boutonVerre()
                 .accessibilityLabel("\(titre) : \(ReglesVacances.lisible(ReglesVacances.jour(jour)))")
                 .popover(isPresented: $ouvert, arrowEdge: .bottom) {
-                    DatePicker(titre, selection: $jour, in: depuis..., displayedComponents: .date)
-                        .datePickerStyle(.graphical).labelsHidden().environment(\.locale, Locale(identifier: "fr_FR")).padding(14)
-                        .onChange(of: jour) { _ in ouvert = false }
+                    Calendrier(jour: $jour, depuis: depuis) { ouvert = false }.padding(16).background(Color.rrCarte)
                 }
         }.fixedSize()
     }
