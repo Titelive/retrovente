@@ -173,7 +173,6 @@ test("publier : toujours avec les valeurs affichées dans la fiche, enregistrée
   assert.match(champs, /onChange\(of: texte\)[^\n]*valeur = v/);
 });
 
-<<<<<<< HEAD
 test("zones de texte : à la taille de leur contenu", () => {
   for (const f of ["Vues", "MessagesFiche", "Espace", "Liste"]) assert.doesNotMatch(lire(`mac/Sources/${f}.swift`), /TextEditor\(/, `${f} : utiliser ZoneTexte`);
 });
@@ -196,7 +195,8 @@ test("remettre en ligne moins cher : l'ancienne annonce a disparu avant tout nou
   // La suppression ne part que de la feuille de confirmation.
   assert.equal(vues.match(/relancerEnCoulisses\(/g).length, 1);
   assert.match(vues, /FeuilleRelance\([\s\S]{0,200}relancer: \{ p in Task \{ await relancer\(p\) \} \}/);
-=======
+});
+
 test("dépôt : jamais un autre article, jamais deux fois sans accord", () => {
   const s = (f) => lire("mac/Sources/" + f), c = s("Coulisses.swift");
   // Toute la protection est dans l'unique porte d'entrée du dépôt.
@@ -210,5 +210,4 @@ test("dépôt : jamais un autre article, jamais deux fois sans accord", () => {
   assert.ok(js.indexOf('return "autre"') > 0 && js.indexOf('return "autre"') < js.indexOf("b.click()"));
   // Retirer une annonce permet de la remettre en ligne tout de suite.
   assert.match(s("Gestion.swift"), /g\.action == \.supprimer \{\s*modele\.oublierDepot/);
->>>>>>> origin/anti-doublon
 });
