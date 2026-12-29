@@ -574,6 +574,8 @@ struct Fiche: View {
     @State private var enCours = false
     @State private var confirmer = false
     @State private var retirer = false
+    @State private var relance: PrixRelance? = nil   // « 🦅 Remettre en ligne moins cher » : le prix proposé (Relance.swift)
+    private struct PrixRelance: Identifiable { let prix: Double; var id: Double { prix } }
     @State private var original: Article? = nil
     @State private var photosOuvert = false
     @State private var choixPhotos: [PhotosPickerItem] = []
@@ -696,6 +698,25 @@ struct Fiche: View {
         await apresEnregistrement()
         appli.fenetre?.modifierEnCoulisses(article)
     }
+    /// L'annonce en ligne avec le prix d'avant : c'est elle qu'on supprime. Un prix plus bas déjà tapé dans la fiche sert de proposition.
+    private var peutRelancer: Bool { !enCours && etatLbc == .enLigne && article.statut == "en_vente" && original.map { appli.relancable($0) && ($0.prixDemande ?? 0) >= 2 } ?? false }
+    private var prixBaisse: Bool { if let p = article.prixDemande, let o = original?.prixDemande { return p >= 1 && p < o }; return false }
+    private func proposerRelance(_ prix: Double? = nil) {
+        guard peutRelancer, let o = original?.prixDemande else { return }
+        guard let p = prix ?? (prixBaisse ? article.prixDemande : ReglesConseils.prixRelance(o, conseille: article.cote?.conseille, rapide: article.cote?.rapide)) else { return }
+        relance = PrixRelance(prix: p)
+    }
+    /// Enregistre le reste de la fiche avec le prix actuel ; le nouveau n'est enregistré qu'une fois l'annonce supprimée,
+    /// pour que rien ne change si tout s'arrête avant.
+    private func relancer(_ p: Double) async {
+        guard peutRelancer, let ancien = original?.prixDemande, p < ancien else { return }
+        let somme = article.estLot ? appli.membres(article).compactMap(\.valeur).reduce(0, +) : nil
+        article.texteAnnonce = Article.avecNouveauPrix(article.texteAnnonce, ancien: prixTexte, nouveau: ancien, sommeLot: somme)
+        article.prixDemande = ancien; prixTexte = ancien
+        await enregistrer()
+        guard !aEnregistrer else { return }
+        appli.fenetre?.relancerEnCoulisses(article, prix: p, texte: Article.avecNouveauPrix(article.texteAnnonce, ancien: ancien, nouveau: p, sommeLot: somme))
+    }
     /// Bouton « Enregistrer », ⌘S ou ⌘↩ (menu Fichier) : rien à faire si tout est déjà enregistré.
     private func enregistrer() async {
         accorder()
@@ -772,6 +793,7 @@ struct Fiche: View {
         }
         .onAppear {
             if appli.conversationAOuvrir != nil { onglet = .messages }
+            if ProcessInfo.processInfo.environment["RR_DEMO"] == "relance" { DispatchQueue.main.asyncAfter(deadline: .now() + 1) { proposerRelance() } }
             original = article; prixTexte = article.prixDemande; photo = article.photos.first; appli.verif.appli = appli; appli.verif.verifierMaintenant(article)
             #if os(macOS)
             // Clavier : ← → passent d'une photo à l'autre, sauf pendant la saisie d'un texte ou quand la visionneuse est ouverte (elle gère ses flèches).
@@ -807,6 +829,10 @@ struct Fiche: View {
         .confirmationBrocante("Supprimer l'annonce du Bon Coin ?", isPresented: $retirer, symbole: "trash.fill",
                               message: Text("L'annonce « \(article.titreAnnonce.isEmpty ? article.titre : article.titreAnnonce) » sera **retirée du Bon Coin**. Ta fiche RetroRevente **est gardée**."),
                               choix: [ChoixConfirmation(titre: "Supprimer du Bon Coin", destructif: true) { appli.fenetre?.supprimerEnCoulisses(article) }])
+        .sheet(item: $relance) { r in
+            FeuilleRelance(article: original ?? article, conversations: appli.messagerie.conversationsDe(article.id).count, prix: r.prix,
+                           relancer: { p in Task { await relancer(p) } }, fermer: { relance = nil })
+        }
     }
 
     #if os(macOS)
@@ -936,6 +962,7 @@ struct Fiche: View {
                 if ebay { appli.message = "Prix enregistré : \(Libelles.prix(p)). Sur eBay, change-le aussi sur l'annonce." }
             }
         case .redeposer: Task { await redeposer() }
+        case .relancer: proposerRelance(r.prix)
         case .deposer: executer(.deposer)
         case .coter: executer(.coter)
         case .photos: executer(.photosApp)
@@ -995,6 +1022,7 @@ struct Fiche: View {
         case .voirLbc: appli.fenetre?.voirAnnonce(article)
         case .oublierLbc: Task { await oublierLien() }
         case .retirerLbc: retirer = true
+        case .relancerLbc: proposerRelance()
         case .relierLbc, .relierEbay:
             onglet = .vendre; lienSaisi = ""
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { aLier = c == .relierLbc ? .lbc : .ebay }
@@ -1444,6 +1472,12 @@ struct Fiche: View {
                 AudienceSite(releve: appli.releve, article: article, site: "lbc")
                 rangeeBoutons {
                     Button { appli.fenetre?.voirAnnonce(article) } label: { Label("Voir", systemImage: "arrow.up.right.square") }.boutonVerre()
+                    // Prix baissé dans la fiche : l'autre façon de faire, sans montrer la baisse. Sinon, dans « … ».
+                    if prixBaisse, peutRelancer {
+                        Button("🦅 Remettre en ligne") { proposerRelance() }.boutonVerre()
+                            .help("Supprime l'annonce et la remet en ligne à \(Libelles.prix(article.prixDemande)) : les vautours ne voient pas le prix descendre")
+                            .accessibilityLabel("Supprimer et remettre en ligne moins cher")
+                    }
                     Button { Task { await mettreAJour() } } label: { Label("Mettre à jour", systemImage: "arrow.triangle.2.circlepath") }
                         .boutonVerre(principal: aEnregistrer).disabled(enCours)
                         .help("Enregistre la fiche, puis reporte titre, texte et prix sur l'annonce Le Bon Coin")
@@ -1482,6 +1516,7 @@ struct Fiche: View {
         Menu {
             Button { appli.fenetre?.voirAnnonce(article) } label: { Label("Voir l'annonce", systemImage: "eye") }
             Button { Task { await mettreAJour() } } label: { Label("Mettre à jour l'annonce", systemImage: "arrow.triangle.2.circlepath") }
+            Button("🦅 Supprimer et remettre en ligne moins cher…") { proposerRelance() }.disabled(!peutRelancer)
             Divider()
             Button { Task { await oublierLien() } } label: { Label("Oublier le lien", systemImage: "link.badge.plus") }
             Button(role: .destructive) { retirer = true } label: { Label("Supprimer du Bon Coin…", systemImage: "trash") }

@@ -159,6 +159,7 @@ final class Clavier {
         case .relierLbc: return !a.publiee && !a.vendu
         case .oublierLbc: return a.publiee
         case .retirerLbc: return a.publiee && !a.vendu
+        case .relancerLbc: return m.relancable(a) && (a.prixDemande ?? 0) >= 2
         case .vendreEbay: return a.annonceEbay.isEmpty && ["en_vente", "retire"].contains(a.statut)
         case .relierEbay: return a.annonceEbay.isEmpty && !a.vendu
         case .voirEbay: return !a.annonceEbay.isEmpty

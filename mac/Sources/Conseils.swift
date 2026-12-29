@@ -22,6 +22,8 @@ struct Conseil: Identifiable {
     let symbole: String, titre: String, raison: String, bouton: String
     var article: String? = nil
     let action: Action
+    /// Baisse de prix d'une annonce en ligne : l'autre façon de faire, la supprimer puis la remettre en ligne (Relance.swift).
+    var relance: RegleConseil? = nil
     /// Un message ou une vente en double ne s'écarte pas : le conseil part quand c'est fait.
     var ecartable = true
 }
@@ -73,10 +75,13 @@ extension Appli {
             case .rediger: (bouton, symbole) = ("Réécrire", "sparkles")
             case .ebay: (bouton, symbole) = ("Vendre sur eBay", "storefront")
             case .lot: (bouton, symbole) = ("Composer un lot", "shippingbox")
+            case .relancer: (bouton, symbole) = ("Remettre en ligne", "arrow.triangle.2.circlepath")
             }
-            return Conseil(id: [a.id, r.genre.rawValue, r.prix.map { String(Int($0)) } ?? ""].joined(separator: "/"), force: r.force, symbole: symbole,
+            var c = Conseil(id: [a.id, r.genre.rawValue, r.prix.map { String(Int($0)) } ?? ""].joined(separator: "/"), force: r.force, symbole: symbole,
                            titre: r.titre, raison: r.raison, bouton: bouton, article: a.id,
                            action: r.genre == .lot ? .lot([a.id], nil) : .regle(r), ecartable: r.genre != .envoyer)
+            if r.genre == .baisser, relancable(a) { c.relance = RegleConseil(genre: .relancer, force: r.force, titre: r.titre, raison: r.raison, prix: r.prix) }
+            return c
         }.filter { !estEcarte($0) }
     }
 
@@ -124,15 +129,17 @@ extension Appli {
         case .connexion: fenetre?.allerSurLeSite(.messages)
         case .effacer: effacerOuvert = true
         case .lot(let ids, let idee): allerA("en_vente"); commencerChoix(ids, theme: idee)
-        case .regle(let r):
-            guard let id = c.article, let a = parId(id) else { return }
-            if r.genre == .envoyer { Task { await changerStatut(a, "envoye") }; return }
-            if selection == id { conseilASuivre.send(r); return }
-            selection = id
-            // Le temps que la fiche s'affiche, comme pour les raccourcis clavier.
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { [weak self] in
-                if self?.selection == id { self?.conseilASuivre.send(r) }
-            }
+        case .regle(let r): suivre(r, article: c.article)
+        }
+    }
+    func suivre(_ r: RegleConseil, article: String?) {
+        guard let id = article, let a = parId(id) else { return }
+        if r.genre == .envoyer { Task { await changerStatut(a, "envoye") }; return }
+        if selection == id { conseilASuivre.send(r); return }
+        selection = id
+        // Le temps que la fiche s'affiche, comme pour les raccourcis clavier.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { [weak self] in
+            if self?.selection == id { self?.conseilASuivre.send(r) }
         }
     }
 
@@ -160,6 +167,18 @@ private struct CroixConseil: View {
     }
 }
 
+/// À côté de « Passer à … € » : supprimer l'annonce et la remettre en ligne à ce prix, sans que les vautours voient la baisse.
+private struct BoutonRelance: View {
+    let appli: Appli, conseil: Conseil
+    var body: some View {
+        if let r = conseil.relance {
+            Button("🦅 Remettre en ligne") { appli.suivre(r, article: conseil.article) }.boutonVerre().fixedSize()
+                .help("Supprime l'annonce et la remet en ligne à \(r.prix.map(ReglesConseils.euros) ?? "ce prix") : les vautours ne voient pas le prix descendre")
+                .accessibilityLabel("Supprimer et remettre en ligne moins cher")
+        }
+    }
+}
+
 /// Un conseil en haut de la fiche : une ligne, un bouton, une croix.
 struct BandeConseil: View {
     let appli: Appli
@@ -172,6 +191,7 @@ struct BandeConseil: View {
                 VStack(alignment: .leading, spacing: 1) { titre; raison.lineLimit(2).fixedSize(horizontal: false, vertical: true) }
             }
             Spacer(minLength: 8)
+            BoutonRelance(appli: appli, conseil: conseil)
             Button(conseil.bouton) { appli.suivre(conseil) }.boutonVerre().fixedSize().help("Suivre ce conseil (⌥⌘S)")
             if conseil.ecartable { CroixConseil { appli.ecarter(conseil) } }
         }
@@ -209,6 +229,7 @@ struct CarteConseil: View {
                 Spacer(minLength: 0)
                 HStack(spacing: 8) {
                     Spacer(minLength: 0)
+                    BoutonRelance(appli: appli, conseil: conseil)
                     Button(conseil.bouton) { appli.suivre(conseil) }.boutonVerre().fixedSize()
                         .popover(isPresented: lots, arrowEdge: .bottom) {
                             ScrollView { LotsAEffacer(appli: appli).padding(14) }.frame(width: 680).frame(maxHeight: 460)

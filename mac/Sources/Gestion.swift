@@ -85,6 +85,7 @@ extension Fenetre {
     }
 
     private func gestionFaite(_ g: GestionAnnonce, _ a: Article) {
+        if g.action == .supprimer, let r = modele.relance, r.id == g.id { retraitFait(g, r); return }
         veilleCoulisses?.invalidate(); veilleCoulisses = nil
         var g = g
         g.etape = .fait(g.action == .modifier ? "Ton annonce est à jour sur Le Bon Coin." : "L'annonce est retirée du Bon Coin.")
@@ -225,6 +226,7 @@ struct FeuilleGestion: View {
                 HStack(spacing: 10) { ProgressView().controlSize(.small); Text(t).font(.headline) }
                 Text(gestion.action == .modifier
                      ? "Le Bon Coin s'ouvre en coulisses avec le titre, la description et le prix de ta fiche. Rien n'est envoyé sans toi."
+                     : appli.relance != nil ? "🦅 L'annonce est supprimée d'abord. Dès qu'elle n'est plus dans « Mes annonces », je prépare la nouvelle : tu la relis et tu publies."
                      : "Le Bon Coin s'ouvre en coulisses pour retirer l'annonce, comme tu l'as demandé.")
                     .font(.callout).foregroundStyle(Color.rrDoux).fixedSize(horizontal: false, vertical: true)
                 boutons(principal: nil)

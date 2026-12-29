@@ -465,7 +465,7 @@ enum CommandeClavier: Equatable {
     case ouvrir, statut(String), ecrire(Champ), prixFerme, voisin(Int), onglet(Int), rediger, coter, prendreCote, supprimer
     case categorie(String), etat(String), contenu(String), formatEbay(String), dureeEbay(Int)
     case suivreConseil, ecarterConseil
-    case deposer, mettreAJour, voirLbc, relierLbc, oublierLbc, retirerLbc, vendreEbay, voirEbay, relierEbay
+    case deposer, mettreAJour, voirLbc, relierLbc, oublierLbc, retirerLbc, relancerLbc, vendreEbay, voirEbay, relierEbay
     // Photos
     case agrandir, photosApp, photosFichier, retoucher, retoucherTout, pivoter, original, exporter, photoEnPremier, deplacerPhoto(Int), retirerPhoto
     // Messages
@@ -548,13 +548,14 @@ final class Appli: ObservableObject {
     let releve = ReleveStats()                 // vues et favoris des annonces, relevés en arrière-plan
     let mails = LectureMails()                 // e-mails de vente Le Bon Coin / eBay (app Mail), avec ton accord
     @Published var gestion: GestionAnnonce? = nil {
-        didSet { if gestion == nil, oldValue != nil { fenetre?.finCoulisses() } }
+        didSet { if gestion == nil, oldValue != nil { relance = nil; fenetre?.finCoulisses() } }
     }
+    var relance: Relance?   // suppression suivie d'une remise en ligne moins chère (Relance.swift)
     weak var fenetre: Fenetre?
 
     func demarrer() async {
         // Captures automatiques (GitHub) : données d'exemple, sans réseau.
-        if let d = ProcessInfo.processInfo.environment["RR_DEMO"], ["articles", "fiche", "fichevente", "ficheebay", "nouveau", "compte", "depot", "gestion", "choixdepot", "fichelot", "adresse", "messages", "messageslot", "alerte"].contains(d) {
+        if let d = ProcessInfo.processInfo.environment["RR_DEMO"], ["articles", "fiche", "fichevente", "ficheebay", "relance", "nouveau", "compte", "depot", "gestion", "choixdepot", "fichelot", "adresse", "messages", "messageslot", "alerte"].contains(d) {
             profil = Profil(["email": "demo@retrorevente.fr", "nom": "Titelive", "pseudo": "Titelive", "cree": "2025-06-01T10:00:00Z",
                              "formule": ["nom": "Collectionneur", "id": "collectionneur", "fiscal": true, "abonnement": "collectionneur", "statut": "active"], "quota": ["max": NSNull(), "utilise": 37]])
             var ex: [[String: Any]] = [
@@ -603,7 +604,7 @@ final class Appli: ObservableObject {
             idees = [IdeeLot(["theme": "Mario", "type": "série", "raison": "Une série se vend mieux réunie.", "articles": ["a1", "a2"], "cote": ["conseille": 78, "somme": 84, "ajust": -0.07]]),
                      IdeeLot(["theme": "Rareware", "type": "studio", "raison": "Les fans les cherchent ensemble.", "articles": ["a9", "a2"], "cote": ["conseille": 210, "somme": 224, "ajust": -0.06]])]
             if d == "fiche" { selection = "a1"; annoncesMortes = ["a1": articles.first { $0.id == "a1" }?.annonce ?? ""] }
-            else if d == "fichevente" || d == "ficheebay" { selection = "a1"; annoncesMortes = [:] }
+            else if d == "fichevente" || d == "ficheebay" || d == "relance" { selection = "a1"; annoncesMortes = [:] }
             else if d == "fichelot" { selection = "l1"; annoncesMortes = ["l1": articles.first { $0.id == "l1" }?.annonce ?? ""] }
             else { annoncesMortes = [:] }
             if d == "nouveau" { nouveauOuvert = true }
@@ -688,7 +689,7 @@ final class Appli: ObservableObject {
         let ad = a.annonce.split(separator: "/").last.map(String.init) ?? ""
         guard a.statut == "en_vente", a.annonceEbay.isEmpty, !ad.isEmpty, annoncesMortes[a.id] == a.annonce,
               !verif.expiree(a), let l = listeLbc, Date().timeIntervalSince(l.date) < 7200, !l.ids.contains(ad),
-              !retraitsEnCours.contains(a.id) else { return }
+              !retraitsEnCours.contains(a.id), relance?.id != a.id else { return }
         retraitsEnCours.insert(a.id)
         Task { @MainActor in
             // Une annonce vendue disparaît aussi : les conversations de cet article disent si c'est une vente (alors Vendu,

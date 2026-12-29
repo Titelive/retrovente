@@ -33,6 +33,12 @@ verifier("vues inconnues : aucune phrase sur les vues", !faits { $0.jours = 40 }
 verifier("vendu : colis à envoyer", faits { $0.enVente = false; $0.aEnvoyerDepuis = 2 }.first?.genre == .envoyer)
 verifier("vendu depuis longtemps : on n'insiste pas", faits { $0.enVente = false; $0.aEnvoyerDepuis = 30 }.isEmpty)
 verifier("retiré ou réservé : rien", faits { $0.enVente = false }.isEmpty)
+verifier("remise en ligne : à la cote si on est au-dessus", ReglesConseils.prixRelance(60, conseille: 49, rapide: 42) == 49)
+verifier("remise en ligne : sinon 10 % de moins", ReglesConseils.prixRelance(110, conseille: 110, rapide: 80) == 100)
+verifier("remise en ligne : pas sous le prix rapide", ReglesConseils.prixRelance(45, conseille: 45, rapide: 43) == 43)
+verifier("remise en ligne : toujours moins cher, jamais zéro", [2, 3, 12, 45, 205, 999].allSatisfy { p in
+    [nil, 1, p, p * 2].allSatisfy { r in ReglesConseils.prixRelance(p, conseille: nil, rapide: r).map { $0 >= 1 && $0 <= p - 1 } ?? false } })
+verifier("remise en ligne : rien à baisser à 1 €", ReglesConseils.prixRelance(1, conseille: nil, rapide: nil) == nil)
 verifier("arrondis", [47.4, 63, 214].map(ReglesConseils.arrondi) == [47, 65, 210])
 print(rates == 0 ? "Conseils : tout est bon" : "\(rates) règle(s) à revoir")
 exit(rates == 0 ? 0 : 1)

@@ -26,7 +26,7 @@ struct FaitsArticle {
     var texteVide = false
 }
 
-enum GenreConseil: String { case envoyer, redeposer, fixerPrix, coter, deposer, photos, monter, baisser, rediger, ebay, lot }
+enum GenreConseil: String { case envoyer, redeposer, fixerPrix, coter, deposer, photos, monter, baisser, rediger, ebay, lot, relancer }
 
 struct RegleConseil: Equatable {
     let genre: GenreConseil
@@ -96,6 +96,15 @@ enum ReglesConseils {
         }
         // Tri stable : à force égale, l'ordre des règles.
         return l.enumerated().sorted { $0.element.force != $1.element.force ? $0.element.force > $1.element.force : $0.offset < $1.offset }.map(\.element)
+    }
+
+    /// Prix proposé pour supprimer puis remettre en ligne : la cote si l'article est au-dessus, sinon 10 % de moins.
+    /// Pas sous le prix de vente rapide s'il est plus bas que le prix actuel ; toujours au moins 1 € de moins.
+    static func prixRelance(_ prix: Double, conseille: Double?, rapide: Double?) -> Double? {
+        guard prix >= 2 else { return nil }
+        if let c = conseille.map(arrondi), c >= 1, c <= prix * 0.95, c <= prix - 1 { return c }
+        let p = max(arrondi(prix * 0.9), rapide.map(arrondi) ?? 1)
+        return p <= prix - 1 ? p : (prix - 1).rounded(.down)
     }
 
     /// Monter ou baisser le prix, jamais les deux. Rien si on discute déjà avec un acheteur, ou si le prix vient de changer.

@@ -176,3 +176,22 @@ test("publier : toujours avec les valeurs affichées dans la fiche, enregistrée
 test("zones de texte : à la taille de leur contenu", () => {
   for (const f of ["Vues", "MessagesFiche", "Espace", "Liste"]) assert.doesNotMatch(lire(`mac/Sources/${f}.swift`), /TextEditor\(/, `${f} : utiliser ZoneTexte`);
 });
+
+test("remettre en ligne moins cher : l'ancienne annonce a disparu avant tout nouveau dépôt, et rien ne part sans accord", () => {
+  const r = lire("mac/Sources/Relance.swift"), vues = lire("mac/Sources/Vues.swift"), gestion = lire("mac/Sources/Gestion.swift"), modele = lire("mac/Sources/Modele.swift"), coulisses = lire("mac/Sources/Coulisses.swift");
+  // Un seul dépôt, par le chemin commun (Appli.deposer), et seulement après une liste lue en entier depuis la suppression.
+  assert.equal(r.match(/\.deposer\(/g).length, 1);
+  assert.doesNotMatch(r, /deposerEnCoulisses|publierEnCoulisses/);
+  assert.match(r, /l\.date > quand, !l\.ids\.contains\(r\.numero\) \{ await remettreEnLigne\(r\)/);
+  assert.equal(r.match(/remettreEnLigne\(/g).length, 2, "un seul appel, plus la fonction");
+  // Le nouveau prix est enregistré avant le dépôt ; le lien n'est oublié qu'une fois l'annonce disparue.
+  assert.match(r, /n\.annonce = ""[^\n]*n\.prixDemande = r\.prix[\s\S]*?modele\.enregistrer\(n\)[\s\S]*?modele\.deposer\(e\)/);
+  assert.equal(r.match(/\.annonce = ""/g).length, 1);
+  // Annuler oublie la suite ; réessayer ne supprime pas deux fois.
+  assert.match(modele, /if gestion == nil, oldValue != nil \{ relance = nil;/);
+  assert.match(coulisses, /if let r = modele\.relance \{ reprendreRelance\(r, a\); return \}/);
+  assert.match(gestion, /g\.action == \.supprimer, let r = modele\.relance, r\.id == g\.id \{ retraitFait\(g, r\); return \}/);
+  // La suppression ne part que de la feuille de confirmation.
+  assert.equal(vues.match(/relancerEnCoulisses\(/g).length, 1);
+  assert.match(vues, /FeuilleRelance\([\s\S]{0,200}relancer: \{ p in Task \{ await relancer\(p\) \} \}/);
+});

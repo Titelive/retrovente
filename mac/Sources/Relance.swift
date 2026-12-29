@@ -1,0 +1,153 @@
+#if os(macOS)
+import AppKit
+#else
+import UIKit
+#endif
+import SwiftUI
+
+/// « 🦅 Anti-vautours » : au lieu de baisser le prix d'une annonce en ligne (les acheteurs le voient descendre et attendent
+/// la baisse suivante), l'app supprime l'annonce puis la remet en ligne, neuve, au nouveau prix.
+/// 1. la personne choisit le prix et confirme ; 2. l'annonce est supprimée en coulisses (Gestion.swift) ;
+/// 3. « Mes annonces » doit confirmer qu'elle n'y est plus : jamais deux annonces du même article ;
+/// 4. dépôt habituel (`Appli.deposer`), qui s'arrête sur le récapitulatif : rien n'est publié sans le clic « Publier ».
+/// L'émoticône reste dans l'app : elle n'est jamais écrite dans l'annonce.
+struct Relance: Equatable {
+    let id: String             // l'article
+    let annonce: String        // le lien de l'annonce à supprimer
+    let prix: Double, texte: String
+    var supprimeeLe: Date? = nil   // suppression faite, on attend que « Mes annonces » le confirme
+    var numero: String { Relance.numero(annonce) }
+    static func numero(_ lien: String) -> String {
+        let chemin = URL(string: lien)?.path ?? lien
+        return chemin.split(separator: "/").last.map { String($0.prefix { $0.isNumber }) } ?? ""
+    }
+}
+
+extension Appli {
+    /// Une annonce en ligne d'un article à vendre, dont on connaît le numéro.
+    func relancable(_ a: Article) -> Bool {
+        a.statut == "en_vente" && a.publiee && !a.annonceMorte(self) && !enAttente(a) && !Relance.numero(a.annonce).isEmpty
+    }
+}
+
+extension Fenetre {
+    static let delaiRetrait: TimeInterval = 300
+
+    /// Départ, une fois la personne d'accord. `texte` : l'annonce, avec le nouveau prix si elle le cite.
+    func relancerEnCoulisses(_ a: Article, prix: Double, texte: String) {
+        guard ProcessInfo.processInfo.environment["RR_DEMO"] == nil else { return }   // démo : jamais Le Bon Coin
+        guard modele.relancable(a), prix >= 1, prix < (a.prixDemande ?? .infinity) else { return }
+        guard !enCoulisses else { NSSound.beep(); return }
+        supprimerEnCoulisses(a)
+        guard modele.gestion?.id == a.id else { return }   // pas parti : rien à enchaîner
+        modele.relance = Relance(id: a.id, annonce: a.annonce, prix: prix, texte: texte)
+    }
+
+    /// Suppression faite : le nouveau prix est gardé dans la fiche, puis on attend que « Mes annonces » confirme.
+    /// Le lien n'est oublié qu'à ce moment-là : si l'annonce est toujours en ligne, la fiche continue de la suivre.
+    func retraitFait(_ g: GestionAnnonce, _ r: Relance) {
+        veilleCoulisses?.invalidate(); veilleCoulisses = nil
+        var r = r; r.supprimeeLe = Date(); modele.relance = r
+        var g = g; g.envoye = true
+        g.etape = .travail("J'attends que l'annonce disparaisse de « Mes annonces »…"); modele.gestion = g
+        Task { @MainActor in
+            if var n = modele.parId(r.id) {
+                n.prixDemande = r.prix; n.texteAnnonce = r.texte
+                guard await modele.enregistrer(n) != nil else {
+                    if modele.relance == r { besoinDeToi("L'annonce est supprimée, mais le nouveau prix n'a pas pu être enregistré.") }
+                    return
+                }
+            }
+            await attendreRetrait(r)
+        }
+    }
+
+    /// Relit « Mes annonces » jusqu'à ce que l'ancienne annonce n'y soit plus, dans une liste lue en entier après la suppression.
+    private func attendreRetrait(_ r: Relance) async {
+        guard let quand = r.supprimeeLe else { return }
+        let fin = Date().addingTimeInterval(Fenetre.delaiRetrait)
+        while modele.relance == r, Date() < fin {
+            modele.releve.releverLbc()
+            try? await Task.sleep(nanoseconds: 15_000_000_000)
+            guard modele.relance == r else { break }
+            if let l = modele.listeLbc, l.date > quand, !l.ids.contains(r.numero) { await remettreEnLigne(r); return }
+        }
+        if modele.relance == r { besoinDeToi("L'ancienne annonce est encore dans « Mes annonces ». J'attends qu'elle disparaisse avant de remettre l'article en ligne, pour ne pas créer de doublon.") }
+        else if modele.gestion == nil { modele.message = "Ancienne annonce supprimée, nouveau prix gardé. Dépose l'article quand tu veux." }
+    }
+
+    private func remettreEnLigne(_ r: Relance) async {
+        guard var n = modele.parId(r.id) else { modele.gestion = nil; return }
+        // Vendu ou réservé entre-temps : on ne remet rien en ligne.
+        guard ["en_vente", "retire"].contains(n.statut) else {
+            modele.gestion = nil; modele.message = "« \(n.titre) » n'est plus à vendre : je ne le remets pas en ligne."; return
+        }
+        n.annonce = ""; n.statut = "en_vente"; n.prixDemande = r.prix; n.texteAnnonce = r.texte
+        let e = await modele.enregistrer(n)
+        guard modele.relance == r else { return }   // annulé pendant l'enregistrement
+        guard let e else { besoinDeToi("La fiche n'a pas pu être enregistrée."); return }
+        modele.gestion = nil   // ferme la feuille et les coulisses, et oublie la relance
+        // Le temps que la feuille se ferme : celle du dépôt prend sa place.
+        try? await Task.sleep(nanoseconds: 700_000_000)
+        if !enCoulisses { modele.deposer(e) }
+    }
+
+    /// « Réessayer » : la suppression, ou seulement l'attente si l'annonce est déjà supprimée (jamais une deuxième suppression).
+    func reprendreRelance(_ r: Relance, _ a: Article) {
+        guard r.supprimeeLe != nil, let g = modele.gestion else {
+            modele.gestion = nil; supprimerEnCoulisses(a)
+            if modele.gestion?.id == a.id { modele.relance = r }
+            return
+        }
+        retraitFait(g, r)
+    }
+}
+
+/// Choix du prix avant de supprimer puis de remettre en ligne.
+struct FeuilleRelance: View {
+    let article: Article
+    let conversations: Int
+    @State var prix: Double?
+    let relancer: (Double) -> Void
+    let fermer: () -> Void
+    private var actuel: Double { article.prixDemande ?? 0 }
+    private var valable: Double? { prix.flatMap { $0 >= 1 && $0 < actuel ? $0 : nil } }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            HStack(spacing: 14) {
+                Text("🦅").font(.system(size: 40)).accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("Remettre en ligne moins cher").font(.system(size: 18, weight: .bold)).foregroundStyle(Color.rrTexteFort)
+                    Text(article.titre).font(.callout).foregroundStyle(Color.rrDoux).lineLimit(1)
+                }
+            }
+            Text("L'annonce est **supprimée**, puis déposée **à neuf** au nouveau prix. Les vautours ne voient pas le prix descendre : ils n'ont **rien à attendre**.")
+                .font(.system(size: 13.5)).foregroundStyle(Color.rrTexteFort).fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: 10) {
+                Text(Libelles.prix(article.prixDemande)).strikethrough().foregroundStyle(Color.rrDoux)
+                Image(systemName: "arrow.right").foregroundStyle(Color.rrDoux).accessibilityLabel("devient")
+                ChampNombre(valeur: $prix).textFieldStyle(StyleChamp()).frame(width: 110)
+                    .overlay(alignment: .trailing) { Text("€").foregroundStyle(Color.rrDoux).padding(.trailing, 8) }
+                    .accessibilityLabel("Nouveau prix")
+                if valable == nil { Text("Choisis un prix sous **\(Libelles.prix(article.prixDemande))**.").font(.callout).foregroundStyle(Color.rrAlerte) }
+            }.font(.system(size: 16, weight: .semibold))
+            VStack(alignment: .leading, spacing: 6) {
+                Label { Text("Les **vues** et les **favoris** repartent de **zéro**.") } icon: { Image(systemName: "eye") }
+                if conversations > 0 {
+                    Label { Text("**\(conversations) conversation\(conversations > 1 ? "s" : "")** en cours sur cette annonce : \(conversations > 1 ? "ces acheteurs verront" : "cet acheteur verra") qu'elle est supprimée.") } icon: { Image(systemName: "bubble.left.and.bubble.right") }
+                }
+                if !article.annonceEbay.isEmpty { Label { Text("Sur **eBay**, change le prix toi-même.") } icon: { Image(systemName: "storefront") } }
+                Label { Text("Tu **relis** et tu cliques **« Publier »** avant la remise en ligne.") } icon: { Image(systemName: "checkmark.circle") }
+            }.font(.callout).foregroundStyle(Color.rrDoux).fixedSize(horizontal: false, vertical: true)
+            HStack {
+                Button("Annuler", action: fermer).boutonVerre().keyboardShortcut(.cancelAction)
+                Spacer(minLength: 8)
+                // ⌘⌫ comme les autres suppressions : Entrée serait trop facile à presser.
+                Button { if let p = valable { fermer(); relancer(p) } } label: { Text("Supprimer et remettre en ligne") }
+                    .boutonVerre(principal: true).keyboardShortcut(.delete, modifiers: .command).disabled(valable == nil).help("Confirmer (⌘⌫)")
+            }
+        }
+        .padding(24).frame(maxWidth: 480).background(Color.rrFond)
+    }
+}
