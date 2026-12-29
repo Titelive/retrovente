@@ -86,7 +86,7 @@ test("légendes : ni étiquette inventée, ni « pas le … », et les bonnes fa
   // on dit « tranche », pas « côté »
   assert.equal(legendeSure("Côté droit : plastique noir, sans rayure", {}), "Tranche droite : plastique noir, sans rayure");
   assert.equal(legendeSure("Vue de côté : sans défaut", {}), "Tranche : sans défaut");
-  assert.equal(legendeSure("Face avant : logo sur le côté", {}), "Face avant : logo sur le côté");
+  assert.equal(legendeSure("Face avant : logo sur le côté", {}), "Face avant : logo sur la tranche");
   const { tranchesOpposees } = await import("../server/ia.mjs");
   assert.deepEqual(tranchesOpposees(["Tranche : plastique noir", "Tranche droite : sans rayure"]), ["Tranche gauche : plastique noir", "Tranche droite : sans rayure"]);
   assert.deepEqual(tranchesOpposees(["Tranche : a", "Tranche : b"]), ["Tranche : a", "Tranche : b"]);
@@ -108,4 +108,19 @@ test("légendes : ni étiquette inventée, ni « pas le … », et les bonnes fa
   assert.equal(lu.texteAnnonce, "Memory Expansion Pak.\nRemise en main propre ou envoi.\nPrix ferme, non négociable.\n\nPhotos :\n1. Face avant : plastique propre\n2. Dessus\n3. Tranche gauche : plastique noir en bon état\n4. Connecteur : aucun défaut relevé sur les contacts\n5. Tranche droite : plastique noir, sans rayure ni défaut");
   assert.equal(JSON.parse(db.prepare("SELECT data FROM items WHERE id = 'lg2'").get().data).texteAnnonce, texte);
   assert.equal(corrigerLegendes(), null);
+});
+
+test("photo illisible, « côté » → « tranche », mention d'origine gardée (Jet Force Gemini)", async () => {
+  const { legendeSure, sansPhrasesInventees, enTranche, avecOrigine } = await import("../server/ia.mjs");
+  const jeu = { titre: "Jet Force Gemini", categorie: "jeux", plateforme: "Nintendo 64", origine: "origine" };
+  assert.equal(legendeSure("Photo entièrement noire, vue impossible à identifier", jeu), "");
+  assert.equal(legendeSure("Face avant : étiquette illisible", jeu), "Face avant : étiquette illisible");   // un vrai défaut reste
+  assert.equal(legendeSure("Tranche gauche : petite rayure sur le côté de la cartouche", jeu), "Tranche gauche : petite rayure sur la tranche de la cartouche");
+  assert.equal(enTranche("Remise à côté de Nancy"), "Remise à côté de Nancy");
+  const t = "Jet Force Gemini.\nRemise en main propre ou envoi.\nPrix ferme, non négociable.\n\nPhotos :\n1. Face avant : étiquette propre\n6. Photo entièrement noire, vue impossible à identifier";
+  assert.equal(sansPhrasesInventees(t, {}), "Jet Force Gemini.\nRemise en main propre ou envoi.\nPrix ferme, non négociable.\n\nPhotos :\n1. Face avant : étiquette propre");
+  assert.equal(avecOrigine("Jet Force Gemini.\nCartouche seule, en très bon état.\nRemise en main propre ou envoi.\nPrix ferme, non négociable.", jeu),
+    "Jet Force Gemini.\nCartouche seule, en très bon état.\nCartouche d'origine, testée et fonctionnelle.\nRemise en main propre ou envoi.\nPrix ferme, non négociable.");
+  assert.equal(avecOrigine("Jeu en loose : cartouche seule, d'origine, testée et fonctionnelle.", jeu), "Jeu en loose : cartouche seule, d'origine, testée et fonctionnelle.");
+  assert.equal(avecOrigine("Carte.", { categorie: "cartes" }), "Carte.");
 });
