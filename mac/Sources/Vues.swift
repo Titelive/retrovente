@@ -570,6 +570,8 @@ struct Fiche: View {
     @State private var ajoutEnCours = 0
     @State private var cibleGalerie = false
     @State private var redaction = false
+    @State private var saisiePrix = false      // on tape le prix : l'annonce suit une fois le champ quitté
+    @State private var prixTexte: Double?      // prix cité par le texte de l'annonce
     @State private var clavier: Any?
     @State private var cameraOuverte = false   // iPhone : photo prise avec l'appareil
     @State private var glissee: Photo?   // vignette qu'on fait glisser pour changer l'ordre des photos
@@ -598,6 +600,7 @@ struct Fiche: View {
     }
     /// Redépose : lot = titre et annonce refaits d'abord ; puis le lien mort est oublié et le dépôt part en coulisses.
     private func redeposer() async {
+        accorder()
         if article.estLot { await refaireAnnonceLot() }
         var n = article; n.annonce = ""
         if n.statut == "retire" { n.statut = "en_vente" }
@@ -671,6 +674,7 @@ struct Fiche: View {
 
     /// Enregistre la fiche si besoin, puis reporte titre, description et prix sur l'annonce Le Bon Coin.
     private func mettreAJour() async {
+        accorder()
         if article != original {
             enCours = true; defer { enCours = false }
             guard let n = await appli.enregistrer(article) else { return }
@@ -681,6 +685,7 @@ struct Fiche: View {
     }
     /// Bouton « Enregistrer », ⌘S ou ⌘↩ (menu Fichier) : rien à faire si tout est déjà enregistré.
     private func enregistrer() async {
+        accorder()
         guard aEnregistrer, !enCours else { return }
         enCours = true; defer { enCours = false }
         if let n = await appli.enregistrer(article) { article = n; original = n; await apresEnregistrement() }
@@ -752,7 +757,7 @@ struct Fiche: View {
         }
         .onAppear {
             if appli.conversationAOuvrir != nil { onglet = .messages }
-            original = article; photo = article.photos.first; appli.verif.appli = appli; appli.verif.verifierMaintenant(article)
+            original = article; prixTexte = article.prixDemande; photo = article.photos.first; appli.verif.appli = appli; appli.verif.verifierMaintenant(article)
             #if os(macOS)
             // Clavier : ← → passent d'une photo à l'autre, sauf pendant la saisie d'un texte ou quand la visionneuse est ouverte (elle gère ses flèches).
             clavier = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { e in
@@ -773,9 +778,8 @@ struct Fiche: View {
         .onReceive(appli.commandes) { executer($0) }
         .onReceive(appli.conseilASuivre) { suivreConseil($0) }
         // L'annonce suit le prix tout de suite (phrase du lot, prix cité d'un article seul), d'où que vienne le changement.
-        .onChange(of: article.prixDemande) { [ancien = article.prixDemande] nouveau in
-            if article != original { accorderTexte(ancien: ancien, nouveau: nouveau) }
-        }
+        .onChange(of: article.prixDemande) { _ in if !saisiePrix, article != original { accorder() } }
+        .onChange(of: original?.prixDemande) { p in prixTexte = p }
         .onAppear { aConversations = conversationsMaintenant; nonLus = nonLusMaintenant; if nonLus > 0 { onglet = .messages } }
         .onReceive(appli.messagerie.objectWillChange) { _ in
             DispatchQueue.main.async { let v = conversationsMaintenant; if v != aConversations { aConversations = v }; let n = nonLusMaintenant; if n != nonLus { nonLus = n } }
@@ -889,6 +893,12 @@ struct Fiche: View {
 
     // MARK: Conseils
 
+    /// L'annonce reprend le prix affiché. Pendant la frappe on attend : « 1 », puis « 10 », puis « 105 » abîmeraient le texte.
+    private func accorder() {
+        guard article.prixDemande != prixTexte else { return }
+        accorderTexte(ancien: prixTexte, nouveau: article.prixDemande)
+        prixTexte = article.prixDemande
+    }
     private func accorderTexte(ancien: Double?, nouveau: Double?) {
         let somme = article.estLot ? appli.membres(article).compactMap(\.valeur).reduce(0, +) : nil
         let t = Article.avecNouveauPrix(article.texteAnnonce, ancien: ancien, nouveau: nouveau, sommeLot: somme)
@@ -901,8 +911,7 @@ struct Fiche: View {
         case .fixerPrix, .monter, .baisser:
             guard let p = r.prix, !article.vendu else { return }
             onglet = .prix
-            accorderTexte(ancien: article.prixDemande, nouveau: p)
-            article.prixDemande = p
+            article.prixDemande = p; accorder()
             let enLigne = etatLbc == .enLigne, ebay = surEbay
             Task {
                 if enLigne { await mettreAJour() } else { await enregistrer() }
@@ -1344,7 +1353,7 @@ struct Fiche: View {
     private var blocPrix: some View {
             bloc("Prix", "eurosign") {
                 RangeeAdaptee(alignement: .bottom, espacement: 14, colonnes: 2) {
-                    champ("Prix demandé") { prix($article.prixDemande).focused($champActif, equals: .prix) }
+                    champ("Prix demandé") { prix($article.prixDemande) { saisiePrix = $0; if !$0 { accorder() } }.focused($champActif, equals: .prix) }
                     champ("Prix d'achat") { prix($article.prixAchat) }
                     if article.vendu {
                         champ("Vendu à") { prix($article.prixVente) }
@@ -1637,8 +1646,8 @@ struct Fiche: View {
         }
     }
     #endif
-    private func prix(_ b: Binding<Double?>) -> some View {
-        TextField("—", value: b, format: .number.precision(.fractionLength(0...2))).frame(maxWidth: 110)
+    private func prix(_ b: Binding<Double?>, saisie: @escaping (Bool) -> Void = { _ in }) -> some View {
+        ChampNombre(valeur: b, saisie: saisie).frame(maxWidth: 110)
             .overlay(alignment: .trailing) { Text("€").foregroundStyle(Color.rrDoux).padding(.trailing, 8) }
     }
     private func recharger() { if let n = appli.articles.first(where: { $0.id == article.id }) { article.photos = n.photos; original?.photos = n.photos; photo = n.photos.last } }

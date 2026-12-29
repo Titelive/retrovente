@@ -216,7 +216,7 @@ final class Clavier {
         case .ouvrir: m.selection = a.id
         case .statut(let s): Task { await m.changerStatut(a, s) }
         case .ecrire(.prix): m.commandes.send(c)   // le prix se modifie sur la carte
-        case .deposer where !a.publiee: m.deposer(a)
+        case .deposer where !a.publiee: Task { await m.republier(a) }
         case .voirLbc: fenetre.voirAnnonce(a)
         case .voirEbay: if let u = URL(string: a.annonceEbay) { NSWorkspace.shared.open(u) }
         case .agrandir: m.visionneuse = (a.id, 0)
