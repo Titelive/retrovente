@@ -152,6 +152,8 @@ final class Messagerie: NSObject, ObservableObject, WKNavigationDelegate {
     var fileAuto: [ReponseAuto] = []
     var autoEnCours = false
     @Published var suppression: String? = nil
+    /// Message préparé par un conseil (conversation, texte) : posé dans la zone de réponse une fois la bonne conversation lue.
+    var brouillonPret: (cle: String, texte: String)? = nil
     /// Conversation → article (ou lot) dont elle parle : la fiche montre ses conversations, la carte sa pastille.
     @Published var rattachees: [String: String] = [:]
     /// Photo, note et nombre d'avis des acheteurs déjà lus (ProfilAcheteur.swift).
@@ -303,7 +305,7 @@ final class Messagerie: NSObject, ObservableObject, WKNavigationDelegate {
                 }
             }
             let lue = conversations.first(where: { $0.cle == ouverte })
-            fenetre?.modele.signauxFil(n, titre: lue.map { FilLbc.memeAcheteur(n, $0) ? $0.nom : "" } ?? "", recent: lue?.recent ?? true)
+            fenetre?.modele.signauxFil(n, titre: lue.map { FilLbc.memeAcheteur(n, $0) ? $0.nom : "" } ?? "", recent: lue?.recent ?? true, conversation: lue.flatMap { FilLbc.memeAcheteur(n, $0) ? $0 : nil })
             if n.cle == fil.cle, let c = conversations.first(where: { $0.cle == ouverte }) { retenirProfil(n, c) }
             if n.cle == fil.cle, n != fil, !(vide(n) && !vide(fil)) {
                 let nouveau = n.messages.count != fil.messages.count
@@ -401,7 +403,7 @@ final class Messagerie: NSObject, ObservableObject, WKNavigationDelegate {
             // Conversation ouverte entre-temps par la personne : la page a pu changer, on recommencera.
             guard ouverte == nil, !autoEnCours else { return }
             guard let f = f, !f.messages.isEmpty, FilLbc.memeAcheteur(f, c) else { echecsRelecture[c.cle, default: 0] += 1; return }
-            mo.signauxFil(f, titre: c.nom, recent: c.recent)
+            mo.signauxFil(f, titre: c.nom, recent: c.recent, conversation: c)
             if relus.count > 300 { let la = Set(conversations.map(\.cle)); relus = relus.filter { la.contains($0.key) } }
             relus[c.cle] = signature(c)
         }
@@ -413,6 +415,7 @@ final class Messagerie: NSObject, ObservableObject, WKNavigationDelegate {
         while autoEnCours { try? await Task.sleep(nanoseconds: 200_000_000) }   // une réponse automatique occupe la page
         jetonOuverture += 1; let jeton = jetonOuverture
         marquerLue(c)
+        let pret = brouillonPret?.cle == c.cle ? brouillonPret?.texte : nil; brouillonPret = nil
         ouverte = c.cle; filCharge = true; fil = FilLbc(); reponses = []; resume = ""; iaErreur = ""; brouillon = ""; avis = ""
         jetonIA += 1; iaCharge = false
         let r = await appel("return await window.rrMessagerie.ouvrir(cle, lignes);", ["cle": c.cle, "lignes": c.lignes])
@@ -430,6 +433,7 @@ final class Messagerie: NSObject, ObservableObject, WKNavigationDelegate {
         guard jeton == jetonOuverture else { return }
         if fil.bloque { bloques.insert(c.cle) }
         retenirProfil(fil, c)
+        if let t = pret, !fil.messages.isEmpty, FilLbc.memeAcheteur(fil, c), !ouverteBloquee { brouillon = t }
         await lire()
         if jeton == jetonOuverture, !fil.dernierMoi, !ouverteBloquee { await proposer() }
     }
@@ -500,7 +504,7 @@ final class Messagerie: NSObject, ObservableObject, WKNavigationDelegate {
             var sansAlerte = ConversationLbc.deMoi(c.apercu) || ConversationLbc.autoLbc(c.apercu)
             if !sansAlerte, let f = await lireFilEnFond(c) {
                 // « Top merci ! » écrit après « Commande envoyée ! » : le statut se lit dans le fil, pas dans l'aperçu.
-                if FilLbc.memeAcheteur(f, c) { fenetre?.modele.signauxFil(f, titre: c.nom, recent: c.recent) }
+                if FilLbc.memeAcheteur(f, c) { fenetre?.modele.signauxFil(f, titre: c.nom, recent: c.recent, conversation: c) }
                 sansAlerte = f.dernierMoi || f.dernierAutoSansOffre
             }
             if sansAlerte {
@@ -686,12 +690,15 @@ final class Messagerie: NSObject, ObservableObject, WKNavigationDelegate {
     /// Seulement sur le clic « Envoyer » : écrit le message dans Le Bon Coin (caché) et clique son bouton d'envoi.
     func envoyer() async {
         let t = brouillon.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !t.isEmpty, !envoi, ouverte != nil else { return }
+        // Conversation encore en train de s'ouvrir : la page montre peut-être la précédente, rien ne part.
+        guard !t.isEmpty, !envoi, !filCharge, let cle = ouverte else { return }
+        let destinataire = conversations.first { $0.cle == cle }
         while autoEnCours { try? await Task.sleep(nanoseconds: 200_000_000) }   // jamais dans la conversation d'une réponse automatique
         envoi = true; avis = ""; defer { envoi = false }
         guard let r = await appel("return await window.rrMessagerie.envoyer(texte);", ["texte": t]) else { avis = "Envoi impossible : Le Bon Coin ne répond pas."; return }
         if let e = r["erreur"] as? String { avis = e; return }
         brouillon = ""; reponses = []; resume = ""
+        if let c = destinataire { fenetre?.modele.relanceEnvoyee(t, c) }
         if let f = r["fil"] as? [String: Any] { fil = purger(FilLbc(f)) }
         avis = (r["incertain"] as? Bool) == true ? "Message parti ? Je ne vois pas encore la confirmation du Bon Coin : vérifie dans un instant." : ""
         await lire()

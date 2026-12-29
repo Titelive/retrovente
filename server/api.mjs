@@ -945,7 +945,7 @@ export async function handleApi(req) {
       const tous = avecContenu(eu.id, listItems(eu.id).filter((v) => v.statut === "en_vente" || v.statut === "reserve"));
       // Annonce de lot : ses articles, pour reconnaître un acheteur qui n'en veut qu'une partie (partie-lot.js).
       const membres = it && estLot(it) ? it.articles.map((id) => getItem(eu.id, id)).filter(Boolean).map((v) => ({ id: v.id, titre: v.titre, prix: valeurArticle(v), ferme: !!v.prixFerme, dispo: v.statut === "en_vente" })) : null;
-      const out = await ia.repondre(b.conversation, it ? annonceLbc(it) : {}, tous, { membres, lot: b.lot, offre: b.offre, acheteur: b.acheteur, consigne: b.consigne, precedentes: b.precedentes, mesMessages: b.mesMessages, suite: !!b.suite, site: b.site === "ebay" ? "ebay" : "lbc", profil: lireProfil(eu.vendeur) });
+      const out = await ia.repondre(b.conversation, it ? annonceLbc(it) : {}, tous, { membres, lot: b.lot, offre: b.offre, acheteur: b.acheteur, consigne: b.consigne, precedentes: b.precedentes, mesMessages: b.mesMessages, suite: !!b.suite, refuserSansAvis: b.refuserSansAvis !== false, profilAcheteur: b.profilAcheteur, site: b.site === "ebay" ? "ebay" : "lbc", profil: lireProfil(eu.vendeur) });
       bump(eu.id, "reponse");
       return { status: 200, json: { ok: true, ...out }, headers: CORS };
     }

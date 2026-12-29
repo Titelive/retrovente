@@ -212,6 +212,18 @@ test("dépôt : jamais un autre article, jamais deux fois sans accord", () => {
   assert.match(s("Gestion.swift"), /g\.action == \.supprimer \{\s*modele\.oublierDepot/);
 });
 
+test("relancer un acheteur : tout est proposé, rien ne part sans le clic « Envoyer »", () => {
+  const r = lire("mac/Sources/RelanceAcheteurs.swift"), regles = lire("mac/Sources/ReglesAcheteurs.swift"), m = lire("mac/Sources/Messagerie.swift"), f = lire("mac/Sources/MessagesFiche.swift");
+  assert.doesNotMatch(r + regles, /envoyer\(\)|appelPage|rrMessagerie/, "aucun envoi depuis les relances");
+  // Le message préparé n'est posé qu'une fois la bonne conversation lue, et rien ne part pendant qu'elle s'ouvre.
+  assert.match(m, /if let t = pret, !fil\.messages\.isEmpty, FilLbc\.memeAcheteur\(fil, c\)[^\n]*brouillon = t/);
+  assert.match(m, /func envoyer\(\) async \{[\s\S]{0,400}?!filCharge/);
+  assert.match(f, /peutEnvoyer: Bool \{[^\n]*!m\.filCharge/);
+  // Ni l'acheteur qui s'est désisté, ni un compte bloqué, ni un profil que la règle décline.
+  assert.match(r, /relances\.acheteurs\[a\.id\] != messagerie\.cleStable\(c\)/);
+  assert.match(r, /niveau == nil/);
+});
+
 test("vacances : une vraie pause, seulement les annonces de l'app, jamais un retrait ni un dépôt", () => {
   const v = lire("mac/Sources/Vacances.swift"), verif = lire("mac/Sources/Verif.swift"), conseils = lire("mac/Sources/Conseils.swift"), modele = lire("mac/Sources/Modele.swift");
   assert.doesNotMatch(v, /supprimerEnCoulisses|deposer|changerStatut|enregistrer\(/);
