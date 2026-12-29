@@ -498,7 +498,7 @@ struct CarteArticle: View {
 
     private var contour: Color {
         if choisi { return Color.rrAccent }
-        if survol { return Color.rrDoux.opacity(0.5) }
+        if survol { return Color.rrPrune.opacity(0.45) }
         return Color.rrTrait
     }
     /// Un lot : des cartes empilées derrière.
@@ -683,7 +683,7 @@ struct LigneArticle: View {
         .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color.rrCarte)
             .shadow(color: Color.rrOmbre.opacity(0.07), radius: 8, y: 3))
         .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous)
-            .strokeBorder(choisi || curseur ? Color.rrAccent : survol ? Color.rrDoux.opacity(0.5) : Color.rrTrait.opacity(0.7), lineWidth: curseur ? 3 : choisi || survol ? 2 : 1))
+            .strokeBorder(choisi || curseur ? Color.rrAccent : survol ? Color.rrPrune.opacity(0.45) : Color.rrTrait.opacity(0.7), lineWidth: curseur ? 3 : choisi || survol ? 2 : 1))
         .offset(y: survol && !grise ? -1.5 : 0)
         .animation(.spring(response: 0.25, dampingFraction: 0.8), value: survol)
         .opacity(grise ? 0.45 : 1)

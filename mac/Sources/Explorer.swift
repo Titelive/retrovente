@@ -63,7 +63,7 @@ struct Presentation: Equatable {
         let maxi = min(Equilibre.maximum(w, mini: 200, espace: espace), max(1, plusGrand))
         for c in 1...maxi {
             let r = CGFloat(Equilibre.rangees(groupes, c))
-            let l = min(440, Equilibre.largeur(w, c, espace: espace))
+            let l = min(520, Equilibre.largeur(w, c, espace: espace))
             let photo = min(l, (h - titres - (r - 1) * espace) / r - texte)
             guard photo >= 130 else { continue }
             // Photo presque carrée, peu de places vides, et la largeur bien remplie.
