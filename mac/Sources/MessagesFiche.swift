@@ -105,8 +105,8 @@ private struct CarteAlerte: View {
             .frame(width: 64, height: 64)
             VStack(alignment: .leading, spacing: 3) {
                 Text(alerte.offre == nil ? "NOUVEAU MESSAGE" : "NOUVELLE OFFRE")
-                    .font(.system(size: 11, weight: .heavy, design: .rounded)).tracking(1.4).foregroundStyle(Color.white.opacity(0.9))
-                Text(titre).font(.system(size: 19, weight: .semibold, design: .rounded)).foregroundStyle(Color.white).lineLimit(1)
+                    .font(.system(size: 11, weight: .bold)).tracking(1.4).foregroundStyle(Color.white.opacity(0.9))
+                Text(titre).font(.system(size: 19, weight: .semibold)).foregroundStyle(Color.white).lineLimit(1)
                 Text(alerte.annonce).font(.callout.weight(.bold)).foregroundStyle(Color.white).lineLimit(1)
                 if !alerte.texte.isEmpty, alerte.offre == nil || AvisOffre.montant(alerte.texte) == nil {
                     Text("« \(alerte.texte) »").font(.callout).foregroundStyle(Color.white.opacity(0.92)).lineLimit(2)
@@ -116,7 +116,7 @@ private struct CarteAlerte: View {
             VStack(alignment: .trailing, spacing: 8) {
                 Button { appli.ouvrirConversation(alerte.cle, article: alerte.article) } label: {
                     Label(alerte.offre == nil ? "Répondre" : "Voir l'offre", systemImage: "arrowshape.turn.up.left.fill")
-                        .font(.system(size: 14, weight: .heavy, design: .rounded)).foregroundStyle(Color.rrAccent)
+                        .font(.system(size: 14, weight: .bold)).foregroundStyle(Color.rrAccent)
                         .padding(.horizontal, 18).padding(.vertical, 10)
                         .background(Capsule().fill(Color.white)).shadow(color: .black.opacity(0.15), radius: 4, y: 2)
                 }
@@ -132,7 +132,7 @@ private struct CarteAlerte: View {
             .fixedSize()   // iPhone : le bouton garde sa largeur, c'est le texte de gauche qui se raccourcit
             #endif
             Button { appli.fermerAlertes() } label: {
-                Image(systemName: "xmark").font(.system(size: 13, weight: .heavy)).foregroundStyle(Color.white)
+                Image(systemName: "xmark").font(.system(size: 13, weight: .bold)).foregroundStyle(Color.white)
                     .frame(width: 32, height: 32).background(Circle().fill(Color.white.opacity(0.22))).contentShape(Circle())
             }
             .auClavier().buttonStyle(.plain).keyboardShortcut(.cancelAction).accessibilityLabel("Fermer")
@@ -148,12 +148,12 @@ private struct CarteAlerte: View {
         .overlay(RoundedRectangle(cornerRadius: 26, style: .continuous).strokeBorder(Color.white.opacity(0.35), lineWidth: 1.5))
         .overlay(alignment: .topLeading) {
             if autres > 0 {
-                Text("+\(autres)").font(.caption.weight(.heavy)).foregroundStyle(Color.rrAccent)
+                Text("+\(autres)").font(.caption.weight(.bold)).foregroundStyle(Color.rrAccent)
                     .padding(.horizontal, 8).padding(.vertical, 3).background(Capsule().fill(Color.white))
                     .shadow(color: .black.opacity(0.15), radius: 3, y: 1).offset(x: -6, y: -8)
             }
         }
-        .shadow(color: Color.rrAccent.opacity(0.5), radius: 24, y: 10)
+        .shadow(color: Color.rrOmbre.opacity(0.10), radius: 24, y: 10)
         .onAppear {
             guard !sansMouvement else { return }
             onde = true
@@ -174,13 +174,13 @@ struct PastilleMessages: View {
         if n > 0 {
             HStack(spacing: 4) {
                 Image(systemName: nonLus > 0 ? "bubble.left.and.bubble.right.fill" : "bubble.left.and.bubble.right").font(.system(size: 10, weight: .bold))
-                Text("\(nonLus > 0 ? nonLus : n)").font(.system(size: 11, weight: .heavy, design: .rounded)).monospacedDigit()
+                Text("\(nonLus > 0 ? nonLus : n)").font(.system(size: 11, weight: .bold)).monospacedDigit()
             }
             .foregroundStyle(nonLus > 0 ? Color.white : Color.rrAccent)
             .padding(.horizontal, 8).frame(height: 22)
             .background(Capsule().fill(nonLus > 0 ? AnyShapeStyle(Color.rrDegrade) : AnyShapeStyle(Color.rrCarte)))
             .overlay(Capsule().strokeBorder(Color.rrAccent.opacity(nonLus > 0 ? 0 : 0.5)))
-            .shadow(color: Color.rrAccent.opacity(nonLus > 0 ? 0.45 : 0), radius: 6, y: 2)
+            .shadow(color: Color.rrOmbre.opacity(0.10), radius: 6, y: 2)
             .help(nonLus > 0 ? "\(nonLus) message\(nonLus > 1 ? "s" : "") non lu\(nonLus > 1 ? "s" : "") : ouvre la fiche pour répondre" : "\(n) conversation\(n > 1 ? "s" : "") sur cette annonce")
             .transition(.scale.combined(with: .opacity))
         }
@@ -283,10 +283,10 @@ struct MessagesFiche: View {
         return VStack(alignment: .leading, spacing: 12) {
             // Fenêtre basse, conversation ouverte : l'onglet dit déjà « Messages ».
             if !(basse && ouverte != nil) { HStack(alignment: .center, spacing: 8) {
-                Label { Text("Messages").font(.headline) } icon: { Image(systemName: "bubble.left.and.bubble.right.fill").foregroundStyle(Color.rrAccent) }
+                Label { Text("Messages").font(.headline) } icon: { Image(systemName: "bubble.left.and.bubble.right.fill").foregroundStyle(Color.rrIcone) }
                 Text("\(liste.count) acheteur\(liste.count > 1 ? "s" : "")").font(.caption.weight(.bold)).foregroundStyle(Color.rrDoux)
                 if nonLus > 0 {
-                    Text("\(nonLus) nouveau\(nonLus > 1 ? "x" : "")").font(.caption.weight(.heavy)).foregroundStyle(.white)
+                    Text("\(nonLus) nouveau\(nonLus > 1 ? "x" : "")").font(.caption.weight(.bold)).foregroundStyle(.white)
                         .padding(.horizontal, 8).padding(.vertical, 2).background(Capsule().fill(Color.rrDegrade))
                         .transition(.scale.combined(with: .opacity))
                 }
@@ -324,7 +324,7 @@ struct MessagesFiche: View {
                 conversation(c).transition(.opacity).frame(maxHeight: .infinity)
             } else if !liste.isEmpty {
                 VStack(spacing: 10) {
-                    Image(systemName: "bubble.left.and.bubble.right.fill").font(.system(size: 34)).foregroundStyle(Color.rrAccent)
+                    Image(systemName: "bubble.left.and.bubble.right.fill").font(.system(size: 34)).foregroundStyle(Color.rrIcone)
                     Text("**Choisis un acheteur** : la conversation s'affiche ici, avec les **réponses de l'IA**.")
                         .font(.callout).foregroundStyle(Color.rrDoux).multilineTextAlignment(.center)
                 }
@@ -340,7 +340,7 @@ struct MessagesFiche: View {
     /// Annonce en ligne, pas encore de message : une ligne, pour dire qu'on veille.
     private var attente: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Label { Text("Messages").font(.headline) } icon: { Image(systemName: "bubble.left.and.bubble.right").foregroundStyle(Color.rrAccent) }
+            Label { Text("Messages").font(.headline) } icon: { Image(systemName: "bubble.left.and.bubble.right").foregroundStyle(Color.rrIcone) }
             Text(m.etat == .connexion ? "Le Bon Coin te demande de **te connecter** pour lire tes messages."
                  : "**Pas encore de message** sur cette annonce. Tu seras **prévenu tout de suite** au premier message ou à la première offre.")
                 .font(.callout).foregroundStyle(Color.rrDoux).fixedSize(horizontal: false, vertical: true)
@@ -352,12 +352,12 @@ struct MessagesFiche: View {
 
     private var connexion: some View {
         HStack(spacing: 10) {
-            Image(systemName: "person.crop.circle.badge.exclamationmark").font(.title3).foregroundStyle(Color.rrAccent)
+            Image(systemName: "person.crop.circle.badge.exclamationmark").font(.title3).foregroundStyle(Color.rrIcone)
             Text("Le Bon Coin te demande de **te connecter** : les nouveaux messages ne sont plus lus.").font(.callout)
             Spacer(minLength: 0)
             Button("Se connecter") { appli.fenetre?.allerSurLeSite(.messages) }.boutonVerre(principal: true)
         }
-        .padding(12).background(Color.rrAccent.opacity(0.1), in: RoundedRectangle(cornerRadius: 14))
+        .padding(12).background(Color.rrCreux, in: RoundedRectangle(cornerRadius: 14))
     }
 
     private func initiale(_ c: ConversationLbc) -> String { String((c.acheteur.isEmpty ? c.nom : c.acheteur).prefix(1)).uppercased() }
@@ -365,10 +365,10 @@ struct MessagesFiche: View {
     /// Pseudo, note et nombre d'avis, date : le message garde toute sa ligne, le montant d'une offre reste lisible.
     private func titreLigne(_ c: ConversationLbc, nouveau: Bool) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 6) {
-            Text(c.acheteur.isEmpty ? c.nom : c.acheteur).font(.system(size: 13.5, weight: c.nonLu ? .heavy : .bold, design: .rounded)).lineLimit(1)
+            Text(c.acheteur.isEmpty ? c.nom : c.acheteur).font(.system(size: 13.5, weight: c.nonLu ? .heavy : .bold)).lineLimit(1)
             if let p = m.profil(c) { NoteAcheteur(profil: p, court: true) }
             if c.nonLu && nouveau {
-                Text("Nouveau").font(.caption2.weight(.heavy)).foregroundStyle(.white)
+                Text("Nouveau").font(.caption2.weight(.bold)).foregroundStyle(.white)
                     .padding(.horizontal, 6).padding(.vertical, 1).background(Capsule().fill(Color.rrAccent))
             }
             if m.bloques.contains(c.cle) {
@@ -397,15 +397,15 @@ struct MessagesFiche: View {
                         .foregroundStyle(c.nonLu ? Color.primary : Color.rrDoux).lineLimit(1)
                     // Avis sur l'offre : accepter, contre-proposition ou refuser (rien ne part sans ton clic).
                     if let a = avis, a.enAttente {
-                        Label(a.titre, systemImage: a.symbole).font(.caption2.weight(.heavy)).foregroundStyle(a.couleur)
+                        Label(a.titre, systemImage: a.symbole).font(.caption2.weight(.bold)).foregroundStyle(a.couleur)
                             .padding(.horizontal, 7).padding(.vertical, 3).background(a.couleur.opacity(0.12), in: Capsule())
                             .help(a.raison)
                     }
                 }
-                Image(systemName: "chevron.down").font(.caption.weight(.bold)).foregroundStyle(Color.rrAccent).rotationEffect(.degrees(active ? 180 : 0))
+                Image(systemName: "chevron.down").font(.caption.weight(.bold)).foregroundStyle(Color.rrIcone).rotationEffect(.degrees(active ? 180 : 0))
             }
             .padding(.horizontal, 10).padding(.vertical, 8).contentShape(Rectangle())
-            .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(active ? Color.rrAccent.opacity(0.14) : Color.rrCarte.opacity(0.7)))
+            .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(active ? Color.rrCreux : Color.rrCarte.opacity(0.7)))
             .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(active ? Color.rrAccent.opacity(0.7) : Color.rrTrait, lineWidth: active ? 1.5 : 1))
             .opacity(m.suppression == c.cle ? 0.4 : 1)
         }
@@ -479,7 +479,7 @@ struct MessagesFiche: View {
             AvatarAcheteur(profil: m.profil(c), initiale: initiale(c), taille: 40, vif: true)
             VStack(alignment: .leading, spacing: 1) {
                 // Note à côté du pseudo, ou dessous quand la colonne est étroite.
-                let titre = Text(nom).font(.system(size: 15, weight: .heavy, design: .rounded)).lineLimit(1)
+                let titre = Text(nom).font(.system(size: 15, weight: .bold)).lineLimit(1)
                 if let p = m.profil(c) {
                     ViewThatFits(in: .horizontal) {
                         HStack(alignment: .firstTextBaseline, spacing: 8) { titre.fixedSize(); NoteAcheteur(profil: p) }
@@ -490,7 +490,7 @@ struct MessagesFiche: View {
             }
             Spacer()
             if let p = prix {
-                Text(p).font(.callout.weight(.heavy).monospacedDigit()).foregroundStyle(.white)
+                Text(p).font(.callout.weight(.bold).monospacedDigit()).foregroundStyle(.white)
                     .padding(.horizontal, 10).padding(.vertical, 4).background(Color.rrAccent, in: Capsule())
             }
             Menu {
@@ -539,7 +539,7 @@ struct MessagesFiche: View {
                     .background {
                         if moi {
                             RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color.rrAccent)
-                                .shadow(color: Color.rrAccent.opacity(0.25), radius: 6, y: 2)
+                                .shadow(color: Color.rrOmbre.opacity(0.10), radius: 6, y: 2)
                         } else {
                             RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color.rrCarte)
                                 .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(Color.rrTrait))
@@ -568,7 +568,7 @@ struct MessagesFiche: View {
                 .frame(width: 36, height: 36).background(teinte.opacity(0.15), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
             VStack(alignment: .leading, spacing: 4) {
                 HStack {
-                    Text(Messagerie.enGras(msg.titreAuto, nom: acheteurOuvert)).font(.callout.weight(.heavy))
+                    Text(Messagerie.enGras(msg.titreAuto, nom: acheteurOuvert)).font(.callout.weight(.bold))
                     Spacer(minLength: 8)
                     Text("Le Bon Coin").font(.caption2.weight(.bold)).foregroundStyle(Color.rrDoux)
                 }
@@ -614,7 +614,7 @@ struct MessagesFiche: View {
             ForEach(m.reponses) { r in
                 bouton(r, 11) { choisie in
                     HStack(spacing: 8) {
-                        Text(r.titre.isEmpty ? "Réponse" : r.titre).font(.caption.weight(.heavy)).foregroundStyle(choisie ? Color.white : Color.rrAccent).lineLimit(1).fixedSize()
+                        Text(r.titre.isEmpty ? "Réponse" : r.titre).font(.caption.weight(.bold)).foregroundStyle(choisie ? Color.white : Color.rrAccent).lineLimit(1).fixedSize()
                         Text(Messagerie.enGras(r.texte, nom: acheteurOuvert)).font(.caption).foregroundStyle(choisie ? Color.white : Color.rrDoux).lineLimit(1).truncationMode(.tail)
                         Spacer(minLength: 0)
                     }.padding(.horizontal, 10).frame(height: 28)
@@ -627,7 +627,7 @@ struct MessagesFiche: View {
                 ForEach(m.reponses) { r in
                     bouton(r, 14) { choisie in
                         VStack(alignment: .leading, spacing: 5) {
-                            Text(r.titre.isEmpty ? "Réponse" : r.titre).font(.caption.weight(.heavy)).foregroundStyle(choisie ? Color.white : Color.rrAccent)
+                            Text(r.titre.isEmpty ? "Réponse" : r.titre).font(.caption.weight(.bold)).foregroundStyle(choisie ? Color.white : Color.rrAccent)
                             Text(Messagerie.enGras(r.texte, nom: acheteurOuvert)).font(.caption).foregroundStyle(choisie ? Color.white.opacity(0.92) : Color.rrDoux).lineLimit(4).multilineTextAlignment(.leading)
                         }.frame(width: 190, alignment: .leading).padding(10)
                     }.help("Placer cette réponse dans le message (tu peux la modifier)")
@@ -642,7 +642,7 @@ struct MessagesFiche: View {
         HStack(spacing: 6) {
             ForEach(m.reponses) { r in
                 bouton(r, 14) { choisie in
-                    Text(r.titre.isEmpty ? "Réponse" : r.titre).font(.caption.weight(.heavy)).foregroundStyle(choisie ? Color.white : Color.rrAccent)
+                    Text(r.titre.isEmpty ? "Réponse" : r.titre).font(.caption.weight(.bold)).foregroundStyle(choisie ? Color.white : Color.rrAccent)
                         .lineLimit(1).minimumScaleFactor(0.8).fixedSize(horizontal: entiers, vertical: false)
                         .padding(.horizontal, entiers ? 10 : 8).frame(maxWidth: entiers ? nil : .infinity).frame(height: 28)
                 }.help(r.texte)
@@ -655,8 +655,8 @@ struct MessagesFiche: View {
         VStack(alignment: .leading, spacing: 10) {
             if let d = demandePartie { CartePartieLot(demande: d, brouillon: $m.brouillon) }
             HStack(spacing: 8) {
-                Image(systemName: "sparkles").foregroundStyle(Color.rrAccent)
-                Text("L'IA te propose").font(.callout.weight(.heavy))
+                Image(systemName: "sparkles").foregroundStyle(Color.rrIcone)
+                Text("L'IA te propose").font(.callout.weight(.bold))
                 if m.iaCharge { ProgressView().controlSize(.small) }
                 Spacer()
                 Button { Task { await m.proposer() } } label: { Label("Autres idées", systemImage: "arrow.triangle.2.circlepath") }
@@ -667,12 +667,12 @@ struct MessagesFiche: View {
             else if !m.resume.isEmpty && !basse { Text(Messagerie.enGras(m.resume, nom: acheteurOuvert)).font(.callout).foregroundStyle(Color.rrDoux).lineLimit(2) }
             if !m.reponses.isEmpty { propositions }
             HStack(spacing: 8) {
-                Image(systemName: "wand.and.stars").foregroundStyle(Color.rrAccent)
+                Image(systemName: "wand.and.stars").foregroundStyle(Color.rrIcone)
                 TextField("Ta consigne : « propose 40 € »", text: $consigne).textFieldStyle(.plain).focused($champ, equals: .consigne)
                     .onSubmit { let c = consigne; consigne = ""; Task { await m.proposer(c) } }
             }
             .padding(.horizontal, 12).padding(.vertical, 8)
-            .background(Color.rrAccent.opacity(0.07), in: Capsule())
+            .background(Color.rrCreux, in: Capsule())
             HStack(alignment: .bottom, spacing: 10) {
                 TextEditor(text: $m.brouillon).focused($champ, equals: .message).font(.system(size: 13.5)).frame(minHeight: 44, maxHeight: 130).scrollContentBackground(.hidden)
                     .padding(.horizontal, 10).padding(.vertical, 8)
@@ -681,7 +681,7 @@ struct MessagesFiche: View {
                 Button { Task { await m.envoyer() } } label: {
                     ZStack {
                         Circle().fill(peutEnvoyer ? Color.rrAccent : Color.rrAccent.opacity(0.15)).frame(width: 42, height: 42)
-                            .shadow(color: Color.rrAccent.opacity(peutEnvoyer ? 0.4 : 0), radius: 8, y: 2)
+                            .shadow(color: Color.rrOmbre.opacity(0.10), radius: 8, y: 2)
                         if m.envoi { ProgressView().controlSize(.small) }
                         else { Image(systemName: "paperplane.fill").font(.system(size: 16, weight: .bold)).foregroundStyle(peutEnvoyer ? Color.white : Color.rrAccent.opacity(0.6)) }
                     }

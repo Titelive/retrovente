@@ -330,7 +330,7 @@ struct AudienceSite: View {
     @ViewBuilder private func chiffre(_ n: Int?, _ mot: String, _ icone: String, _ gain: Int?) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 5) {
             Image(systemName: icone).font(.system(size: 12, weight: .bold)).foregroundStyle(Color.rrDoux)
-            Text(n.map { StatsTexte.nombre($0) } ?? "—").font(.title3.weight(.heavy).monospacedDigit())
+            Text(n.map { StatsTexte.nombre($0) } ?? "—").font(.title3.weight(.bold).monospacedDigit())
             Text(mot + ((n ?? 0) > 1 ? "s" : "")).font(.callout).foregroundStyle(Color.rrDoux)
             if let g = gain, g > 0 { Text("+\(StatsTexte.nombre(g)) en 7 j").font(.caption.weight(.bold)).foregroundStyle(Libelles.couleursStatut("en_vente").texte) }
         }

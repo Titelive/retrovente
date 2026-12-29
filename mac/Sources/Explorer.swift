@@ -165,7 +165,7 @@ struct AccueilExplorer: View {
                 HStack(spacing: 12) {
                     if appli.articles.isEmpty && appli.actualise > 0 { ProgressView().controlSize(.small); Text("Chargement de **tes articles**…") }
                     else {
-                        Image(systemName: "shippingbox").font(.system(size: 22)).foregroundStyle(Color.rrAccent)
+                        Image(systemName: "shippingbox").font(.system(size: 22)).foregroundStyle(Color.rrIcone)
                         Text("**Rien en vente** pour l'instant : prends un article **en photo**, l'annonce se remplit toute seule.")
                     }
                     Spacer(minLength: 0)
@@ -189,7 +189,7 @@ struct TitreRayon: View {
     var action: () -> Void = {}
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
-            Text(titre).font(.system(size: 20, weight: .bold, design: .rounded)).lineLimit(1)
+            Text(titre).font(.system(size: 20, weight: .bold)).lineLimit(1)
             if !detail.isEmpty { Text(detail).font(.callout).foregroundStyle(Color.rrDoux) }
             Spacer(minLength: 8)
             if let l = lien {

@@ -62,7 +62,7 @@ struct AvatarAcheteur: View {
     var anneau = false
     var body: some View {
         Circle().fill(vif ? AnyShapeStyle(Color.rrDegrade) : AnyShapeStyle(Color.rrAccent.opacity(0.16)))
-            .overlay(Text(initiale).font(.system(size: taille * 0.4, weight: .heavy, design: .rounded)).foregroundStyle(vif ? Color.white : Color.rrAccent))
+            .overlay(Text(initiale).font(.system(size: taille * 0.4, weight: .bold)).foregroundStyle(vif ? Color.white : Color.rrAccent))
             .overlay {
                 if let u = profil?.adresse {
                     AsyncImage(url: u) { phase in
@@ -88,8 +88,8 @@ struct NoteAcheteur: View {
         if profil.note != nil || profil.avis == 0 {
             HStack(spacing: 3) {
                 if let n = profil.noteTexte {
-                    Image(systemName: "star.fill").font(.caption2).foregroundStyle(Color.rrAccent)
-                    Text(n).font(.caption.weight(.heavy)).foregroundStyle(Color.primary)
+                    Image(systemName: "star.fill").font(.caption2).foregroundStyle(Color.rrIcone)
+                    Text(n).font(.caption.weight(.bold)).foregroundStyle(Color.primary)
                     if let a = profil.avis { Text(court ? "(\(a))" : "· \(a) avis").font(.caption.weight(.semibold)).foregroundStyle(Color.rrDoux) }
                 } else {
                     Text("Aucun avis").font(.caption.weight(.bold)).foregroundStyle(Color.rrDoux)

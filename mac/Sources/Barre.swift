@@ -20,7 +20,7 @@ enum Charte {
     /// Texte de la barre : blanc sur la barre nuit ; sur le verre, la couleur du système (lisible en clair et en sombre).
     static var texte: NSColor { verre ? .labelColor : encre }
     /// Or des icônes : plus soutenu sur verre clair pour rester lisible.
-    static let orIcone = dyn(rvb(0xD63F00), rvb(0xFF7A45))
+    static let orIcone = dyn(rvb(0x2B2350), rvb(0xE9E4FF))
     /// Une couleur pour le clair, une pour le sombre.
     static func dyn(_ clair: NSColor, _ sombre: NSColor) -> NSColor {
         NSColor(name: nil) { a in a.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? sombre : clair }
@@ -28,13 +28,12 @@ enum Charte {
     /// Texte des onglets sur le verre : noir encre en clair, blanc en sombre (jamais de gris, contraste fort).
     static let texteVerre = dyn(rvb(0x1F1235), .white)
     /// Icônes des onglets non choisis : bleu soutenu en clair, bleu ciel en sombre.
-    static let iconeVerre = dyn(rvb(0xC43A00), rvb(0xFF9A70))
+    static let iconeVerre = dyn(rvb(0x2B2350), rvb(0xE9E4FF))
     /// Voile du verre de la barre : il garde le texte lisible quel que soit ce qui défile dessous.
     static let voileVerre = dyn(NSColor.white.withAlphaComponent(0.45), rvb(0x150F26, 0.62))
 
     static func police(_ taille: CGFloat, _ graisse: NSFont.Weight = .semibold) -> NSFont {
         let f = NSFont.systemFont(ofSize: taille, weight: graisse)
-        if let d = f.fontDescriptor.withDesign(.rounded) { return NSFont(descriptor: d, size: taille) ?? f }
         return f
     }
     static func symbole(_ nom: String, _ taille: CGFloat = 15) -> NSImage? {
@@ -243,7 +242,7 @@ final class ChampRecherche: NSView, NSTextFieldDelegate {
         champ.font = Charte.police(13, .medium); champ.textColor = Charte.verre ? Charte.texteVerre : Charte.encre
         champ.usesSingleLineMode = true; champ.lineBreakMode = .byTruncatingTail; champ.cell?.isScrollable = true
         champ.placeholderAttributedString = NSAttributedString(string: "Chercher un article (⌘K)", attributes: [
-            .font: Charte.police(13, .medium), .foregroundColor: Charte.verre ? Charte.dyn(Charte.rvb(0x553285), Charte.rvb(0xC9B6FF)) : Charte.gris])
+            .font: Charte.police(13, .medium), .foregroundColor: Charte.verre ? Charte.dyn(Charte.rvb(0x4B4470), Charte.rvb(0xC4BEEA)) : Charte.gris])
         champ.delegate = self
         champ.setAccessibilityLabel("Chercher un article")
         for v in [loupe, champ] as [NSView] { v.translatesAutoresizingMaskIntoConstraints = false; addSubview(v) }

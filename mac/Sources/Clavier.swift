@@ -354,8 +354,8 @@ struct PanneauActions: View {
             Color.rrNuit.opacity(0.45).ignoresSafeArea().onTapGesture { etat.fermer() }
             VStack(spacing: 0) {
                 HStack(spacing: 10) {
-                    Image(systemName: "keyboard").font(.system(size: 17, weight: .semibold)).foregroundStyle(Color.rrAccent)
-                    TextField("Que veux-tu faire ?", text: $etat.texte).textFieldStyle(.plain).font(.system(size: 18, weight: .semibold, design: .rounded)).focused($focus)
+                    Image(systemName: "keyboard").font(.system(size: 17, weight: .semibold)).foregroundStyle(Color.rrIcone)
+                    TextField("Que veux-tu faire ?", text: $etat.texte).textFieldStyle(.plain).font(.system(size: 18, weight: .semibold)).focused($focus)
                     Touches(["Échap"])
                 }.padding(.horizontal, 18).padding(.vertical, 15)
                 TraitFin()
@@ -394,7 +394,7 @@ struct PanneauActions: View {
         .accessibilityAddTraits(.isModal)
     }
     private func titre(_ t: String) -> some View {
-        Text(t).font(.system(size: 12, weight: .heavy, design: .rounded)).foregroundStyle(Color.rrDoux).padding(.horizontal, 10).padding(.top, 10).padding(.bottom, 2)
+        Text(t).font(.system(size: 12, weight: .bold)).foregroundStyle(Color.rrDoux).padding(.horizontal, 10).padding(.top, 10).padding(.bottom, 2)
     }
     private func ligne(_ a: EtatPanneau.Action) -> some View {
         let choisie = etat.choisie == a.id
@@ -419,7 +419,7 @@ private struct Touches: View {
     var body: some View {
         HStack(spacing: 3) {
             ForEach(Array(l.enumerated()), id: \.offset) { _, t in
-                Text(t).font(.system(size: 12, weight: .bold, design: .rounded)).foregroundStyle(clair ? Color.white : Teinte.orange.vif)
+                Text(t).font(.system(size: 12, weight: .bold)).foregroundStyle(clair ? Color.white : Teinte.orange.vif)
                     .padding(.horizontal, 5).frame(minWidth: 22, minHeight: 22)
                     .background(clair ? Color.white.opacity(0.22) : Teinte.orange.pastel, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
             }

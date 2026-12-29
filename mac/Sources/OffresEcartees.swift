@@ -193,7 +193,7 @@ struct ReglagesOffres: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Label { Text("Offres trop basses").font(.headline) } icon: { Image(systemName: "hand.raised.slash").foregroundStyle(Color.rrAccent) }
+            Label { Text("Offres trop basses").font(.headline) } icon: { Image(systemName: "hand.raised.slash").foregroundStyle(Color.rrIcone) }
             Toggle(isOn: $actif) {
                 Text("**Réponse automatique** et **refus de l'offre** quand elle est trop basse ou que l'article est en **prix non négociable**, et conversation **rangée à part** dans la fiche de l'article.")
             }.toggleStyle(InterrupteurCouleur())

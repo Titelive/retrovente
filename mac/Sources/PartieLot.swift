@@ -101,13 +101,13 @@ struct CartePartieLot: View {
         demande.articles.enumerated().reduce(Text("")) { t, x in
             let (i, a) = x, dispo = a.statut == "en_vente"
             let prix = dispo ? (a.valeur.map { Libelles.prix($0) } ?? "sans prix") : "plus en vente"
-            return t + Text(i > 0 ? "  ·  " : "") + Text(a.titre + " ") + Text(prix).fontWeight(.heavy).foregroundColor(dispo ? Teinte.orange.vif : Color.rrAlerte)
+            return t + Text(i > 0 ? "  ·  " : "") + Text(a.titre + " ") + Text(prix).fontWeight(.bold).foregroundColor(dispo ? Color.rrTexteFort : Color.rrAlerte)
         }
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Label { Text("Il ne veut qu'une partie du lot").font(.callout.weight(.heavy)) } icon: { Image(systemName: "square.stack.3d.up.fill").foregroundStyle(Teinte.orange.vif) }
+            Label { Text("Il ne veut qu'une partie du lot").font(.callout.weight(.bold)) } icon: { Image(systemName: "square.stack.3d.up.fill").foregroundStyle(Color.rrIcone) }
             contenu.font(.callout).lineLimit(3).fixedSize(horizontal: false, vertical: true)
             // Colonne étroite : le bouton passe sous les prix, qui restent toujours lisibles.
             ViewThatFits(in: .horizontal) {
@@ -121,8 +121,8 @@ struct CartePartieLot: View {
             }
         }
         .padding(.horizontal, 12).padding(.vertical, 10).frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Teinte.orange.vif.opacity(0.08)))
-        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Teinte.orange.vif.opacity(0.35)))
+        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color.rrCreux))
+        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Color.clear))
         .help(demande.raison)
     }
     @ViewBuilder private var chiffres: some View {
@@ -142,7 +142,7 @@ struct CartePartieLot: View {
     private func chiffre(_ titre: String, _ v: Double, _ couleur: Color) -> some View {
         VStack(alignment: .leading, spacing: 1) {
             Text(titre).font(.caption).foregroundStyle(Color.rrDoux)
-            Text(Libelles.prix(v)).font(.system(size: 17, weight: .heavy, design: .rounded)).foregroundStyle(couleur)
+            Text(Libelles.prix(v)).font(.system(size: 17, weight: .bold)).foregroundStyle(couleur)
         }.fixedSize()
     }
 }

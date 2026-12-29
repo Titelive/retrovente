@@ -339,7 +339,7 @@ struct Grille: View {
 
     private var vide: some View {
         VStack(spacing: 12) {
-            Image(systemName: "shippingbox").font(.system(size: 44, weight: .light)).foregroundStyle(Color.rrAccent)
+            Image(systemName: "shippingbox").font(.system(size: 44, weight: .light)).foregroundStyle(Color.rrIcone)
             Text(appli.articles.isEmpty ? "Aucun article pour l'instant" : "Aucun article dans cette catégorie").font(.title3.weight(.semibold))
             if appli.articles.isEmpty {
                 Text("Prends ton premier article **en photo** : l'annonce **se remplit toute seule**.").foregroundStyle(Color.rrDoux)
@@ -434,7 +434,7 @@ struct Grille: View {
                     Image(systemName: Libelles.symboleStatut(st)).font(.system(size: 13, weight: .bold)).foregroundStyle(c.texte)
                         .frame(width: 28, height: 28).background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(c.fond))
                 }
-                Text(g.nom).font(.system(size: 19, weight: .heavy, design: .rounded))
+                Text(g.nom).font(.system(size: 19, weight: .bold))
                 (Text("\(g.articles.count) article\(g.articles.count > 1 ? "s" : "")") + Text(tot > 0 ? " · " : "") + Text(tot > 0 ? Libelles.prix(tot) : "").bold())
                     .font(.callout).foregroundStyle(Color.rrDoux)
                     
@@ -519,11 +519,11 @@ struct CarteArticle: View {
                 .overlay(alignment: .topTrailing) { PastilleMessages(m: appli.messagerie, id: article.id).scaleEffect(0.85).offset(x: 9, y: -6) }
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 6) {
-                    Text(article.titre).font(.system(size: 13, weight: .bold, design: .rounded)).lineLimit(1)
+                    Text(article.titre).font(.system(size: 13, weight: .bold)).lineLimit(1)
                     Spacer(minLength: 0)
                     if choix != nil, !article.estLot {
-                        Image(systemName: choisi ? "checkmark.circle.fill" : "circle").font(.system(size: 17, weight: .semibold)).foregroundStyle(Color.rrAccent)
-                    } else if article.estLot { Image(systemName: "shippingbox").font(.system(size: 11, weight: .semibold)).foregroundStyle(Color.rrAccent).accessibilityLabel("Lot de \(nbMembres)") }
+                        Image(systemName: choisi ? "checkmark.circle.fill" : "circle").font(.system(size: 17, weight: .semibold)).foregroundStyle(Color.rrIcone)
+                    } else if article.estLot { Image(systemName: "shippingbox").font(.system(size: 11, weight: .semibold)).foregroundStyle(Color.rrIcone).accessibilityLabel("Lot de \(nbMembres)") }
                 }
                 HStack(spacing: 6) {
                     PrixEnPlace(appli: appli, article: article, actif: choix == nil, taille: 15)
@@ -545,10 +545,10 @@ struct CarteArticle: View {
                 .overlay(alignment: .topTrailing) { PastilleMessages(m: appli.messagerie, id: article.id).offset(x: 9, y: -7) }
             VStack(alignment: .leading, spacing: 4) {
                 HStack(alignment: .top, spacing: 6) {
-                    Text(article.titre).font(.system(size: 14, weight: .bold, design: .rounded)).lineLimit(1)
+                    Text(article.titre).font(.system(size: 14, weight: .bold)).lineLimit(1)
                     Spacer(minLength: 0)
                     if choix != nil, !article.estLot {
-                        Image(systemName: choisi ? "checkmark.circle.fill" : "circle").font(.system(size: 18, weight: .semibold)).foregroundStyle(Color.rrAccent)
+                        Image(systemName: choisi ? "checkmark.circle.fill" : "circle").font(.system(size: 18, weight: .semibold)).foregroundStyle(Color.rrIcone)
                     }
                 }
                 HStack(spacing: 8) {
@@ -608,7 +608,7 @@ struct CarteArticle: View {
 
     private var texte: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(article.titre).font(.system(size: 14, weight: .bold, design: .rounded)).lineLimit(2, reservesSpace: true)
+            Text(article.titre).font(.system(size: 14, weight: .bold)).lineLimit(2, reservesSpace: true)
             // Une seule ligne (sous-titre, puis vues et favoris à droite) : toutes les cartes gardent la même mise en page.
             HStack(spacing: 8) {
                 if let c = colis {   // vendu : où en est le colis compte plus que la console
@@ -663,7 +663,7 @@ struct LigneArticle: View {
                 .overlay(RoundedRectangle(cornerRadius: 13, style: .continuous).strokeBorder(Color.rrTrait, lineWidth: 1))
             VStack(alignment: .leading, spacing: 5) {
                 HStack(spacing: 8) {
-                    Text(article.titre).font(.system(size: 14.5, weight: .bold, design: .rounded)).lineLimit(1)
+                    Text(article.titre).font(.system(size: 14.5, weight: .bold)).lineLimit(1)
                     if article.estLot { PastilleLot(n: article.membres?.count ?? 0) }
                     PastilleMessages(m: appli.messagerie, id: article.id)
                 }
@@ -717,7 +717,7 @@ struct PrixEnPlace: View {
     @State private var provisoire: Double?? = nil   // nouveau prix montré pendant l'enregistrement
     @FocusState private var focus: Bool
 
-    private var police: Font { .system(size: taille, weight: .heavy, design: .rounded).monospacedDigit() }
+    private var police: Font { .system(size: taille, weight: .bold).monospacedDigit() }
 
     var body: some View {
         if edition {
@@ -788,7 +788,7 @@ struct PastilleLot: View {
     var body: some View {
         HStack(spacing: 4) {
             Image(systemName: "shippingbox.fill").font(.system(size: 9, weight: .bold))
-            Text("Lot de \(n)").font(.system(size: 11, weight: .bold, design: .rounded))
+            Text("Lot de \(n)").font(.system(size: 11, weight: .bold))
         }
         .foregroundStyle(Teinte.orange.vif).padding(.horizontal, 8).padding(.vertical, 3)
         .background(Capsule().fill(Teinte.orange.pastel))
@@ -801,7 +801,7 @@ struct Etiquette: View {
     var body: some View {
         HStack(spacing: 5) {
             if let s = symbole { Image(systemName: s).font(.system(size: 10, weight: .bold)) }
-            Text(texte).font(.system(size: 11.5, weight: .bold, design: .rounded))
+            Text(texte).font(.system(size: 11.5, weight: .bold))
         }
         .foregroundStyle(texteCouleur)
         .padding(.horizontal, 10).padding(.vertical, 6)
@@ -817,7 +817,7 @@ struct Sites: View {
             if article.annonceMorte(appli) {
                 Button { appli.selection = article.id } label: {
                     HStack(spacing: 3) { Image(systemName: "xmark").font(.system(size: 8, weight: .black)); Text("LBC").strikethrough() }
-                        .font(.system(size: 10, weight: .heavy)).foregroundStyle(Color.rrDanger)
+                        .font(.system(size: 10, weight: .bold)).foregroundStyle(Color.rrDanger)
                         .padding(.horizontal, 7).padding(.vertical, 4)
                         .background(Color.rrCarte, in: RoundedRectangle(cornerRadius: 6))
                         .overlay(RoundedRectangle(cornerRadius: 6).stroke(Color.rrDanger, lineWidth: 1.5))
@@ -843,7 +843,7 @@ struct BadgeRarete: View {
         if n >= 3, let nom = Libelles.rarete[article.rareteJeu] {
             HStack(spacing: 3) {
                 Image(systemName: n == 4 ? "diamond.fill" : "diamond").font(.system(size: 8, weight: .bold))
-                Text(nom).font(.system(size: 11, weight: .heavy, design: .rounded)).lineLimit(1)
+                Text(nom).font(.system(size: 11, weight: .bold)).lineLimit(1)
             }
             .fixedSize().foregroundStyle(Color.rrTexteFort)
             .padding(.horizontal, 8).frame(height: 22)
@@ -903,7 +903,7 @@ struct PastilleStatut: View {
                                 Text(Libelles.aideStatut(s)).font(.caption).foregroundStyle(Color.rrDoux)
                             }
                             Spacer(minLength: 10)
-                            if s == statut { Image(systemName: "checkmark").font(.callout.weight(.bold)).foregroundStyle(Color.rrAccent) }
+                            if s == statut { Image(systemName: "checkmark").font(.callout.weight(.bold)).foregroundStyle(Color.rrIcone) }
                         }.padding(.horizontal, 8).padding(.vertical, 5).contentShape(Rectangle())
                     }.auClavier().buttonStyle(.plain)
                 }
@@ -921,8 +921,8 @@ struct IdeesLots: View {
             VStack(alignment: .leading, spacing: 12) {
                 HStack(alignment: .bottom) {
                     VStack(alignment: .leading, spacing: 2) {
-                        Label("LOTS À THÈME", systemImage: "sparkles").font(.system(size: 10.5, weight: .heavy, design: .rounded)).tracking(1).foregroundStyle(Color.rrAccent)
-                        Text("Ça se vendrait **mieux ensemble**").font(.system(size: 22, weight: .heavy, design: .rounded))
+                        Label("LOTS À THÈME", systemImage: "sparkles").font(.system(size: 10.5, weight: .bold)).tracking(1).foregroundStyle(Color.rrAccent)
+                        Text("Ça se vendrait **mieux ensemble**").font(.system(size: 22, weight: .bold))
                     }
                     Spacer()
                     Button { Task { await appli.chargerIdees(ia: true) } } label: { Label(appli.ideesIA ? "Idées de l'IA ajoutées" : "Plus d'idées avec l'IA", systemImage: "sparkles") }
@@ -968,15 +968,15 @@ struct CarteIdee: View {
                 }.frame(width: 76, height: 50, alignment: .leading)
                 VStack(alignment: .leading, spacing: 2) {
                     Text((idee.complet ? "Série complète" : Libelles.typesTheme[idee.type] ?? "Thème").uppercased())
-                        .font(.system(size: 10, weight: .heavy, design: .rounded)).tracking(0.8).foregroundStyle(Color.rrAccent)
-                    Text(idee.theme).font(.system(size: 15, weight: .bold, design: .rounded)).lineLimit(1)
+                        .font(.system(size: 10, weight: .bold)).tracking(0.8).foregroundStyle(Color.rrAccent)
+                    Text(idee.theme).font(.system(size: 15, weight: .bold)).lineLimit(1)
                 }
             }
             Text(m.map(\.titre).joined(separator: ", ")).font(.caption).foregroundStyle(Color.rrDoux).lineLimit(2)
             if !idee.raison.isEmpty { Text(idee.raison).font(.caption).lineLimit(2) }
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 if let c = idee.conseille {
-                    Text(Libelles.prix(c)).font(.system(size: 20, weight: .heavy, design: .rounded))
+                    Text(Libelles.prix(c)).font(.system(size: 20, weight: .bold))
                     if let s = idee.somme, c < s.rounded() { Text(Libelles.prix(s.rounded()) + " à l'unité").font(.caption).strikethrough().foregroundStyle(Color.rrDoux) }
                     if let a = idee.ajust { let p = Int((a * 100).rounded()); Text(p > 0 ? "+\(p) %" : "−\(-p) %").font(.caption.weight(.bold)).foregroundStyle(p > 0 ? Teinte.vert.vif : Color.rrDoux) }
                 } else { Text("Ajoute **un prix** à ces articles pour estimer le lot.").font(.caption).foregroundStyle(Color.rrDoux) }
@@ -1002,7 +1002,7 @@ struct BarreLot: View {
     var body: some View {
         let n = appli.choix?.count ?? 0
         HStack(spacing: 14) {
-            Image(systemName: "shippingbox.fill").font(.title2).foregroundStyle(Color.rrAccent)
+            Image(systemName: "shippingbox.fill").font(.title2).foregroundStyle(Color.rrIcone)
             VStack(alignment: .leading, spacing: 2) {
                 Text(n > 0 ? "\(n) article\(n > 1 ? "s" : "") dans ton lot" : "Choisis les articles").font(.headline)
                 if let t = appli.choixTheme { Text(t.theme).font(.caption).foregroundStyle(Color.rrDoux) }
@@ -1010,7 +1010,7 @@ struct BarreLot: View {
             }
             if n >= 2, let c = cote.conseille {
                 HStack(alignment: .firstTextBaseline, spacing: 5) {
-                    Text(Libelles.prix(c)).font(.system(size: 20, weight: .heavy, design: .rounded))
+                    Text(Libelles.prix(c)).font(.system(size: 20, weight: .bold))
                     if let s = cote.somme, c < s.rounded() { Text(Libelles.prix(s.rounded())).font(.caption).strikethrough().foregroundStyle(Color.rrDoux) }
                 }
             }
@@ -1082,7 +1082,7 @@ struct EcranChargement: View {
                 // L'étiquette se balance au bout de sa ficelle.
                 IconeEtiquette(balancement: reduireMouvement ? 0 : 12 * souffle)
                     .frame(width: 72, height: 72)
-                    .shadow(color: Color.rrAccent.opacity(0.3), radius: 14)
+                    .shadow(color: Color.rrOmbre.opacity(0.10), radius: 14)
                 HStack(spacing: 7) {
                     ForEach(0..<3, id: \.self) { i in
                         let p: Double = max(0, sin((t - Double(i) * 0.15) * 2 * Double.pi / 1.05))

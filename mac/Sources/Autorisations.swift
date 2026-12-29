@@ -97,7 +97,7 @@ struct AutorisationsExplication: View {
                 Image(systemName: "lock.shield").foregroundStyle(accent)
                 Text("Autoriser sans tout ouvrir")
             }
-            .font(.system(size: 22, weight: .bold, design: .rounded))
+            .font(.system(size: 22, weight: .bold))
             Text(AutorisationsTexte.attribue(AutorisationsTexte.message(appName: appName, besoins: besoins, facultatif: facultatif)))
                 .font(.body)
                 .foregroundStyle(.primary)

@@ -229,7 +229,7 @@ struct FeuilleGestion: View {
                     .font(.callout).foregroundStyle(Color.rrDoux).fixedSize(horizontal: false, vertical: true)
                 boutons(principal: nil)
             case .pret(let b):
-                Label("Les modifications sont prêtes", systemImage: "checkmark.seal.fill").font(.headline).foregroundStyle(Color.rrAccent)
+                Label("Les modifications sont prêtes", systemImage: "checkmark.seal.fill").font(.headline).foregroundStyle(Teinte.vert.vif)
                 Text("Le **titre**, la **description** et le **prix** de ta fiche sont reportés sur Le Bon Coin. Rien n'est envoyé tant que tu ne cliques pas sur **« Enregistrer »**.")
                     .font(.callout).foregroundStyle(Color.rrDoux).fixedSize(horizontal: false, vertical: true)
                 boutons(principal: AnyView(
@@ -250,7 +250,7 @@ struct FeuilleGestion: View {
             case .envoi:
                 HStack(spacing: 10) { ProgressView().controlSize(.small); Text(gestion.action == .modifier ? "Envoi au Bon Coin…" : "Suppression sur Le Bon Coin…").font(.headline) }
             case .fait(let t):
-                Label(t, systemImage: "checkmark.circle.fill").font(.headline).foregroundStyle(Color.rrAccent)
+                Label(t, systemImage: "checkmark.circle.fill").font(.headline).foregroundStyle(Teinte.vert.vif)
             }
         }
         .padding(24).frame(width: 460)

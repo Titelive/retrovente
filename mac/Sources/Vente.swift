@@ -19,7 +19,7 @@ struct PastillePlateforme: View {
     let p: Plateforme
     var contour = false
     var body: some View {
-        Text(p.court).font(.system(size: 10, weight: .heavy)).foregroundStyle(Color.rrTexteFort)
+        Text(p.court).font(.system(size: 10, weight: .bold)).foregroundStyle(Color.rrTexteFort)
             .padding(.horizontal, 7).padding(.vertical, 4)
             .background(contour ? Color.rrCarte : Color.rrTrait.opacity(0.6), in: RoundedRectangle(cornerRadius: 6))
             .overlay(RoundedRectangle(cornerRadius: 6).stroke(Color.rrTrait, lineWidth: contour ? 1 : 0))
@@ -53,7 +53,7 @@ enum EtatVente {
         case .enLigne: return Libelles.couleursStatut("en_vente")
         case .validation, .plusEnLigne: return (Teinte.jaune.pastel, Teinte.jaune.vif)
         case .pasEncore: return (Color.rrTrait, Color.rrDoux)
-        case .vendu: return (Teinte.orange.pastel, Teinte.orange.vif)
+        case .vendu: return (Color.rrCreux, Color.rrTexteFort)
         }
     }
 }
@@ -65,7 +65,7 @@ struct PastilleEtat: View {
         let c = etat.couleurs
         Label { Text(etat.libelle) } icon: { Image(systemName: etat.symbole).font(.system(size: 9, weight: .bold)) }
             .labelStyle(StatsLabel())
-            .font(.system(size: 11, weight: .bold, design: .rounded)).foregroundStyle(c.texte)
+            .font(.system(size: 11, weight: .bold)).foregroundStyle(c.texte)
             .padding(.horizontal, 8).padding(.vertical, 3)
             .background(c.fond, in: Capsule()).fixedSize()
     }
@@ -86,8 +86,7 @@ extension View {
     func fondCarte(_ arrondi: CGFloat = Carte.arrondi) -> some View {
         self
             .background(RoundedRectangle(cornerRadius: arrondi, style: .continuous).fill(Color.rrCarte)
-                .shadow(color: Color.rrOmbre.opacity(0.07), radius: 8, y: 2))
-            .overlay(RoundedRectangle(cornerRadius: arrondi, style: .continuous).strokeBorder(Color.rrTrait, lineWidth: 1))
+                .shadow(color: Color.rrOmbre.opacity(0.05), radius: 10, y: 2))
     }
     /// Carte mise en avant (trophée gagné, idée de lot) : un pastel uni, sans dégradé.
     func fondTeinte(_ teinte: Teinte, _ arrondi: CGFloat = Carte.arrondi) -> some View {
@@ -95,7 +94,7 @@ extension View {
             .background(teinte.pastel.opacity(0.7), in: RoundedRectangle(cornerRadius: arrondi, style: .continuous))
             .background(RoundedRectangle(cornerRadius: arrondi, style: .continuous).fill(Color.rrCarte)
                 .shadow(color: Color.rrOmbre.opacity(0.07), radius: 8, y: 2))
-            .overlay(RoundedRectangle(cornerRadius: arrondi, style: .continuous).strokeBorder(teinte.vif.opacity(0.22), lineWidth: 1))
+            .overlay(RoundedRectangle(cornerRadius: arrondi, style: .continuous).strokeBorder(Color.rrTrait, lineWidth: 1))
     }
 }
 
@@ -109,7 +108,6 @@ func carteFiche<D: View, C: View>(_ titre: String, _ symbole: String, etire: Boo
                                   @ViewBuilder droite: () -> D, @ViewBuilder _ contenu: () -> C) -> some View {
     VStack(alignment: .leading, spacing: 12) {
         HStack(spacing: 8) {
-            Image(systemName: symbole).font(.system(size: 14, weight: .semibold)).foregroundStyle(Color.rrAccent).frame(width: 20)
             Text(titre).font(.headline)
             Spacer(minLength: 8)
             droite()
@@ -129,7 +127,7 @@ func carteFiche<C: View>(_ titre: String, _ symbole: String, etire: Bool = false
 func tuileVente<M: View, C: View>(_ p: Plateforme, etat: EtatVente, @ViewBuilder menu: () -> M, @ViewBuilder _ contenu: () -> C) -> some View {
     VStack(alignment: .leading, spacing: 10) {
         HStack(spacing: 8) {
-            Text(p.nom).font(.system(size: 15, weight: .bold, design: .rounded))
+            Text(p.nom).font(.system(size: 15, weight: .bold))
             PastilleEtat(etat: etat)
             Spacer(minLength: 0)
             menu()
@@ -137,10 +135,9 @@ func tuileVente<M: View, C: View>(_ p: Plateforme, etat: EtatVente, @ViewBuilder
         .frame(minHeight: 24)
         contenu()
     }
-    .padding(12)
+    .padding(.top, 14)
     .frame(maxWidth: .infinity, alignment: .leading)
-    .background(Color.rrFond, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-    .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Color.rrTrait, lineWidth: 1))
+    .overlay(alignment: .top) { TraitFin() }   // pas de carte dans la carte : un simple trait sépare les deux sites
 }
 
 /// Boutons d'une tuile ou d'une carte, alignés à droite.

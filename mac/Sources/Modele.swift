@@ -245,8 +245,8 @@ enum Libelles {
         switch s {
         case "en_vente", "recu": return (c(0xE6F6D2, 0x24401A), c(0x1F5E12, 0xB5F09A))   // tout va bien : vert
         case "reserve": return (c(0xFFF0B8, 0x4A3806), c(0x6A4400, 0xFFD873))              // ça attend : jaune
-        case "vendu", "envoye": return (c(0xFFE8D6, 0x43230F), c(0xB23300, 0xFF9466))      // vendu, à suivre : orange
-        default: return (c(0xF6EEE4, 0x2C2150), c(0x553285, 0xC9B6FF))                     // retiré : crème et prune, jamais de gris
+        case "vendu", "envoye": return (c(0xEFECFA, 0x2E2750), c(0x2B2350, 0xE9E4FF))      // vendu, à suivre : orange
+        default: return (c(0xEFECFA, 0x2E2750), c(0x4B4470, 0xC4BEEA))                     // retiré : crème et prune, jamais de gris
         }
     }
     static func couleurStatut(_ s: String) -> Color { couleursStatut(s).fond }
