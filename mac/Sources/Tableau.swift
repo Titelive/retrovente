@@ -247,7 +247,7 @@ private struct CaseChiffre: View {
     var body: some View {
         Button(action: action) {
             VStack(spacing: 1) {
-                Chiffre(texte: valeur, taille: 22).foregroundStyle(survol ? Color.rrAccent : Color.rrTexteFort)
+                Chiffre(texte: valeur, taille: 22).foregroundStyle(survol ? Color.rrDoux : Color.rrTexteFort)
                 Text(nom).font(.caption.weight(.semibold)).foregroundStyle(Color.rrDoux).lineLimit(1)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity).contentShape(Rectangle())

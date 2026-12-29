@@ -193,7 +193,7 @@ struct TitreRayon: View {
             if !detail.isEmpty { Text(detail).font(.callout).foregroundStyle(Color.rrDoux) }
             Spacer(minLength: 8)
             if let l = lien {
-                Button(action: action) { Text(l).font(.callout.weight(.semibold)).foregroundStyle(Color.rrAccent).contentShape(Rectangle()) }.auClavier().buttonStyle(.plain)
+                Button(action: action) { Text(l).font(.callout.weight(.semibold)).foregroundStyle(Color.rrDoux).contentShape(Rectangle()) }.auClavier().buttonStyle(.plain)
             }
         }.frame(height: 28)
     }

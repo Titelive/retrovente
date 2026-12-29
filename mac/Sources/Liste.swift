@@ -498,15 +498,15 @@ struct CarteArticle: View {
 
     private var contour: Color {
         if choisi { return Color.rrAccent }
-        if survol { return Color.rrAccent.opacity(0.7) }
+        if survol { return Color.rrDoux.opacity(0.5) }
         return Color.rrTrait
     }
     /// Un lot : des cartes empilées derrière.
     @ViewBuilder private var pile: some View {
         if article.estLot {
             ZStack {
-                RoundedRectangle(cornerRadius: 22, style: .continuous).fill(Color.rrCarte).overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(Color.rrAccent.opacity(0.25))).offset(x: 9, y: 9)
-                RoundedRectangle(cornerRadius: 22, style: .continuous).fill(Color.rrCarte).overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(Color.rrAccent.opacity(0.35))).offset(x: 4.5, y: 4.5)
+                RoundedRectangle(cornerRadius: 22, style: .continuous).fill(Color.rrCarte).overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(Color.rrTrait)).offset(x: 9, y: 9)
+                RoundedRectangle(cornerRadius: 22, style: .continuous).fill(Color.rrCarte).overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(Color.rrTrait)).offset(x: 4.5, y: 4.5)
             }
         }
     }
@@ -683,7 +683,7 @@ struct LigneArticle: View {
         .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color.rrCarte)
             .shadow(color: Color.rrOmbre.opacity(0.07), radius: 8, y: 3))
         .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous)
-            .strokeBorder(choisi || curseur ? Color.rrAccent : survol ? Color.rrAccent.opacity(0.55) : Color.rrTrait.opacity(0.7), lineWidth: curseur ? 3 : choisi || survol ? 2 : 1))
+            .strokeBorder(choisi || curseur ? Color.rrAccent : survol ? Color.rrDoux.opacity(0.5) : Color.rrTrait.opacity(0.7), lineWidth: curseur ? 3 : choisi || survol ? 2 : 1))
         .offset(y: survol && !grise ? -1.5 : 0)
         .animation(.spring(response: 0.25, dampingFraction: 0.8), value: survol)
         .opacity(grise ? 0.45 : 1)

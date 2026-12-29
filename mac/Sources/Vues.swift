@@ -268,7 +268,7 @@ struct Connexion: View {
                 (Text("Retro").foregroundColor(.white) + Text("Revente").foregroundColor(.rrAccent)).font(.system(size: 30, weight: .bold))
                 Text("Content de te revoir").font(.title3.weight(.semibold)).foregroundStyle(.white.opacity(0.8))
                 VStack(spacing: 10) {
-                    TextField("E-mail", text: $email).textContentType(.username)
+                    TextField(invite: "E-mail", text: $email).textContentType(.username)
                         #if os(iOS)
                         .keyboardType(.emailAddress).textInputAutocapitalization(.never).autocorrectionDisabled()
                         #endif
@@ -519,7 +519,7 @@ struct Avatar: View {
     let profil: Profil; let taille: CGFloat
     var body: some View {
         ZStack {
-            Circle().fill(Color.rrDoux.opacity(0.22))
+            Circle().fill(Color.rrDyn(0xDCD5F5, 0x40376B))
             if let i = image { Image(nsImage: i).resizable().scaledToFill() }
             else { Text(String(profil.nom.prefix(1)).uppercased()).font(.system(size: taille * 0.45, weight: .bold)).foregroundColor(.primary) }
         }
@@ -550,7 +550,7 @@ struct Vignette: View {
                 // L'icône suit la taille de la case : elle ne touche jamais les bords d'une miniature.
                 GeometryReader { g in
                     Image(systemName: Libelles.symboleCategorie(article.categorie)).font(.system(size: min(38, min(g.size.width, g.size.height) * 0.4), weight: .light))
-                        .foregroundStyle(Color.rrAccent).frame(width: g.size.width, height: g.size.height)
+                        .foregroundStyle(Color.rrDoux).frame(width: g.size.width, height: g.size.height)
                 }
             }
         }
@@ -885,7 +885,7 @@ struct Fiche: View {
                 .id(choisi).transition(.opacity)   // d'un onglet à l'autre : un fondu, rien ne glisse
             }
         }
-        .textFieldStyle(StyleChamp()).tint(Teinte.orange.vif)
+        .textFieldStyle(StyleChamp()).tint(Color.rrIcone)   // menus à l'encre : l'orange reste à l'action principale
         .frame(maxHeight: .infinity, alignment: .top)
     }
     @ViewBuilder private func contenu(_ o: Onglet, _ largeur: CGFloat, courbe: Bool, basse: Bool) -> some View {
@@ -904,7 +904,12 @@ struct Fiche: View {
         }
     }
     @ViewBuilder private func coteACote<A: View, B: View>(_ deux: Bool, @ViewBuilder _ a: () -> A, @ViewBuilder _ b: () -> B) -> some View {
-        if deux { HStack(alignment: .top, spacing: 12) { a().frame(maxWidth: .infinity); b().frame(maxWidth: .infinity) } }
+        if deux { HStack(alignment: .top, spacing: 12) {
+                // Le haut de la carte, et rien d'autre : un champ de texte y glissait son propre repère, et la carte descendait de 5 points.
+                a().frame(maxWidth: .infinity).alignmentGuide(.top) { _ in 0 }
+                b().frame(maxWidth: .infinity).alignmentGuide(.top) { _ in 0 }
+            }
+         }
         else { VStack(spacing: 12) { a(); b() } }
     }
     #endif
@@ -1336,11 +1341,11 @@ struct Fiche: View {
 
     private var blocArticle: some View {
             bloc("Article", "gamecontroller") {
-                champ("Titre") { TextField("Nom du jeu, de la console…", text: $article.titre).focused($champActif, equals: .titre) }
+                champ("Titre") { TextField(invite: "Nom du jeu, de la console…", text: $article.titre).focused($champActif, equals: .titre) }
                 RangeeAdaptee(espacement: nil, colonnes: 2) {
                     champ("Catégorie") { Picker("", selection: $article.categorie) { ForEach(Libelles.categories, id: \.0) { Text($0.1).tag($0.0) } }.labelsHidden() }
-                    champ(article.estObjet ? "Type" : "Plateforme") { TextField(article.categorie == "connectes" ? "Écouteurs sans fil…" : article.estObjet ? "Livre, figurine…" : "Nintendo 64…", text: $article.plateforme) }
-                    champ(article.categorie == "connectes" ? "Couleur" : "Région") { TextField(article.categorie == "connectes" ? "Blanc…" : "PAL EUR…", text: $article.region) }
+                    champ(article.estObjet ? "Type" : "Plateforme") { TextField(invite: article.categorie == "connectes" ? "Écouteurs sans fil…" : article.estObjet ? "Livre, figurine…" : "Nintendo 64…", text: $article.plateforme) }
+                    champ(article.categorie == "connectes" ? "Couleur" : "Région") { TextField(invite: article.categorie == "connectes" ? "Blanc…" : "PAL EUR…", text: $article.region) }
                 }
                 RangeeAdaptee(espacement: nil, colonnes: 2) {
                     champ("État") { Picker("", selection: $article.etat) { ForEach(Libelles.etats, id: \.0) { Text($0.1).tag($0.0) } }.labelsHidden() }
@@ -1352,9 +1357,9 @@ struct Fiche: View {
                         if !article.estLot {
                             champ("Rareté") {
                                 HStack(spacing: 8) {
-                                    if article.rangRarete >= 2 { BadgeRarete(article: article) }
-                                    else if article.rareteJeu == "commun" {
-                                        Text("Commun").font(.system(size: 11, weight: .bold)).foregroundStyle(Color.rrDoux)
+                                    if article.rangRarete >= 3 { BadgeRarete(article: article) }
+                                    else if article.rangRarete >= 1 {
+                                        Text(Libelles.rarete[article.rareteJeu] ?? "Commun").font(.system(size: 11, weight: .bold)).foregroundStyle(Color.rrDoux)
                                             .padding(.horizontal, 8).frame(height: 22).background(RoundedRectangle(cornerRadius: 7).fill(Color.rrTrait))
                                     }
                                     Text(article.rareteJeu.isEmpty ? "Établie par l'IA à l'enregistrement" : article.rangRarete >= 2 ? "" : "établie par l'IA").font(.caption).foregroundStyle(Color.rrDoux).lineLimit(1)
@@ -1561,7 +1566,7 @@ struct Fiche: View {
     /// « Déjà en ligne ? » : coller le lien d'une annonce publiée hors de l'app pour la relier à la fiche.
     private func boutonLier(_ p: Plateforme) -> some View {
         Button { lienSaisi = ""; aLier = p } label: { Label("Déjà en ligne ?", systemImage: "link").font(.caption.weight(.semibold)) }
-            .auClavier().buttonStyle(.borderless).foregroundStyle(Color.rrAccent)
+            .auClavier().buttonStyle(.borderless).foregroundStyle(Color.rrDoux)
             .help("Tu l'as déjà publiée sur \(p.nom) ? Colle son lien pour la relier à la fiche")
             .popover(isPresented: Binding(get: { aLier == p }, set: { if !$0 { aLier = nil } }), arrowEdge: .bottom) {
                 VStack(alignment: .leading, spacing: 10) {
@@ -1627,7 +1632,7 @@ struct Fiche: View {
                     Text(redaction ? LocalizedStringKey("L'IA **regarde chaque photo** et **rédige ton annonce**…")
                                    : "**Un seul texte** pour **Le Bon Coin** et **eBay** (sur eBay, la remise en main propre devient un **envoi suivi**).").explication()
                 }
-                champ("Titre de l'annonce") { TextField("Repris du titre si vide", text: $article.titreAnnonce) }
+                champ("Titre de l'annonce") { TextField(invite: "Repris du titre si vide", text: $article.titreAnnonce) }
                 champ("Texte de l'annonce") {
                     ZoneTexte(texte: $article.texteAnnonce, minimum: 80).focused($champActif, equals: .annonce).fondZone(champActif == .annonce)
                 }
@@ -1761,10 +1766,10 @@ struct Nouveau: View {
                 }
             } else {
                 Form {
-                    TextField("Titre", text: $article.titre)
+                    TextField(invite: "Titre", text: $article.titre)
                     Picker("Catégorie", selection: $article.categorie) { ForEach(Libelles.categories, id: \.0) { Text($0.1).tag($0.0) } }
-                    TextField(article.estObjet ? "Type" : "Plateforme", text: $article.plateforme)
-                    TextField(article.categorie == "connectes" ? "Couleur" : "Région", text: $article.region)
+                    TextField(invite: article.estObjet ? "Type" : "Plateforme", text: $article.plateforme)
+                    TextField(invite: article.categorie == "connectes" ? "Couleur" : "Région", text: $article.region)
                     Picker("État", selection: $article.etat) { ForEach(Libelles.etats, id: \.0) { Text($0.1).tag($0.0) } }
                     if !article.sansRarete {
                         Picker("Contenu", selection: $article.contenu) { ForEach(Libelles.contenus(pour: article.plateforme), id: \.0) { Text($0.1).tag($0.0) } }

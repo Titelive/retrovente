@@ -374,7 +374,7 @@ struct Bilan: View {
             GeometryReader { g in
                 ZStack(alignment: .leading) {
                     Capsule().fill(Teinte.orange.pastel)
-                    Capsule().fill(r >= 1 ? Color.rrDanger : r >= 0.8 ? Teinte.jaune.vif : Color.rrAccent)
+                    Capsule().fill(r >= 1 ? Color.rrDanger : r >= 0.8 ? Teinte.jaune.vif : Color.rrDoux)
                         .frame(width: r > 0 ? Swift.max(8, g.size.width * Swift.min(1, r)) : 0)
                 }
             }.frame(height: 8)
@@ -422,7 +422,7 @@ struct BlocCote: View {
                         Button("Prendre \(Libelles.prix(p)) comme prix") { article.prixDemande = p }.boutonVerre(principal: true)
                     }
                     Spacer()
-                    Text(c.date.isEmpty ? "" : "Estimée le \(c.date)").font(.caption).foregroundStyle(Color.rrDoux)
+                    Text(c.date.isEmpty ? "" : "Estimée le \(CarteEvolution.lisible(c.date))").font(.caption).foregroundStyle(Color.rrDoux)
                     bouton("Réestimer")
                 }
             } else {
@@ -434,7 +434,7 @@ struct BlocCote: View {
     private func releve(_ r: Cote.Releve) -> some View {
         Button { if let u = URL(string: r.url) { NSWorkspace.shared.open(u) } } label: {
             HStack {
-                Text(r.site).font(.caption.weight(.bold)).foregroundStyle(Color.rrAccent).frame(width: 90, alignment: .leading)
+                Text(r.site).font(.caption.weight(.bold)).foregroundStyle(Color.rrDoux).frame(width: 90, alignment: .leading)
                 Text(r.titre).font(.caption).lineLimit(1)
                 Spacer()
                 Text(Libelles.prix(r.prix)).font(.caption.weight(.semibold).monospacedDigit())
@@ -449,7 +449,7 @@ struct BlocCote: View {
     }
     private func valeur(_ nom: String, _ x: Double?, principal: Bool = false, texte: String? = nil) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(texte ?? Libelles.prix(x)).font(.system(size: principal ? 24 : 18, weight: .bold)).foregroundStyle(principal ? Color.rrAccent : .primary)
+            Text(texte ?? Libelles.prix(x)).font(.system(size: principal ? 24 : 18, weight: .bold)).foregroundStyle(Color.rrTexteFort)
             Text(nom).font(.caption).foregroundStyle(Color.rrDoux)
         }.frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -501,10 +501,10 @@ struct MonCompte: View {
                                         if !appli.profil.avatar.isEmpty { Button("Retirer") { Task { _ = await appli.modifierProfil(["avatar": ""]) } }.auClavier().buttonStyle(.link) }
                                     }
                                 }
-                                TextField("Pseudo", text: $pseudo).textFieldStyle(StyleChamp())
-                                TextField("Code postal et ville (ex. 54000 Nancy)", text: $adresse).textFieldStyle(StyleChamp())
+                                TextField(invite: "Pseudo", text: $pseudo).textFieldStyle(StyleChamp())
+                                TextField(invite: "Code postal et ville (ex. 54000 Nancy)", text: $adresse).textFieldStyle(StyleChamp())
                                     .help("Remplit l'adresse de tes annonces Le Bon Coin. Seule la ville est affichée aux acheteurs.")
-                                TextField("Ta page Le Bon Coin (facultatif)", text: $lbc).textFieldStyle(StyleChamp())
+                                TextField(invite: "Ta page Le Bon Coin (facultatif)", text: $lbc).textFieldStyle(StyleChamp())
                                 Button("Enregistrer le profil") {
                                     var c: [String: Any] = ["pseudo": pseudo, "lbc": lbc]
                                     if adresse != appli.profil.adresse { c["adresse"] = adresse }
@@ -545,7 +545,7 @@ struct MonCompte: View {
                                     Button("Renvoyer le lien") { Task { await appli.renvoyerVerification(); info = "Lien de confirmation renvoyé." } }.auClavier().buttonStyle(.link)
                                 }
                                 if !appli.profil.emailEnAttente.isEmpty { Text("**En attente de confirmation** : \(appli.profil.emailEnAttente)").font(.callout).foregroundStyle(Color.rrDoux) }
-                                TextField("Nouvelle adresse", text: $email).textFieldStyle(StyleChamp())
+                                TextField(invite: "Nouvelle adresse", text: $email).textFieldStyle(StyleChamp())
                                 SecureField("Mot de passe actuel", text: $mdpEmail).textFieldStyle(StyleChamp())
                                 Button("Changer d'adresse") { Task { if let m = await appli.changerEmail(email, motdepasse: mdpEmail) { info = m; email = ""; mdpEmail = "" } } }
                                     .boutonVerre().disabled(email.isEmpty || mdpEmail.isEmpty)

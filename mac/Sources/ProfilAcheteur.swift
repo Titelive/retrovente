@@ -61,8 +61,8 @@ struct AvatarAcheteur: View {
     /// Non lu : un anneau, car la photo recouvre le rond orange.
     var anneau = false
     var body: some View {
-        Circle().fill(vif ? AnyShapeStyle(Color.rrDegrade) : AnyShapeStyle(Color.rrAccent.opacity(0.16)))
-            .overlay(Text(initiale).font(.system(size: taille * 0.4, weight: .bold)).foregroundStyle(vif ? Color.white : Color.rrAccent))
+        Circle().fill(vif ? AnyShapeStyle(Color.rrDegrade) : AnyShapeStyle(Color.rrCreux))
+            .overlay(Text(initiale).font(.system(size: taille * 0.4, weight: .bold)).foregroundStyle(vif ? Color.white : Color.rrTexteFort))
             .overlay {
                 if let u = profil?.adresse {
                     AsyncImage(url: u) { phase in

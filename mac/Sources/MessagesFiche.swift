@@ -305,7 +305,7 @@ struct MessagesFiche: View {
                     Divider()
                     Button("Ouvrir la messagerie Le Bon Coin") { appli.fenetre?.allerSurLeSite(.messages) }
                 } label: { Image(systemName: "ellipsis.circle").font(.title3) }
-                .menuStyle(.borderlessButton).fixedSize().help("Relire, conversations masquées, offres écartées")
+                .menuStyle(.borderlessButton).tint(Color.rrIcone).fixedSize().help("Relire, conversations masquées, offres écartées")
             }
             .animation(.spring(response: 0.3, dampingFraction: 0.8), value: nonLus) }
             if m.etat == .connexion { connexion }
@@ -333,7 +333,6 @@ struct MessagesFiche: View {
         }
         .padding(Carte.marge).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .fondCarte()
-        .overlay(RoundedRectangle(cornerRadius: 20).strokeBorder(Color.rrAccent.opacity(nonLus > 0 ? 0.8 : 0), lineWidth: 2))
         .animation(sansMouvement ? nil : .spring(response: 0.35, dampingFraction: 0.85), value: m.ouverte)
     }
 
@@ -376,7 +375,7 @@ struct MessagesFiche: View {
                     .padding(.horizontal, 6).padding(.vertical, 2).background(Color.red.opacity(0.1), in: Capsule())
             }
             Spacer(minLength: 4)
-            Text(c.date).font(.caption2.weight(c.nonLu ? .bold : .medium)).foregroundStyle(c.nonLu ? Color.rrAccent : Color.rrDoux).lineLimit(1).fixedSize()
+            Text(c.date).font(.caption2.weight(c.nonLu ? .bold : .medium)).foregroundStyle(c.nonLu ? Color.rrTexteFort : Color.rrDoux).lineLimit(1).fixedSize()
         }
     }
 
@@ -446,7 +445,7 @@ struct MessagesFiche: View {
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { if let d = m.fil.affiches.last { p.scrollTo(d.id, anchor: .bottom) } }
                 }
             }
-            .background(LinearGradient(colors: [Color.rrAccent.opacity(0.05), .clear], startPoint: .top, endPoint: .bottom))
+            .background(Color.rrFond)
             if m.ouverteBloquee {
                 HStack(spacing: 10) {
                     Image(systemName: "nosign").font(.title3).foregroundStyle(.red)
@@ -473,7 +472,7 @@ struct MessagesFiche: View {
         return HStack(spacing: 12) {
             // Fenêtre basse : la liste est cachée, on dit combien d'acheteurs il y a et on y revient d'un clic.
             if basse && liste.count > 1 {
-                Button { m.fermerConversation() } label: { Label("\(liste.count) acheteurs", systemImage: "chevron.left").font(.callout.weight(.semibold)).foregroundStyle(Color.rrAccent).contentShape(Rectangle()) }
+                Button { m.fermerConversation() } label: { Label("\(liste.count) acheteurs", systemImage: "chevron.left").font(.callout.weight(.semibold)).foregroundStyle(Color.rrDoux).contentShape(Rectangle()) }
                     .auClavier().buttonStyle(.plain).fixedSize().help("Voir tous les acheteurs")
             }
             AvatarAcheteur(profil: m.profil(c), initiale: initiale(c), taille: 40, vif: true)
@@ -490,15 +489,15 @@ struct MessagesFiche: View {
             }
             Spacer()
             if let p = prix {
-                Text(p).font(.callout.weight(.bold).monospacedDigit()).foregroundStyle(.white)
-                    .padding(.horizontal, 10).padding(.vertical, 4).background(Color.rrAccent, in: Capsule())
+                Text(p).font(.callout.weight(.bold).monospacedDigit()).foregroundStyle(Color.rrTexteFort)
+                    .padding(.horizontal, 10).padding(.vertical, 4).background(Color.rrCreux, in: Capsule())
             }
             Menu {
                 Button("Masquer cette conversation") { m.masquer(c) }
                 Button("Bloquer cet utilisateur…", role: .destructive) { aBloquer = c }
                 Button("Supprimer…", role: .destructive) { aSupprimer = c }
             } label: { Image(systemName: "ellipsis.circle").font(.title3) }
-            .menuStyle(.borderlessButton).fixedSize()
+            .menuStyle(.borderlessButton).tint(Color.rrIcone).fixedSize()
             Button { m.fermerConversation() } label: { Image(systemName: "xmark.circle.fill").font(.title3).foregroundStyle(Color.rrDoux) }
                 .auClavier().buttonStyle(.plain).help("Replier la conversation")
         }
@@ -614,7 +613,7 @@ struct MessagesFiche: View {
             ForEach(m.reponses) { r in
                 bouton(r, 11) { choisie in
                     HStack(spacing: 8) {
-                        Text(r.titre.isEmpty ? "Réponse" : r.titre).font(.caption.weight(.bold)).foregroundStyle(choisie ? Color.white : Color.rrAccent).lineLimit(1).fixedSize()
+                        Text(r.titre.isEmpty ? "Réponse" : r.titre).font(.caption.weight(.bold)).foregroundStyle(choisie ? Color.white : Color.rrTexteFort).lineLimit(1).fixedSize()
                         Text(Messagerie.enGras(r.texte, nom: acheteurOuvert)).font(.caption).foregroundStyle(choisie ? Color.white : Color.rrDoux).lineLimit(1).truncationMode(.tail)
                         Spacer(minLength: 0)
                     }.padding(.horizontal, 10).frame(height: 28)
@@ -627,7 +626,7 @@ struct MessagesFiche: View {
                 ForEach(m.reponses) { r in
                     bouton(r, 14) { choisie in
                         VStack(alignment: .leading, spacing: 5) {
-                            Text(r.titre.isEmpty ? "Réponse" : r.titre).font(.caption.weight(.bold)).foregroundStyle(choisie ? Color.white : Color.rrAccent)
+                            Text(r.titre.isEmpty ? "Réponse" : r.titre).font(.caption.weight(.bold)).foregroundStyle(choisie ? Color.white : Color.rrTexteFort)
                             Text(Messagerie.enGras(r.texte, nom: acheteurOuvert)).font(.caption).foregroundStyle(choisie ? Color.white.opacity(0.92) : Color.rrDoux).lineLimit(4).multilineTextAlignment(.leading)
                         }.frame(width: 190, alignment: .leading).padding(10)
                     }.help("Placer cette réponse dans le message (tu peux la modifier)")
@@ -642,7 +641,7 @@ struct MessagesFiche: View {
         HStack(spacing: 6) {
             ForEach(m.reponses) { r in
                 bouton(r, 14) { choisie in
-                    Text(r.titre.isEmpty ? "Réponse" : r.titre).font(.caption.weight(.bold)).foregroundStyle(choisie ? Color.white : Color.rrAccent)
+                    Text(r.titre.isEmpty ? "Réponse" : r.titre).font(.caption.weight(.bold)).foregroundStyle(choisie ? Color.white : Color.rrTexteFort)
                         .lineLimit(1).minimumScaleFactor(0.8).fixedSize(horizontal: entiers, vertical: false)
                         .padding(.horizontal, entiers ? 10 : 8).frame(maxWidth: entiers ? nil : .infinity).frame(height: 28)
                 }.help(r.texte)
@@ -660,7 +659,7 @@ struct MessagesFiche: View {
                 if m.iaCharge { ProgressView().controlSize(.small) }
                 Spacer()
                 Button { Task { await m.proposer() } } label: { Label("Autres idées", systemImage: "arrow.triangle.2.circlepath") }
-                    .auClavier().buttonStyle(.borderless).foregroundStyle(Color.rrAccent).disabled(m.iaCharge)
+                    .auClavier().buttonStyle(.borderless).foregroundStyle(Color.rrDoux).disabled(m.iaCharge)
             }
             if !m.iaErreur.isEmpty { Text(m.iaErreur).font(.callout).foregroundStyle(Color.rrAlerte) }
             else if m.fil.dernierMoi && m.reponses.isEmpty && !m.iaCharge { Text("Tu as **répondu en dernier** : je te proposerai une réponse **dès que l'acheteur écrit**.").font(.callout).foregroundStyle(Color.rrDoux) }
@@ -668,7 +667,7 @@ struct MessagesFiche: View {
             if !m.reponses.isEmpty { propositions }
             HStack(spacing: 8) {
                 Image(systemName: "wand.and.stars").foregroundStyle(Color.rrIcone)
-                TextField("Ta consigne : « propose 40 € »", text: $consigne).textFieldStyle(.plain).focused($champ, equals: .consigne)
+                TextField(invite: "Ta consigne : « propose 40 € »", text: $consigne).textFieldStyle(.plain).focused($champ, equals: .consigne)
                     .onSubmit { let c = consigne; consigne = ""; Task { await m.proposer(c) } }
             }
             .padding(.horizontal, 12).padding(.vertical, 8)
