@@ -83,6 +83,8 @@ private struct Raccourcis: View {
         #endif
     }
     @ViewBuilder private var autres: some View {
+            Button { appli.achatOuvert = true } label: { raccourci("Je l'achète ou pas ?", "eurosign.circle") }
+                .boutonVerre().controlSize(.large).help("Colle le lien d'une annonce : la cote et le prix à ne pas dépasser")
             Button { appli.cartesOuvert = true } label: { raccourci("Plusieurs cartes Pokémon", "rectangle.stack") }
                 .boutonVerre().controlSize(.large).help("Une photo d'une page de classeur ou de cartes étalées")
             Button { appli.nouveauMode = "film"; appli.nouveauOuvert = true } label: { raccourci("Un film", "film") }

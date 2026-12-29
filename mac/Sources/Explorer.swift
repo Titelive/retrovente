@@ -133,6 +133,8 @@ struct AccueilExplorer: View {
                     Button { appli.nouveauMode = "main"; appli.nouveauOuvert = true } label: { Label("Saisir à la main", systemImage: "square.and.pencil") }
                 } label: { Image(systemName: "ellipsis").frame(height: 16).accessibilityLabel("Autres façons d'ajouter") }
                 .menuStyle(.button).menuIndicator(.hidden).buttonStyle(BoutonDiscret()).fixedSize().help("Cartes Pokémon, film ou saisie à la main")
+                Button { appli.achatOuvert = true } label: { Text("Je l'achète ou pas ?") }
+                    .boutonVerre().help("Colle le lien d'une annonce : la cote, le bénéfice probable et le prix à ne pas dépasser (⌘J)")
                 Button { appli.nouveauMode = ""; appli.nouveauOuvert = true } label: { Label("Ajouter en photo", systemImage: "camera") }
                     .boutonVerre(principal: true).keyboardShortcut("n").help("Une photo : l'annonce et le prix se remplissent tout seuls (⌘N)")
             }

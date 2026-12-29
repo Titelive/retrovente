@@ -1328,6 +1328,12 @@ function adresseVendeur(t) {
   }
   if (p === "/api/lot-cartes" && method === "POST") return ok({ ok: true, lot: ia.lotCartes(body().cartes) });
   if (p === "/api/ia/cote" && method === "POST") { iaAllowed(u, "cote", req); const ob = body().objet || {}, c = await ia.estimerCote(ob); if (c && c.rarete) { c.rarete = ia.rareteVraisemblable(c.rarete, { ...ob, cote: c }); if (!c.rarete) delete c.rarete; } bump(u.id, "cote"); return ok({ ok: true, cote: c }); }
+  // « Je l'achète ou pas ? » : ce que vend l'annonce d'un autre. La cote de chaque article passe ensuite par /api/ia/cote.
+  // Réservé aux formules payantes : l'essai gratuit porte sur un article à vendre, il ne doit pas partir ici.
+  if (p === "/api/ia/achat" && method === "POST") {
+    if (rights(u).id === "gratuit") fail(402, "Vérifier un achat est inclus dans les formules payantes.", { ia: true });
+    iaAllowed(u, "achat", req); const o = await ia.lireAnnonceAchat(body()); bump(u.id, "identifier"); return ok({ ok: true, ...o });
+  }
   if (p === "/api/ia/dialoguer" && method === "POST") {
     iaAllowed(u, "dialogue", req);
     const b = body(); const out = await ia.dialoguer(b.messages, b.fiche || {}); bump(u.id, "dialogue"); return ok({ ok: true, ...out });

@@ -1103,3 +1103,26 @@ test("historique du prix demandé : création, fiche modifiée, relevé de l'ann
   await call("POST", "/api/stats", { site: "lbc", annonces: [{ id: "2874599991", vues: 6, favoris: 1, prix: 175 }] }, c);
   assert.deepEqual((await lire(a.id)).histPrix, [{ j: "2026-11-01", p: 185 }, { j: auj, p: 175 }]);
 });
+
+test("je l'achète ou pas : l'annonce devient des articles à coter, réservé aux formules payantes", async () => {
+  const g = await compte("achat-gratuit@exemple.fr"), c = await compte("achat@exemple.fr", true);
+  assert.equal((await call("POST", "/api/ia/achat", { titre: "Super Mario 64" }, g)).status, 402);
+  // le refus n'a pas entamé l'essai gratuit
+  assert.equal((await call("GET", "/api/moi", null, g)).json.ia, "dispo");
+  assert.equal((await call("POST", "/api/ia/achat", { titre: " " }, c)).status, 422);
+  const r = await call("POST", "/api/ia/achat", { titre: "Super Mario 64", texte: "Avec boîte" }, c);
+  assert.equal(r.status, 200); assert.equal(r.json.articles.length, 1); assert.equal(r.json.autres, 0);
+  const cote = (await call("POST", "/api/ia/cote", { objet: r.json.articles[0] }, c)).json.cote;
+  assert.ok(cote.probable > 0, "le prix de vente probable sert au calcul du bénéfice");
+  assert.equal((await call("POST", "/api/ia/achat", { titre: "Lot N64" }, c)).json.articles.length, 2);
+});
+
+test("achat : ce que rend l'IA est borné", async () => {
+  const { articlesAchat, MAX_ACHAT } = await import("../server/ia.mjs");
+  const r = articlesAchat({ articles: [{ titre: "Zelda", categorie: "pirate", etat: "génial", origine: "x" }, { titre: "" }, null, ...Array.from({ length: 8 }, (_, i) => ({ titre: "Jeu " + i, categorie: "jeux", contenu: "seul", origine: "hs" }))], autres: "3", alertes: ["a", "", "b", "c", "d"] });
+  assert.equal(r.articles.length, MAX_ACHAT); assert.equal(r.autres, 3 + 9 - MAX_ACHAT);
+  assert.deepEqual([r.articles[0].categorie, r.articles[0].etat, r.articles[0].origine], ["autres", "", ""]);
+  assert.equal(r.articles[1].etat, "pieces", "en panne : coté pour pièces");
+  assert.deepEqual(r.alertes, ["a", "b", "c"]);
+  assert.deepEqual(articlesAchat(null), { articles: [], autres: 0, alertes: [] });
+});

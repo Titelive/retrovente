@@ -101,6 +101,10 @@ D'où viennent les chiffres : de « Mes annonces » sur Le Bon Coin et de Seller
 - La lecture (`extension/stats.js`, le même code pour l'app et l'extension) réunit le texte affiché sur chaque annonce (« 128 vues », icône œil ou cœur suivie d'un nombre, colonnes « Vues » et « Observateurs » d'eBay) et les réponses JSON que la page reçoit déjà (`extension/stats-page.js`, aucune requête en plus).
 - Le serveur (`POST /api/stats` avec la session, `POST /api/extension/stats` avec la clé) range les chiffres dans la fiche dont le lien d'annonce a le même numéro (`stats.lbc`, `stats.ebay`, avec une valeur par jour sur 30 jours). Un relevé ne change pas la date de modification de la fiche, et les chiffres partent avec le lien si celui-ci change. Le site relit les chiffres toutes les 10 minutes.
 
+## Je l'achète ou pas ?
+
+App Mac et iPhone (⌘J) : on colle le lien d'une annonce Le Bon Coin ou eBay, ou on écrit le nom d'un jeu vu en brocante. L'app lit l'annonce dans une page cachée (`mac/Sources/LecteurAnnonce.swift`), `POST /api/ia/achat` en fait une liste de 6 articles au plus, et chaque article est coté par `/api/ia/cote`, tous en même temps. Le calcul (`mac/Sources/ReglesAchat.swift`, essai : `test/achat.swift`) donne le prix de vente probable, le bénéfice et le prix à ne pas dépasser, d'après le bénéfice visé (30 % du prix de revente au départ, 5 € au moins). « Je l'ai acheté » crée les fiches avec leur part du prix d'achat ; rien n'est publié ni envoyé au vendeur. Une reproduction n'est jamais comparée à la cote de l'original.
+
 ## Suivi des colis
 
 Sur la fiche d'une vente envoyée (onglet Suivi), on note le transporteur (Colissimo, Mondial Relay, Relais Colis, Chronopost / Shop2Shop, Lettre suivie, DPD, UPS, GLS) et le numéro de suivi : le transporteur est deviné d'après le numéro, l'article passe en « Envoyé », un bouton ouvre la page de suivi du transporteur et un autre copie un message prêt à coller dans la conversation Le Bon Coin. « Colis livré » se coche à la main ; la date s'affiche aussi sur la carte dans Mes articles. Le colis d'un lot vaut pour tous ses articles.
