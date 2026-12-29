@@ -106,6 +106,12 @@ final class ReleveStats: NSObject, ObservableObject, WKNavigationDelegate {
         suivant()
     }
 
+    /// « Mes annonces » du Bon Coin seulement, tout de suite : une annonce qu'on vient de supprimer y est-elle encore ?
+    func releverLbc() {
+        guard ProcessInfo.processInfo.environment["RR_DEMO"] == nil, enCours != "lbc", !file.contains("lbc") else { return }
+        file.insert("lbc", at: 0); suivant()
+    }
+
     private func suivant() {
         guard enCours == nil, !file.isEmpty else { return }
         let s = file.removeFirst()
