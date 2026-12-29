@@ -472,7 +472,7 @@ struct MonCompte: View {
     @State private var confirmerSuppression = false
     @AppStorage("retirerDePhotos") private var retirerDePhotos = true
     /// Le compte est rangé en quatre onglets courts, au lieu d'une longue page.
-    @State private var onglet = "profil"
+    @State private var onglet = ProcessInfo.processInfo.environment["RR_DEMO_ONGLET"] ?? "profil"   // démo : onglet à photographier
 
     var body: some View {
         VStack(spacing: 0) {
@@ -518,8 +518,9 @@ struct MonCompte: View {
                             formule
                         }
                     } else if onglet == "vendeur" {
+                        // Côte à côte et en premier : tous les réglages se voient sans défiler.
+                        RangeeAdaptee(alignement: .top) { ReglagesBaisse(); ReglagesOffres() }
                         ProfilVendeur(appli: appli, info: $info)
-                        ReglagesOffres()
                     } else if onglet == "liens" {
                         carte("Le Bon Coin", "bolt.fill") {
                             let branche = !(Stockage.partage.texte("cle") ?? "").isEmpty
@@ -653,7 +654,7 @@ struct ProfilVendeur: View {
             }
             VStack(alignment: .leading, spacing: 6) {
                 Text("**Autre chose que l'IA doit savoir ?** (facultatif)").font(.subheadline)
-                TextField("ex. Pas d'envoi le dimanche, rendez-vous possible à la gare de Metz", text: $note, axis: .vertical)
+                TextField("Autre chose à savoir", text: $note, prompt: Text("ex. Pas d'envoi le dimanche, rendez-vous possible à la gare de Metz").foregroundColor(.rrDoux), axis: .vertical)
                     .lineLimit(2...4).textFieldStyle(StyleChamp())
             }
             Button("Enregistrer mon profil") {

@@ -114,7 +114,9 @@ extension Fenetre {
     func reessayerCoulisses() {
         // « Publier » a déjà été cliqué : recommencer ferait un doublon, deposerEnCoulisses demande d'abord confirmation.
         if let d = modele.depot, let a = modele.parId(d.id) { modele.depot = nil; deposerEnCoulisses(a) }
-        else if let g = modele.gestion, let a = modele.parId(g.id) { modele.gestion = nil; g.action == .modifier ? modifierEnCoulisses(a) : supprimerEnCoulisses(a) }
+        else if let g = modele.gestion, let a = modele.parId(g.id) {
+            if let r = modele.relance { reprendreRelance(r, a); return }
+            modele.gestion = nil; g.action == .modifier ? modifierEnCoulisses(a) : supprimerEnCoulisses(a) }
     }
 
     /// Signal du panneau (alerte « À toi ») pendant un dépôt en coulisses. Vrai s'il a été pris en charge.

@@ -198,9 +198,7 @@ struct ReglagesOffres: View {
                 Text("**Réponse automatique** et **refus de l'offre** quand elle est trop basse ou que l'article est en **prix non négociable**, et conversation **rangée à part** dans la fiche de l'article.")
             }.toggleStyle(InterrupteurCouleur())
             if actif {
-                Stepper(value: $seuil, in: 1...50) {
-                    Text("Offre trop basse : plus de **\(seuil) %** sous le prix affiché")
-                }
+                LigneReglage(titre: "**Trop basse** : écart avec le prix affiché", unite: "%", valeur: $seuil, bornes: 1...50)
                 Text("Elles restent sur Le Bon Coin, et dans la **fiche de l'article** (« Offres écartées »).").font(.callout).foregroundStyle(Color.rrDoux)
             }
         }
