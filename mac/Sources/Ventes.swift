@@ -76,7 +76,7 @@ extension Appli {
     }
     /// Fil ouvert : le dernier message automatique (« Vendu ! », « Offre acceptée »…) fait foi.
     /// Si l'encadré de l'annonce dit « Article vendu », la vente est conclue, même si le message « Vendu ! » est passé.
-    func signauxFil(_ f: FilLbc, titre: String = "") {
+    func signauxFil(_ f: FilLbc, titre: String = "", recent: Bool = true) {
         guard !f.cle.isEmpty else { return }
         // L'encadré ne nomme pas toujours l'article une fois vendu : le titre de la liste prend alors le relais.
         let annonce = f.annonce.joined(separator: " ") + " " + titre
@@ -84,7 +84,7 @@ extension Appli {
         let signalDe: (MessageLbc) -> SignalVente? = { Appli.signal($0.titreAuto) ?? (Appli.estSuivi($0.texte) ? (Appli.estRappelEnvoi($0.texte) ? .vendu : .envoye) : nil) }
         let m = f.messages.last(where: { $0.genre == .auto && signalDe($0) != nil })
         let s = m.flatMap(signalDe)
-        if s == .envoye { return traiterSignal(cle: f.cle, texteAnnonce: annonce, message: "Commande envoyée") }
+        if s == .envoye { return traiterSignal(cle: f.cle, texteAnnonce: annonce, message: "Commande envoyée", recent: recent) }
         if Appli.venduDansEncadre(f), s != .livre {
             // le montant de la vente : « crédité de 80,00 € », sinon le prix de l'encadré
             let credit = f.messages.last { $0.genre == .auto && Appli.signal($0.texte) == .vendu && $0.texte.contains("€") }

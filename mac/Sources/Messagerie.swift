@@ -302,7 +302,8 @@ final class Messagerie: NSObject, ObservableObject, WKNavigationDelegate {
                     MessageLbc(id: k, cote: m.cote, texte: m.texte, meta: m.meta, genre: m.genre)
                 }
             }
-            fenetre?.modele.signauxFil(n, titre: conversations.first(where: { $0.cle == ouverte }).flatMap { FilLbc.memeAcheteur(n, $0) ? $0.nom : nil } ?? "")
+            let lue = conversations.first(where: { $0.cle == ouverte })
+            fenetre?.modele.signauxFil(n, titre: lue.map { FilLbc.memeAcheteur(n, $0) ? $0.nom : "" } ?? "", recent: lue?.recent ?? true)
             if n.cle == fil.cle, let c = conversations.first(where: { $0.cle == ouverte }) { retenirProfil(n, c) }
             if n.cle == fil.cle, n != fil, !(vide(n) && !vide(fil)) {
                 let nouveau = n.messages.count != fil.messages.count
@@ -378,7 +379,7 @@ final class Messagerie: NSObject, ObservableObject, WKNavigationDelegate {
     }
 
     // La liste ne montre que le dernier message : si l'acheteur a répondu après « Commande envoyée ! », l'envoi ne s'y voit
-    // plus. Le fil de chaque vente pas encore envoyée est donc relu en coulisses, un à la fois, une fois par dernier message.
+    // plus. Le fil de chaque article pas encore envoyé est donc relu en coulisses, un à la fois, une fois par dernier message.
     private var relus: [String: String] = UserDefaults.standard.dictionary(forKey: "filsVentesRelus") as? [String: String] ?? [:] {
         didSet { UserDefaults.standard.set(relus, forKey: "filsVentesRelus") }
     }
@@ -388,8 +389,10 @@ final class Messagerie: NSObject, ObservableObject, WKNavigationDelegate {
         guard !relectureEnCours, ouverte == nil, !autoEnCours, let mo = fenetre?.modele, mo.etat == .connecte,
               // Un message non lu n'est pas ouvert ici : Le Bon Coin le marquerait comme lu.
               let c = conversations.first(where: { c in
+                  // Encore En vente : la vente a pu passer inaperçue. Seulement un échange récent, car une vieille conversation
+                  // peut parler d'un autre exemplaire, vendu depuis longtemps.
                   !c.nonLu && relus[c.cle] != signature(c) && echecsRelecture[c.cle, default: 0] < 3
-                      && ["reserve", "vendu"].contains(rattachees[c.cle].flatMap { mo.parId($0) }?.statut ?? "")
+                      && (["reserve", "vendu"] + (c.recent ? ["en_vente"] : [])).contains(rattachees[c.cle].flatMap { mo.parId($0) }?.statut ?? "")
               }) else { return }
         relectureEnCours = true
         Task {
@@ -398,7 +401,7 @@ final class Messagerie: NSObject, ObservableObject, WKNavigationDelegate {
             // Conversation ouverte entre-temps par la personne : la page a pu changer, on recommencera.
             guard ouverte == nil, !autoEnCours else { return }
             guard let f = f, !f.messages.isEmpty, FilLbc.memeAcheteur(f, c) else { echecsRelecture[c.cle, default: 0] += 1; return }
-            mo.signauxFil(f, titre: c.nom)
+            mo.signauxFil(f, titre: c.nom, recent: c.recent)
             if relus.count > 300 { let la = Set(conversations.map(\.cle)); relus = relus.filter { la.contains($0.key) } }
             relus[c.cle] = signature(c)
         }
@@ -497,7 +500,7 @@ final class Messagerie: NSObject, ObservableObject, WKNavigationDelegate {
             var sansAlerte = ConversationLbc.deMoi(c.apercu) || ConversationLbc.autoLbc(c.apercu)
             if !sansAlerte, let f = await lireFilEnFond(c) {
                 // « Top merci ! » écrit après « Commande envoyée ! » : le statut se lit dans le fil, pas dans l'aperçu.
-                if FilLbc.memeAcheteur(f, c) { fenetre?.modele.signauxFil(f, titre: c.nom) }
+                if FilLbc.memeAcheteur(f, c) { fenetre?.modele.signauxFil(f, titre: c.nom, recent: c.recent) }
                 sansAlerte = f.dernierMoi || f.dernierAutoSansOffre
             }
             if sansAlerte {

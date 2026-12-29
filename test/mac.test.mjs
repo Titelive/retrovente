@@ -131,6 +131,6 @@ test("envoi suivi d'un message de l'acheteur : le fil des ventes est relu en cou
   const r = m.slice(m.indexOf("private func relireVente("), m.indexOf("/// Le dernier clic gagne"));
   assert.match(r, /!c\.nonLu/, "un message non lu n'est jamais ouvert en coulisses");
   assert.match(r, /memeAcheteur\(f, c\)/, "le fil doit être celui de la conversation demandée");
-  assert.match(r, /"reserve", "vendu"/);
+  assert.match(r, /"reserve", "vendu"\] \+ \(c\.recent \? \["en_vente"\]/, "un article resté En vente est relu aussi, si l'échange est récent");
   assert.match(v, /s == \.envoye \? \["en_vente", "reserve", "vendu"\]/, "un article déjà Vendu passe en Envoyé");
 });
