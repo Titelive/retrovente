@@ -219,7 +219,7 @@ private struct CourbeEvolution: View {
                             FormeCourbe(v: v, remplie: true)
                                 .fill(LinearGradient(colors: [t.couleur.opacity(0.24), t.couleur.opacity(0.02)], startPoint: .top, endPoint: .bottom))
                         }
-                        FormeCourbe(v: v).stroke(t.couleur, style: StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round))
+                        FormeCourbe(v: v, escalier: t.forme.escalier).stroke(t.couleur, style: StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round))
                     }
                     .frame(width: w, height: hauteur).offset(y: haut)
                 }
@@ -254,6 +254,12 @@ private struct LectureCourbe: View {
     private var etendue: ClosedRange<Double> {
         let a = donnees.traces.map(\.forme.debut).min() ?? 0, z = donnees.traces.map(\.forme.fin).max() ?? 1
         return a...max(a, z)
+    }
+    /// Hors de ses relevés (à une demi-journée près), une courbe n'a ni point ni valeur : rien n'est inventé.
+    private func releve(_ t: TraceEvolution) -> Bool {
+        guard let u = x else { return true }
+        let marge = 43200 / fin.timeIntervalSince(debut)
+        return u >= t.forme.debut - marge && u <= t.forme.fin + marge
     }
     private func pose(_ t: TraceEvolution) -> CGPoint {
         let u = min(max(x ?? t.forme.fin, t.forme.debut), t.forme.fin)
@@ -294,7 +300,7 @@ private struct LectureCourbe: View {
                 Circle().fill(t.couleur).frame(width: 11, height: 11)
                     .overlay(Circle().stroke(Color.rrCarte, lineWidth: 2.5))
                     .shadow(color: Color.rrOmbre.opacity(0.18), radius: 3, y: 1)
-                    .position(pose(t))
+                    .position(pose(t)).opacity(releve(t) ? 1 : 0)
             }
             Rectangle().fill(.clear).contentShape(Rectangle()).frame(width: largeur + 12, height: CarteEvolution.bandeau + hauteur + 8)
                 #if os(macOS)
@@ -318,7 +324,7 @@ private struct LectureCourbe: View {
     private func bulle(_ d: Date) -> some View {
         HStack(spacing: 6) {
             Text(CarteEvolution.jour(d)).foregroundStyle(Color.rrDoux)
-            ForEach(donnees.traces) { t in
+            ForEach(donnees.traces.filter(releve)) { t in
                 if donnees.traces.count > 1 { Circle().fill(t.couleur).frame(width: 7, height: 7) }
                 Text(texte(t, d)).fontWeight(.heavy).foregroundStyle(Color.rrTexteFort)
             }
@@ -369,6 +375,7 @@ private struct FormeCourbe: Shape {
     /// Début et fin (de 0 à 1), puis les hauteurs régulièrement espacées.
     var v: VecteurCourbe
     var remplie = false
+    var escalier = false      // un prix change d'un trait vertical
     var animatableData: VecteurCourbe { get { v } set { v = newValue } }
     func path(in r: CGRect) -> Path {
         var p = Path()
@@ -378,7 +385,10 @@ private struct FormeCourbe: Shape {
             CGPoint(x: r.minX + r.width * CGFloat(a + (z - a) * Double(i) / Double(n - 1)), y: r.maxY - r.height * CGFloat(v.t[i + 2]))
         }
         p.move(to: point(0))
-        for i in 1..<n { p.addLine(to: point(i)) }
+        for i in 1..<n {
+            if escalier { p.addLine(to: CGPoint(x: point(i).x, y: point(i - 1).y)) }
+            p.addLine(to: point(i))
+        }
         if remplie {
             p.addLine(to: CGPoint(x: point(n - 1).x, y: r.maxY)); p.addLine(to: CGPoint(x: point(0).x, y: r.maxY)); p.closeSubpath()
         }
