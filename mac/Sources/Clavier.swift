@@ -44,7 +44,11 @@ final class Clavier {
         guard e.window === fenetre.fenetre, fenetre.fenetre.attachedSheet == nil, fenetre.visible == .appli,
               m.etat == .connecte, m.visionneuse == nil else { return false }
         if e.keyCode == 48, mod.subtracting(.shift).isEmpty { parTab = true; return false }
-        if fenetre.fenetre.firstResponder is NSText { return false }
+        if fenetre.fenetre.firstResponder is NSText {
+            // Échap dans un champ de la fiche : on quitte le champ, un second Échap quitte la fiche.
+            guard e.keyCode == 53, mod.isEmpty, m.selection != nil, m.alertes.isEmpty else { return false }
+            fenetre.fenetre.makeFirstResponder(nil); return true
+        }
         if e.characters == "?", mod.subtracting(.shift).isEmpty { basculerPanneau(); return true }
         guard mod.isEmpty else { return false }
         switch e.keyCode {
@@ -292,9 +296,18 @@ final class EtatPanneau: ObservableObject {
         actions = l; lancer = f; texte = ""; choisie = l.first(where: \.possible)?.id
     }
     var visibles: [Action] {
-        func plat(_ s: String) -> String { s.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: nil) }
-        let mots = plat(texte).split(separator: " ")
-        return actions.filter { a in let t = plat(a.groupe + " " + a.titre); return mots.allSatisfy { t.contains($0) } }
+        func mots(_ s: String) -> [String] {
+            s.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: nil).components(separatedBy: CharacterSet.alphanumerics.inverted).filter { !$0.isEmpty }
+        }
+        let cherches = mots(texte)
+        guard !cherches.isEmpty else { return actions }
+        // Le début d'un mot d'abord : « tro » trouve Trophées, pas « RetroRevente » ; sinon, n'importe où dans le titre.
+        let debut = actions.filter { a in
+            let t = mots((a.groupe == "RetroRevente" ? "" : a.groupe + " ") + a.titre)
+            return cherches.allSatisfy { c in t.contains { $0.hasPrefix(c) } }
+        }
+        guard debut.isEmpty else { return debut }
+        return actions.filter { a in let t = mots(a.titre).joined(separator: " "); return cherches.allSatisfy { t.contains($0) } }
     }
     func deplacer(_ d: Int) {
         let l = visibles.filter(\.possible)

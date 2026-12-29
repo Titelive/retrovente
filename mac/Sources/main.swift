@@ -244,9 +244,11 @@ enum Menus {
     }
 }
 
-// La touche Tab passe par tous les boutons et menus de l'app (pas seulement les champs), quel que soit le réglage de macOS.
-if UserDefaults.standard.integer(forKey: "AppleKeyboardUIMode") & 2 == 0 { UserDefaults.standard.set(2, forKey: "AppleKeyboardUIMode") }
-let app = NSApplication.shared
+/// La touche Tab passe par tous les boutons et menus de l'app (pas seulement les champs), quel que soit le réglage de macOS.
+@objc(ApplicationRetroRevente) final class ApplicationRetroRevente: NSApplication {
+    override var isFullKeyboardAccessEnabled: Bool { true }
+}
+let app = ApplicationRetroRevente.shared
 let delegue = MainActor.assumeIsolated { Delegue() }
 app.delegate = delegue
 app.setActivationPolicy(.regular)
