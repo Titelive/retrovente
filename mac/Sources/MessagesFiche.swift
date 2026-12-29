@@ -471,6 +471,11 @@ struct MessagesFiche: View {
         let nom = acheteurOuvert.isEmpty ? "Conversation" : acheteurOuvert
         let prix = m.fil.annonce.first { $0.range(of: #"\d\s?€"#, options: .regularExpression) != nil }
         return HStack(spacing: 12) {
+            // Fenêtre basse : la liste est cachée, on dit combien d'acheteurs il y a et on y revient d'un clic.
+            if basse && liste.count > 1 {
+                Button { m.fermerConversation() } label: { Label("\(liste.count) acheteurs", systemImage: "chevron.left").font(.callout.weight(.semibold)).foregroundStyle(Color.rrAccent).contentShape(Rectangle()) }
+                    .auClavier().buttonStyle(.plain).fixedSize().help("Voir tous les acheteurs")
+            }
             AvatarAcheteur(profil: m.profil(c), initiale: initiale(c), taille: 40, vif: true)
             VStack(alignment: .leading, spacing: 1) {
                 // Note à côté du pseudo, ou dessous quand la colonne est étroite.

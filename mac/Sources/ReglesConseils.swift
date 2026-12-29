@@ -45,7 +45,7 @@ enum ReglesConseils {
         return max(1, (x / pas).rounded() * pas)
     }
     static func euros(_ x: Double) -> String {
-        x == x.rounded() ? "\(Int(x)) €" : String(format: "%.2f", x).replacingOccurrences(of: ".", with: ",") + " €"
+        x == x.rounded() ? "\(Int(x))\u{00A0}€" : String(format: "%.2f", x).replacingOccurrences(of: ".", with: ",") + "\u{00A0}€"
     }
     private static func pl(_ n: Int, _ mot: String) -> String { "\(n) \(mot)\(n > 1 ? "s" : "")" }
     private static func duree(_ j: Int) -> String { j >= 60 ? "\(j / 30) mois" : pl(j, "jour") }
