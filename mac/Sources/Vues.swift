@@ -443,7 +443,7 @@ struct Accueil: View {
                 }
             }
             .font(.system(size: 13.5, weight: actif ? .semibold : .medium))
-            .foregroundStyle(actif ? Color.white : Color.primary)
+            .foregroundStyle(actif ? Color.white : Color.rrTexteFort)
             .padding(.horizontal, 9).padding(.vertical, 6)
             .background { if actif { RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color.rrAccentFond) } }
             .contentShape(Rectangle())
@@ -523,7 +523,7 @@ struct Avatar: View {
         ZStack {
             Circle().fill(Color.rrDyn(0xDCD5F5, 0x40376B))
             if let i = image { Image(nsImage: i).resizable().scaledToFill() }
-            else { Text(String(profil.nom.prefix(1)).uppercased()).font(.system(size: taille * 0.45, weight: .bold)).foregroundColor(.primary) }
+            else { Text(String(profil.nom.prefix(1)).uppercased()).font(.system(size: taille * 0.45, weight: .bold)).foregroundColor(.rrTexteFort) }
         }
         .frame(width: taille, height: taille).clipShape(Circle())
         .overlay(Circle().stroke(Color.rrTrait, lineWidth: 1))
@@ -880,7 +880,7 @@ struct Fiche: View {
             Menu {
                 if article.estLot {
                     Button { Task { await refaireAnnonceLot() } } label: { Label("Refaire l'annonce du lot", systemImage: "sparkles") }.disabled(enCours)
-                    Divider()
+                    Divider().overlay(Color.rrTrait)
                 }
                 Button(role: .destructive) { confirmer = true } label: { Label("Supprimer l'article…", systemImage: "trash") }
             } label: { Image(systemName: "ellipsis.circle").font(.system(size: 18, weight: .semibold)) }
@@ -1183,7 +1183,7 @@ struct Fiche: View {
                                 Button("Mettre en premier") { deplacer(p, vers: 0) }.disabled(i == 0)
                                 Button("Déplacer à gauche") { deplacer(p, vers: i - 1) }.disabled(i == 0)
                                 Button("Déplacer à droite") { deplacer(p, vers: i + 1) }.disabled(i >= article.photos.count - 1)
-                                Divider()
+                                Divider().overlay(Color.rrTrait)
                                 Button("Retirer la photo", role: .destructive) { Task { await appli.retirerPhoto(article, p); recharger() } }
                             }
                     }
@@ -1265,7 +1265,7 @@ struct Fiche: View {
                 Button { executer(.photosApp) } label: { Label("Ajouter depuis Photos", systemImage: "photo.badge.plus") }
                 Button { executer(.photosFichier) } label: { Label("Ajouter depuis un dossier", systemImage: "folder") }
                 if p != nil {
-                    Divider()
+                    Divider().overlay(Color.rrTrait)
                     if article.photos.count > 1 {
                         Button { executer(.retoucherTout) } label: { Label("Retoucher les \(article.photos.count) photos", systemImage: "sparkles.rectangle.stack") }.disabled(appli.retoucheTout != nil)
                     }
@@ -1277,7 +1277,7 @@ struct Fiche: View {
                     }
                     Button { executer(.pivoter) } label: { Label("Pivoter", systemImage: "rotate.right") }
                     Button { executer(.exporter) } label: { Label("Exporter les photos", systemImage: "square.and.arrow.down") }
-                    Divider()
+                    Divider().overlay(Color.rrTrait)
                     Button(role: .destructive) { executer(.retirerPhoto) } label: { Label("Retirer cette photo", systemImage: "trash") }
                 }
             } label: { Image(systemName: "ellipsis.circle").font(.system(size: 18, weight: .semibold)) }
@@ -1538,7 +1538,7 @@ struct Fiche: View {
             Button { appli.fenetre?.voirAnnonce(article) } label: { Label("Voir l'annonce", systemImage: "eye") }
             Button { Task { await mettreAJour() } } label: { Label("Mettre à jour l'annonce", systemImage: "arrow.triangle.2.circlepath") }
             Button("🚀 Supprimer et remettre en ligne moins cher…") { proposerRelance() }.disabled(!peutRelancer)
-            Divider()
+            Divider().overlay(Color.rrTrait)
             Button { Task { await oublierLien() } } label: { Label("Oublier le lien", systemImage: "link.badge.plus") }
             Button(role: .destructive) { retirer = true } label: { Label("Supprimer du Bon Coin…", systemImage: "trash") }
         } label: { Image(systemName: "ellipsis.circle").font(.system(size: 16, weight: .semibold)) }
@@ -1579,7 +1579,7 @@ struct Fiche: View {
     private var menuEbay: some View {
         Menu {
             Button { if let u = URL(string: article.annonceEbay) { NSWorkspace.shared.open(u) } } label: { Label("Voir l'annonce", systemImage: "eye") }
-            Divider()
+            Divider().overlay(Color.rrTrait)
             Button { Task { await lier(.ebay, "") } } label: { Label("Oublier le lien", systemImage: "link.badge.plus") }
         } label: { Image(systemName: "ellipsis.circle").font(.system(size: 16, weight: .semibold)) }
         .menuStyle(.button).menuIndicator(.hidden).buttonStyle(.borderless).foregroundStyle(Color.rrIcone).tint(Color.rrIcone).fixedSize()
@@ -1771,7 +1771,7 @@ struct Nouveau: View {
             }
             if etape < 2 {
                 ZStack {
-                    RoundedRectangle(cornerRadius: 26).strokeBorder(style: StrokeStyle(lineWidth: 2, dash: [8, 6])).foregroundStyle(cible ? Color.rrAccent : Color.rrDoux.opacity(0.4))
+                    RoundedRectangle(cornerRadius: 26).strokeBorder(style: StrokeStyle(lineWidth: 2, dash: [8, 6])).foregroundStyle(cible ? Color.rrAccent : Color.rrPrune.opacity(0.5))
                     if let i = image { Image(nsImage: i).resizable().scaledToFit().clipShape(RoundedRectangle(cornerRadius: 18)).padding(14) }
                     else {
                         VStack(spacing: 12) {
@@ -1978,7 +1978,7 @@ struct ParcoursStatut: View {
                         .foregroundStyle(actuel || fait ? Color.white : Color.rrDoux)
                 }
                 .frame(width: taille, height: taille)
-                Text(Libelles.statut(e)).font((petit ? Font.caption2 : Font.caption).weight(actuel ? .heavy : .semibold)).foregroundStyle(actuel ? Color.primary : Color.rrDoux).fixedSize()
+                Text(Libelles.statut(e)).font((petit ? Font.caption2 : Font.caption).weight(actuel ? .heavy : .semibold)).foregroundStyle(actuel ? Color.rrTexteFort : Color.rrDoux).fixedSize()
             }.contentShape(Rectangle())
         }.auClavier().buttonStyle(.plain).help(Libelles.aideStatut(e))
     }
