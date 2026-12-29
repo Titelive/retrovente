@@ -570,6 +570,8 @@ struct Fiche: View {
     @State private var ajoutEnCours = 0
     @State private var cibleGalerie = false
     @State private var redaction = false
+    @State private var saisiePrix = false      // on tape le prix : l'annonce suit une fois le champ quitté
+    @State private var prixTexte: Double?      // prix cité par le texte de l'annonce
     @State private var clavier: Any?
     @State private var cameraOuverte = false   // iPhone : photo prise avec l'appareil
     @State private var glissee: Photo?   // vignette qu'on fait glisser pour changer l'ordre des photos
@@ -598,8 +600,10 @@ struct Fiche: View {
     }
     /// Redépose : lot = titre et annonce refaits d'abord ; puis le lien mort est oublié et le dépôt part en coulisses.
     private func redeposer() async {
+        accorder()
         if article.estLot { await refaireAnnonceLot() }
         var n = article; n.annonce = ""
+        if n.statut == "retire" { n.statut = "en_vente" }
         enCours = true
         let r = await appli.enregistrer(n)
         enCours = false
@@ -607,6 +611,22 @@ struct Fiche: View {
         article = r; original = r
         appli.deposer(r)
     }
+
+    /// En vente, ou retiré : un article retiré se republie d'un clic, il repasse En vente tout seul.
+    private var publiable: Bool { ["en_vente", "retire"].contains(article.statut) }
+    /// Change le statut. De retour En vente, le lien d'une annonce supprimée est oublié : sinon le relevé suivant le repasserait en Retiré.
+    private func mettreStatut(_ s: String) {
+        if s == "en_vente", article.statut == "retire", article.annonceMorte(appli) { article.annonce = "" }
+        article.statut = s
+    }
+    /// Avant de publier : l'article retiré repasse En vente et la fiche est enregistrée. Faux si l'enregistrement a échoué.
+    private func preparerPublication() async -> Bool {
+        guard publiable, !enCours else { return false }
+        if article.statut == "retire" { mettreStatut("en_vente") }
+        await enregistrer()
+        return !aEnregistrer
+    }
+    private func deposerArticle() async { if await preparerPublication() { appli.deposer(article) } }
 
     /// Titre et texte de l'annonce par l'IA. Sans `forcer`, seulement si l'annonce est vide (et pas pour un lot, refait par le serveur).
     private func rediger(forcer: Bool) async {
@@ -654,6 +674,7 @@ struct Fiche: View {
 
     /// Enregistre la fiche si besoin, puis reporte titre, description et prix sur l'annonce Le Bon Coin.
     private func mettreAJour() async {
+        accorder()
         if article != original {
             enCours = true; defer { enCours = false }
             guard let n = await appli.enregistrer(article) else { return }
@@ -664,6 +685,7 @@ struct Fiche: View {
     }
     /// Bouton « Enregistrer », ⌘S ou ⌘↩ (menu Fichier) : rien à faire si tout est déjà enregistré.
     private func enregistrer() async {
+        accorder()
         guard aEnregistrer, !enCours else { return }
         enCours = true; defer { enCours = false }
         if let n = await appli.enregistrer(article) { article = n; original = n; await apresEnregistrement() }
@@ -735,7 +757,7 @@ struct Fiche: View {
         }
         .onAppear {
             if appli.conversationAOuvrir != nil { onglet = .messages }
-            original = article; photo = article.photos.first; appli.verif.appli = appli; appli.verif.verifierMaintenant(article)
+            original = article; prixTexte = article.prixDemande; photo = article.photos.first; appli.verif.appli = appli; appli.verif.verifierMaintenant(article)
             #if os(macOS)
             // Clavier : ← → passent d'une photo à l'autre, sauf pendant la saisie d'un texte ou quand la visionneuse est ouverte (elle gère ses flèches).
             clavier = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { e in
@@ -756,9 +778,8 @@ struct Fiche: View {
         .onReceive(appli.commandes) { executer($0) }
         .onReceive(appli.conseilASuivre) { suivreConseil($0) }
         // L'annonce suit le prix tout de suite (phrase du lot, prix cité d'un article seul), d'où que vienne le changement.
-        .onChange(of: article.prixDemande) { [ancien = article.prixDemande] nouveau in
-            if article != original { accorderTexte(ancien: ancien, nouveau: nouveau) }
-        }
+        .onChange(of: article.prixDemande) { _ in if !saisiePrix, article != original { accorder() } }
+        .onChange(of: original?.prixDemande) { p in prixTexte = p }
         .onAppear { aConversations = conversationsMaintenant; nonLus = nonLusMaintenant; if nonLus > 0 { onglet = .messages } }
         .onReceive(appli.messagerie.objectWillChange) { _ in
             DispatchQueue.main.async { let v = conversationsMaintenant; if v != aConversations { aConversations = v }; let n = nonLusMaintenant; if n != nonLus { nonLus = n } }
@@ -786,7 +807,7 @@ struct Fiche: View {
                 if !article.sousTitre.isEmpty { Text(article.sousTitre).font(.callout).foregroundStyle(Color.rrDoux).lineLimit(1) }
             }.layoutPriority(-1)
             PastilleStatut(statut: article.statut, attente: appli.enAttente(article), brouillon: appli.aPublier(article), titre: article.titre, grande: true) { s in
-                withAnimation { article.statut = s }
+                withAnimation { mettreStatut(s) }
             }
             Spacer(minLength: 8)
             prixEntete.fixedSize()
@@ -872,6 +893,12 @@ struct Fiche: View {
 
     // MARK: Conseils
 
+    /// L'annonce reprend le prix affiché. Pendant la frappe on attend : « 1 », puis « 10 », puis « 105 » abîmeraient le texte.
+    private func accorder() {
+        guard article.prixDemande != prixTexte else { return }
+        accorderTexte(ancien: prixTexte, nouveau: article.prixDemande)
+        prixTexte = article.prixDemande
+    }
     private func accorderTexte(ancien: Double?, nouveau: Double?) {
         let somme = article.estLot ? appli.membres(article).compactMap(\.valeur).reduce(0, +) : nil
         let t = Article.avecNouveauPrix(article.texteAnnonce, ancien: ancien, nouveau: nouveau, sommeLot: somme)
@@ -884,8 +911,7 @@ struct Fiche: View {
         case .fixerPrix, .monter, .baisser:
             guard let p = r.prix, !article.vendu else { return }
             onglet = .prix
-            accorderTexte(ancien: article.prixDemande, nouveau: p)
-            article.prixDemande = p
+            article.prixDemande = p; accorder()
             let enLigne = etatLbc == .enLigne, ebay = surEbay
             Task {
                 if enLigne { await mettreAJour() } else { await enregistrer() }
@@ -906,7 +932,7 @@ struct Fiche: View {
     private func executer(_ c: CommandeClavier) {
         let p = photo ?? article.photos.first
         switch c {
-        case .statut(let s): withAnimation { article.statut = s }
+        case .statut(let s): withAnimation { mettreStatut(s) }
         case .ecrire(let champ):
             onglet = champ == .prix ? .prix : champ == .annonce ? .annonce : .article
             // Le temps que l'onglet s'affiche (petite fenêtre).
@@ -944,8 +970,8 @@ struct Fiche: View {
             article.prixDemande = x; appli.message = "Prix demandé : \(Libelles.prix(x)). Enregistre la fiche pour le garder."
         case .supprimer: confirmer = true
         case .deposer:
-            guard article.statut == "en_vente", !enCours else { return }
-            if etatLbc == .plusEnLigne { Task { await redeposer() } } else if etatLbc == .pasEncore { appli.deposer(article) }
+            guard publiable, !enCours else { return }
+            if etatLbc == .plusEnLigne { Task { await redeposer() } } else if etatLbc == .pasEncore { Task { await deposerArticle() } }
         case .mettreAJour: if !enCours { Task { await mettreAJour() } }
         case .voirLbc: appli.fenetre?.voirAnnonce(article)
         case .oublierLbc: Task { await oublierLien() }
@@ -956,7 +982,7 @@ struct Fiche: View {
         case .voirEbay: if let u = URL(string: article.annonceEbay) { NSWorkspace.shared.open(u) }
         case .vendreEbay:
             #if os(macOS)
-            guard !enCours, !surEbay, article.statut == "en_vente" else { return }
+            guard !enCours, !surEbay, publiable else { return }
             guard ebayPossible else { onglet = .prix; appli.message = "Indique d'abord le prix demandé."; return }
             Task { await mettreSurEbay() }
             #endif
@@ -1327,7 +1353,7 @@ struct Fiche: View {
     private var blocPrix: some View {
             bloc("Prix", "eurosign") {
                 RangeeAdaptee(alignement: .bottom, espacement: 14, colonnes: 2) {
-                    champ("Prix demandé") { prix($article.prixDemande).focused($champActif, equals: .prix) }
+                    champ("Prix demandé") { prix($article.prixDemande) { saisiePrix = $0; if !$0 { accorder() } }.focused($champActif, equals: .prix) }
                     champ("Prix d'achat") { prix($article.prixAchat) }
                     if article.vendu {
                         champ("Vendu à") { prix($article.prixVente) }
@@ -1385,6 +1411,7 @@ struct Fiche: View {
         else if etatLbc == .validation { t = ebay ? "En ligne sur **eBay**, **en validation** sur **Le Bon Coin**." : "**En validation** sur **Le Bon Coin** : il sera en ligne dès qu'elle est acceptée." }
         else if lbc { t = "En ligne sur **Le Bon Coin**. Mets-le aussi sur **eBay** pour toucher **plus d'acheteurs**." }
         else if ebay { t = "En ligne sur **eBay**. Dépose-le aussi sur **Le Bon Coin** pour toucher **plus d'acheteurs**." }
+        else if article.statut == "retire" { t = "**Retiré de la vente**. Publie-le à nouveau : il repasse **En vente** tout seul." }
         else if article.statut != "en_vente" { t = "L'article n'est pas **en vente** : passe-le **En vente** pour le publier." }
         else { t = "Pas encore en ligne. **Le Bon Coin**, **eBay** ou **les deux** : même annonce, mêmes photos." }
         return (try? AttributedString(markdown: t)) ?? AttributedString(t)
@@ -1417,14 +1444,14 @@ struct Fiche: View {
                         Button("Oublier le lien") { Task { await oublierLien() } }
                     } label: { Text("Autres choix") }.menuStyle(.button).buttonStyle(BoutonDiscret()).fixedSize()
                     Button { Task { await redeposer() } } label: { Label("Redéposer", systemImage: "paperplane.fill") }
-                        .boutonVerre(principal: true).disabled(enCours || article.statut != "en_vente").fixedSize()
+                        .boutonVerre(principal: true).disabled(enCours || !publiable).fixedSize()
                 }
             case .pasEncore:
                 Text("RetroRevente remplit l'annonce **en coulisses** : tu la **relis** et tu **publies** dans l'app.").explication()
                 rangeeBoutons {
-                    Button { appli.deposer(article) } label: { Label("Déposer sur Le Bon Coin", systemImage: "paperplane") }
-                        .boutonVerre(principal: true).disabled(article.statut != "en_vente")
-                        .help(article.statut == "en_vente" ? "Remplit l'annonce Le Bon Coin en coulisses : tu la relis et tu publies dans l'app" : "Passe l'article En vente pour le déposer")
+                    Button { Task { await deposerArticle() } } label: { Label("Déposer sur Le Bon Coin", systemImage: "paperplane") }
+                        .boutonVerre(principal: true).disabled(enCours || !publiable)
+                        .help(publiable ? "Remplit l'annonce Le Bon Coin en coulisses : tu la relis et tu publies dans l'app" : "Passe l'article En vente pour le déposer")
                 }
             case .vendu:
                 rangeeBoutons {
@@ -1466,7 +1493,7 @@ struct Fiche: View {
                 rangeeBoutons {
                     Button { Task { await mettreSurEbay() } } label: { Label(article.formatEbay == "enchere" ? "Lancer l'enchère sur eBay" : "Mettre en vente sur eBay", systemImage: "paperplane") }
                         .boutonVerre(principal: true)
-                        .disabled(enCours || article.statut != "en_vente" || !ebayPossible)
+                        .disabled(enCours || !publiable || !ebayPossible)
                         .help("Enregistre la fiche, puis ouvre eBay dans l'app : titre, état, format, prix, description et photos se remplissent. Tu relis et tu cliques toi-même « Mettre en vente ».")
                 }
                 #else
@@ -1560,11 +1587,7 @@ struct Fiche: View {
     #if os(macOS)
     /// Enregistre la fiche si besoin, dit à ebay.js quel article mettre en vente, puis ouvre « Commencer votre annonce ».
     private func mettreSurEbay() async {
-        if article != original || article.id.isEmpty {
-            enCours = true; defer { enCours = false }
-            guard let n = await appli.enregistrer(article) else { return }
-            article = n; original = n
-        }
+        guard await preparerPublication() else { return }
         Stockage.partage.ecrire(["aDeposerEbay": ["id": article.id, "at": (Date().timeIntervalSince1970 * 1000).rounded()]])
         let t = String((article.titreAnnonce.isEmpty ? article.titre : article.titreAnnonce).prefix(80))
         var c = URLComponents(string: "https://www.ebay.fr/sl/prelist/suggest")!
@@ -1623,8 +1646,8 @@ struct Fiche: View {
         }
     }
     #endif
-    private func prix(_ b: Binding<Double?>) -> some View {
-        TextField("—", value: b, format: .number.precision(.fractionLength(0...2))).frame(maxWidth: 110)
+    private func prix(_ b: Binding<Double?>, saisie: @escaping (Bool) -> Void = { _ in }) -> some View {
+        ChampNombre(valeur: b, saisie: saisie).frame(maxWidth: 110)
             .overlay(alignment: .trailing) { Text("€").foregroundStyle(Color.rrDoux).padding(.trailing, 8) }
     }
     private func recharger() { if let n = appli.articles.first(where: { $0.id == article.id }) { article.photos = n.photos; original?.photos = n.photos; photo = n.photos.last } }

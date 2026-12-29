@@ -153,13 +153,13 @@ final class Clavier {
         case .contenu(let x): return !a.sansRarete && Libelles.contenus(pour: a.plateforme).contains { $0.0 == x }
         case .formatEbay, .dureeEbay: return a.annonceEbay.isEmpty && !a.vendu
         case .prendreCote: return a.cote?.conseille != nil
-        case .deposer: return a.statut == "en_vente" && !m.enAttente(a) && (!a.publiee || a.annonceMorte(m))
+        case .deposer: return ["en_vente", "retire"].contains(a.statut) && !m.enAttente(a) && (!a.publiee || a.annonceMorte(m))
         case .mettreAJour: return enLigne
         case .voirLbc: return a.publiee || m.enAttente(a)
         case .relierLbc: return !a.publiee && !a.vendu
         case .oublierLbc: return a.publiee
         case .retirerLbc: return a.publiee && !a.vendu
-        case .vendreEbay: return a.annonceEbay.isEmpty && a.statut == "en_vente"
+        case .vendreEbay: return a.annonceEbay.isEmpty && ["en_vente", "retire"].contains(a.statut)
         case .relierEbay: return a.annonceEbay.isEmpty && !a.vendu
         case .voirEbay: return !a.annonceEbay.isEmpty
         case .agrandir, .exporter, .retoucher, .pivoter, .original, .retirerPhoto: return !a.photos.isEmpty
@@ -216,7 +216,7 @@ final class Clavier {
         case .ouvrir: m.selection = a.id
         case .statut(let s): Task { await m.changerStatut(a, s) }
         case .ecrire(.prix): m.commandes.send(c)   // le prix se modifie sur la carte
-        case .deposer where !a.publiee: m.deposer(a)
+        case .deposer where !a.publiee: Task { await m.republier(a) }
         case .voirLbc: fenetre.voirAnnonce(a)
         case .voirEbay: if let u = URL(string: a.annonceEbay) { NSWorkspace.shared.open(u) }
         case .agrandir: m.visionneuse = (a.id, 0)
