@@ -195,7 +195,7 @@ struct Trophees: View {
                 Text(f.nom).lineLimit(1).fixedSize().font(.system(size: courte ? 12 : 13, weight: .bold))
                 if !courte { Text("\(k)/\(tf.count)").fixedSize().font(.system(size: 11, weight: .bold).monospacedDigit()) }
             }
-            .foregroundStyle(choisie ? Teinte.surVif : Color.rrTexteFort)
+            .foregroundStyle(choisie ? Color.white : Color.rrTexteFort)
             .padding(.horizontal, courte ? 8 : 10).padding(.vertical, 8)
             .background(Capsule().fill(choisie ? Color.rrAccentFond : Color.rrCarte))
             .overlay(Capsule().strokeBorder(choisie ? Color.clear : Color.rrTrait, lineWidth: 1))
