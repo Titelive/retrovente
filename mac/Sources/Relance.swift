@@ -86,6 +86,7 @@ extension Fenetre {
         let e = await modele.enregistrer(n)
         guard modele.relance == r else { return }   // annulé pendant l'enregistrement
         guard let e else { besoinDeToi("La fiche n'a pas pu être enregistrée."); return }
+        modele.oublierDepot(r.id)   // l'ancienne annonce n'existe plus : ce dépôt n'est pas un doublon
         modele.gestion = nil   // ferme la feuille et les coulisses, et oublie la relance
         // Le temps que la feuille se ferme : celle du dépôt prend sa place.
         try? await Task.sleep(nanoseconds: 700_000_000)

@@ -56,14 +56,21 @@ struct FeuilleDepot: View {
             case .aide(let t):
                 Label("Le Bon Coin a besoin de toi", systemImage: "exclamationmark.triangle.fill").font(.headline).foregroundStyle(Color.rrAlerte)
                 Text(t).font(.callout).fixedSize(horizontal: false, vertical: true)
-                Text("**Rien n'a été publié.** Le Bon Coin reste caché : tu peux **réessayer**, ou l'ouvrir pour régler ça toi-même.")
+                // « Publier » déjà cliqué sans confirmation : l'annonce est peut-être partie, « Réessayer » ferait un doublon.
+                Text(LocalizedStringKey(envoyee ? "Ne la dépose pas une deuxième fois avant d'avoir vérifié : tu aurais **un doublon**."
+                     : "**Rien n'a été publié.** Le Bon Coin reste caché : tu peux **réessayer**, ou l'ouvrir pour régler ça toi-même."))
                     .font(.callout).foregroundStyle(Color.rrDoux).fixedSize(horizontal: false, vertical: true)
                 HStack {
                     Button("Annuler") { appli.fenetre?.annulerCoulisses() }.keyboardShortcut(.cancelAction).boutonVerre()
                     Spacer()
-                    Button { appli.fenetre?.voirCoulisses() } label: { Label("Ouvrir Le Bon Coin", systemImage: "eye") }.boutonVerre()
-                    Button { appli.fenetre?.reessayerCoulisses() } label: { Label("Réessayer", systemImage: "arrow.clockwise") }
-                        .boutonVerre(principal: true).keyboardShortcut(.defaultAction)
+                    if envoyee {
+                        Button { appli.fenetre?.annulerCoulisses(); appli.fenetre?.allerSurLeSite(.annonces) } label: { Label("Voir Mes annonces", systemImage: "list.bullet") }
+                            .boutonVerre(principal: true).keyboardShortcut(.defaultAction)
+                    } else {
+                        Button { appli.fenetre?.voirCoulisses() } label: { Label("Ouvrir Le Bon Coin", systemImage: "eye") }.boutonVerre()
+                        Button { appli.fenetre?.reessayerCoulisses() } label: { Label("Réessayer", systemImage: "arrow.clockwise") }
+                            .boutonVerre(principal: true).keyboardShortcut(.defaultAction)
+                    }
                 }
             case .adresse(let t):
                 ChampAdresse(appli: appli, explication: t)
@@ -73,6 +80,7 @@ struct FeuilleDepot: View {
         }
         .padding(24).frame(width: 460)
     }
+    private var envoyee: Bool { appli.enValidation[depot.id] != nil }
     private var titreAnnonce: String {
         let t = article?.titreAnnonce ?? ""
         return t.isEmpty ? (article?.titre ?? depot.titre) : t

@@ -336,7 +336,7 @@
     if (etat.son) sonner();
     if (!etat.prevenir) return;
     clignoterTitre(titre);
-    rrDemander({ type: "alerte", titre: titre, texte: texte }).then(function (r) {
+    rrDemander({ type: "alerte", titre: titre, texte: texte, article: etat.choisie ? etat.choisie.id : "" }).then(function (r) {
       if (r && r.ok) return;
       // Safari : notification de la page, seulement si la personne l'a autorisée depuis le panneau.
       if (window.Notification && Notification.permission === "granted" && !document.hasFocus()) { try { new Notification(titre, { body: texte, tag: "retrorevente", silent: true }); } catch (e) {} }
@@ -413,6 +413,8 @@
   }
   async function publiee(p) {
     try { var st = (await RR.storage.local.get("publication")) || {}; if (!st.publication || st.publication.at !== p.at) return; await RR.storage.local.remove("publication"); } catch (x) {}
+    // Déposé : la prochaine page de dépôt ne doit pas le reprendre.
+    try { var sa = (await RR.storage.local.get("aDeposer")) || {}; if (sa.aDeposer && sa.aDeposer.id === p.id) await RR.storage.local.remove("aDeposer"); } catch (x) {}
     var lien = [].map.call(document.querySelectorAll("a[href*='/ad/']"), function (x) { return urlAnnonce(x.href); }).filter(Boolean)[0] || "";
     statut("Annonce publiée ! Je ferme Le Bon Coin et te ramène sur RetroRevente.", "ok");
     if (lien) lier(p.id, lien, p.titre);
@@ -911,19 +913,32 @@
   function statut(t, k) { var s = ombre.querySelector(".s"); if (s) { s.textContent = t; s.className = "s " + (k || ""); } }
 
   // Article à déposer : celui de la fiche d'où l'on vient (#rr=<id> ou message du site, moins de 2 h),
-  // sinon le plus récemment modifié qui n'est pas encore publié. Jamais un vieil article par défaut.
+  // sinon (page de dépôt ouverte sans fiche) le plus récemment modifié qui n'est pas encore publié.
+  // Un article demandé n'est JAMAIS remplacé par un autre : introuvable, rien n'est rempli. (29/12/2026 : baisser le prix
+  // d'un jeu modifie aussi son lot, et le lot était déposé à la place du jeu.)
   async function cibleDepot() {
     var l = etat.annonces || [], id = (/[#&]rr=([a-f0-9]{16})/.exec(location.hash) || [])[1], st = {};
+    etat.cibleAbsente = false;
     try { st = (await RR.storage.local.get("aDeposer")) || {}; } catch (e) {}
     var s = st.aDeposer && Date.now() - st.aDeposer.at < 2 * 3600e3 ? st.aDeposer : null;
+    var strict = !!id || !!(s && s.strict);   // strict : dépôt lancé par l'app, l'adresse peut avoir perdu son « #rr= »
     if (!id && s) id = s.id;
     var a = id && l.find(function (x) { return x.id === id; });
     if (id && !a) { try { var j = await rrDemander({ type: "annonces" }); etat.annonces = l = j.annonces || l; a = l.find(function (x) { return x.id === id; }); } catch (e) {} }
-    if (a && !(a.publiee && !(location.hash.indexOf("rr=") >= 0))) { etat.choisie = a; etat.cible = a.id; return; }
+    if (a && (strict || !a.publiee)) { etat.choisie = a; etat.cible = a.id; return; }
+    if (id && !a) { etat.choisie = null; etat.cible = null; etat.cibleAbsente = true; return; }
     var t = function (x) { return Date.parse(x.modifie || "") || 0; };
     etat.choisie = l.filter(function (x) { return !x.publiee; }).sort(function (x, y) { return t(y) - t(x); })[0] || l[0] || null;
   }
 
+  // L'article demandé n'est plus « En vente » : on s'arrête là, sans rien remplir.
+  function articleAbsent() {
+    observateur.disconnect(); clearTimeout(minuterieSuite);
+    var t = "L'article à déposer n'est plus « En vente » dans RetroRevente. Rien n'a été rempli : remets-le En vente, puis recommence.";
+    statut(t, "bad"); aToi("absent:" + location.pathname, "Article introuvable", t);
+  }
+  // L'app compare avec l'article de sa feuille juste avant de cliquer « Publier ».
+  window.__rrDepotArticle = function () { return etat.choisie ? String(etat.choisie.id || "") : ""; };
   async function charger() {
     try {
       var j = await rrDemander({ type: "annonces" });
@@ -935,6 +950,7 @@
       var bx = ombre && ombre.querySelector(".b"); if (bx && j.profil && /^(vendeur|collectionneur|pass)$/.test(j.profil.formule || "")) bx.setAttribute("data-formule", j.profil.formule);
       if (mode() === "depot") await cibleDepot();
       if (mode() === "messages" && !etat.choisie) { etat.choisie = deviner(); if (deviner(true)) { etat.convPour = etat.choisiePour = idConversation(); etat.convDepuis = Date.now(); } }
+      if (mode() === "depot" && etat.cibleAbsente) { articleAbsent(); return; }
       dessiner();
       if (mode() === "depot") demarrerAuto();
     } catch (e) {
@@ -2318,9 +2334,13 @@
       vuMode = m;
       if (m === "messages") { etat.choisie = null; veillerMessages(); replie(false); }   // messagerie : panneau ouvert, réponse IA proposée
       else if (!ouvert) replie(false);   // dépôt : le panneau s'ouvre et le remplissage démarre tout seul
+      else if (etat.cibleAbsente || !etat.annonces) charger();
       else { dessiner(); demarrerAuto(); }
     } else if (m === "messages" && ouvert && etat.annonces) { if (!tape()) { etat.choisie = deviner(true) || etat.choisie || deviner(); dessiner(); } }   // autre conversation
   }
+  // Nouvel article demandé alors que la page de dépôt est déjà ouverte : seul le « # » change, la page ne se recharge pas
+  // et garderait l'article d'avant. On la recharge, pour repartir de zéro.
+  window.addEventListener("hashchange", function () { if (!window.__rrNatif && DEPOT.test(location.pathname) && /[#&]rr=/.test(location.hash)) location.reload(); });
   suivre();
   setInterval(suivre, 800);
 })();

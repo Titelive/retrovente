@@ -15,15 +15,44 @@ extension Fenetre {
 
     func deposerEnCoulisses(_ a: Article) {
         guard modele.etat == .connecte else { modele.deposerAVue(a); return }
+        // Un dépôt à la fois, et jamais deux fois la même annonce sans l'accord de la personne.
+        guard !enCoulisses else { NSSound.beep(); return }
+        if let quand = modele.depotRecent(a) { confirmerDoublon(a, quand); return }
+        lancerDepot(a)
+    }
+
+    /// Une annonce de cet article a déjà été déposée (en vérification, ou pas encore reliée à la fiche) : la redéposer ferait un doublon.
+    private func confirmerDoublon(_ a: Article, _ quand: Date) {
+        let f = DateFormatter(); f.locale = Locale(identifier: "fr_FR"); f.dateFormat = "d MMMM 'à' HH:mm"
+        let titre = "« \(a.titre) » est déjà déposé"
+        let texte = "Tu l'as déposé le \(f.string(from: quand)). Le Bon Coin le vérifie peut-être encore. Le déposer à nouveau créerait une deuxième annonce.\n\nRegarde d'abord dans Mes annonces. Si tu l'as supprimé là-bas, tu peux le déposer à nouveau."
+        let boutons = ["Voir Mes annonces", "Déposer à nouveau", "Annuler"]
+        let choisir: (Int) -> Void = { [weak self] rep in
+            guard let self = self else { return }
+            if rep == 0 { self.allerSurLeSite(.annonces) }
+            else if rep == 1 { self.modele.oublierDepot(a.id); if let n = self.modele.parId(a.id) { self.lancerDepot(n) } }
+        }
+        #if os(macOS)
+        let al = NSAlert(); al.messageText = titre; al.informativeText = texte
+        boutons.forEach { al.addButton(withTitle: $0) }
+        al.beginSheetModal(for: fenetre) { rep in
+            choisir(rep == .alertFirstButtonReturn ? 0 : rep == .alertSecondButtonReturn ? 1 : 2)
+        }
+        #else
+        alerte(titre: titre, texte: texte, boutons: boutons, fini: choisir)
+        #endif
+    }
+
+    private func lancerDepot(_ a: Article) {
         let maintenant = Date().timeIntervalSince1970 * 1000
         // Remplissage et « Continuer » automatiques : indispensables quand la page n'est pas à l'écran.
-        Stockage.partage.ecrire(["aDeposer": ["id": a.id, "at": maintenant], "auto": true, "continuer": true, "prevenir": true])
+        Stockage.partage.ecrire(["aDeposer": ["id": a.id, "at": maintenant, "strict": true], "auto": true, "continuer": true, "prevenir": true])
         Stockage.partage.effacer(["publication"])
         enCoulisses = true
         debutCoulisses = Date(); etapeDepuis = Date()
         modele.depot = DepotEnCours(id: a.id, titre: a.titre, etape: .remplissage("J'ouvre Le Bon Coin…"))
         montrer(.appli)
-        lbc.load(URLRequest(url: URL(string: "https://www.leboncoin.fr/deposer-une-annonce#rr=\(a.id)")!)); lbcCharge = true
+        lbc.load(URLRequest(url: URL(string: "https://www.leboncoin.fr/deposer-une-annonce#rr=\(a.id)&t=\(Int(maintenant))")!)); lbcCharge = true
         veilleCoulisses?.invalidate()
         veilleCoulisses = Timer.scheduledTimer(withTimeInterval: 2.5, repeats: true) { [weak self] _ in
             Task { @MainActor in self?.verifierCoulisses() }
@@ -58,7 +87,8 @@ extension Fenetre {
         if n.contains("vérification") || n.contains("verification") { return "Le Bon Coin veut vérifier que tu n'es pas un robot. Ouvre-le pour valider la vérification, puis réessaie." }
         if n.contains("trop long") || n.contains("ne répond") { return "Le Bon Coin met trop de temps à répondre." }
         if n.hasPrefix("page ") { return "Le Bon Coin a ouvert une page inattendue." }
-        if n.contains("publication non confirmée") { return "Je n'ai pas vu la confirmation du Bon Coin. Regarde dans Mes annonces avant de republier." }
+        if n.contains("publication non confirmée") { return "Je n'ai pas vu la confirmation du Bon Coin. L'annonce est peut-être partie : regarde dans Mes annonces." }
+        if n.contains("autre article") { return "Le Bon Coin n'est pas rempli avec le bon article. J'ai tout arrêté." }
         if n.contains("bouton final") { return "Je ne trouve pas le bouton de publication du Bon Coin." }
         if n.contains("aide:refus") { return "Le Bon Coin a répondu par une erreur : l'annonce est toujours en ligne." }
         if n.contains("aide:raison") { return "Le Bon Coin demande la raison de la suppression." }
@@ -82,6 +112,7 @@ extension Fenetre {
     }
     /// « Réessayer » : on reprend le dépôt ou la gestion depuis le début, toujours en coulisses.
     func reessayerCoulisses() {
+        // « Publier » a déjà été cliqué : recommencer ferait un doublon, deposerEnCoulisses demande d'abord confirmation.
         if let d = modele.depot, let a = modele.parId(d.id) { modele.depot = nil; deposerEnCoulisses(a) }
         else if let g = modele.gestion, let a = modele.parId(g.id) {
             if let r = modele.relance { reprendreRelance(r, a); return }
@@ -91,9 +122,10 @@ extension Fenetre {
     /// Signal du panneau (alerte « À toi ») pendant un dépôt en coulisses. Vrai s'il a été pris en charge.
     /// Le dépôt avait été fermé dans l'app mais la page cachée a fini de se remplir : on rouvre le récapitulatif
     /// avec son bouton de publication, au lieu d'une notification sans rien à valider.
-    func signalCoulisses(titre: String, texte: String) -> Bool {
+    /// `article` : celui que le panneau remplit vraiment. Un autre que celui de la feuille arrête tout.
+    func signalCoulisses(titre: String, texte: String, article: String = "") -> Bool {
         if !enCoulisses, modele.depot == nil, titre == "À toi de finaliser l'annonce", visible != .lbc,
-           let id = (Stockage.partage.valeur("aDeposer") as? [String: Any])?["id"] as? String, let a = modele.parId(id) {
+           let id = (Stockage.partage.valeur("aDeposer") as? [String: Any])?["id"] as? String, id == article, let a = modele.parId(id) {
             enCoulisses = true; debutCoulisses = Date(); etapeDepuis = Date()
             modele.depot = DepotEnCours(id: a.id, titre: a.titre, etape: .remplissage("Je reprends ton annonce…"))
             montrer(.appli)
@@ -105,6 +137,7 @@ extension Fenetre {
         guard enCoulisses, var d = modele.depot else { return false }
         switch titre {
         case "À toi de finaliser l'annonce":
+            guard article == d.id else { besoinDeToi("autre article rempli"); return true }
             let nom = texte.components(separatedBy: "« ").dropFirst().first?.components(separatedBy: " »").first ?? "Publier"
             d.etape = .pret(bouton: nom, payant: false); etapeDepuis = Date()
             modele.depot = d
@@ -134,10 +167,15 @@ extension Fenetre {
         // Le panneau reconnaît la publication grâce à cette marque (un clic de l'app n'est pas un « vrai » clic).
         Stockage.partage.ecrire(["publication": ["id": d.id, "titre": d.titre, "at": Date().timeIntervalSince1970 * 1000]])
         d.etape = .publication; etapeDepuis = Date(); modele.depot = d
-        lbc.evaluateJavaScript(Fenetre.jsPublier, in: nil, in: Scripts.monde) { [weak self] r in
-            guard let self = self else { return }
-            if case .success(let v) = r, (v as? String) == "ok" { return }
-            self.besoinDeToi("bouton final introuvable")
+        // Retenu avant même le clic : si la confirmation n'arrive jamais, un second dépôt demandera quand même l'accord.
+        modele.noterDepot(d.id)
+        let id = d.id
+        lbc.callAsyncJavaScript(Fenetre.jsPublier, arguments: ["article": id], in: nil, in: Scripts.monde) { [weak self] r in
+            guard let self = self, case .success(let v) = r, let e = v as? String, e != "ok" else { return }   // page déjà partie : la veille s'en charge
+            // Rien n'a été cliqué.
+            self.modele.oublierDepot(id)
+            Stockage.partage.effacer(["publication"])
+            self.besoinDeToi(e == "autre" ? "autre article rempli" : "bouton final introuvable")
         }
     }
 
@@ -174,14 +212,15 @@ extension Fenetre {
     var n = function (s) { return String(s || "").normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").replace(/\\s+/g, " ").trim().toLowerCase(); };
     var vis = function (x) { var r = x.getBoundingClientRect(), st = getComputedStyle(x); return r.width > 0 && r.height > 0 && st.visibility !== "hidden" && st.display !== "none"; };
     """
-    static let jsPublier = "(function () {" + jsOutils + """
+    /// Corps de fonction : `article` est l'id de la feuille. Rien n'est cliqué si la page est remplie avec un autre.
+    static let jsPublier = jsOutils + """
+    if (typeof window.__rrDepotArticle !== "function" || window.__rrDepotArticle() !== article) return "autre";
     var F = /^(publier|deposer (sans booster )?(mon |l.|votre )?annonce|valider et publier|mettre en ligne)/;
     var b = [].find.call(document.querySelectorAll("button, [role=button], input[type=submit]"), function (x) {
       return vis(x) && F.test(n(x.textContent || x.value || "")) && !x.closest("nav, header, footer") && !x.disabled;
     });
     if (!b) return "absent";
     b.click(); return "ok";
-    })()
     """
     static let jsPayant = "(function () {" + jsOutils + """
     return [].some.call(document.querySelectorAll("input[type=checkbox]:checked, [role=checkbox][aria-checked=true]"), function (x) {
