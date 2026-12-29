@@ -482,7 +482,7 @@ final class Appli: ObservableObject {
     /// Relecture de « Mes annonces » / Seller Hub en cours, en arrière-plan : le bouton ↻ continue de tourner.
     @Published var releveEnCours = false { didSet { fenetre?.majActualisation() } }
     @Published var profil = Profil()
-    @Published var articles: [Article] = [] { didSet { index = Dictionary(articles.enumerated().map { ($1.id, $0) }, uniquingKeysWith: { a, _ in a }); messagerie.rattacher(self) } }
+    @Published var articles: [Article] = [] { didSet { index = Dictionary(articles.enumerated().map { ($1.id, $0) }, uniquingKeysWith: { a, _ in a }); messagerie.rattacher(self); suivreVentes() } }
     private(set) var index: [String: Int] = [:]   // id → position : parId en temps constant (appelé des centaines de fois par rendu)
     @Published var erreur: String? = nil
     @Published var fete: String? = nil        // titre de l'annonce publiée (confettis)
@@ -498,6 +498,8 @@ final class Appli: ObservableObject {
     @Published var effacerOuvert = false       // bulle « lots à retirer des sites » de l'Accueil
     let conseilASuivre = PassthroughSubject<RegleConseil, Never>()          // pour la fiche ouverte (Conseils.swift)
     @Published var conseilsEcartes: [String: Double] = Appli.ecartesEnregistres()
+    /// Acheteurs à relancer : ventes tombées à l'eau, acheteur de chaque vente, propositions faites (RelanceAcheteurs.swift).
+    @Published var relances = MemoireRelances.charger()
     @Published var page: String? = nil       // trophees, bilan, compte (sinon : mes articles)
     @Published var notifications: [NotifRR] = Appli.notifsEnregistrees()   // cloche en haut à droite (Notifications.swift)
     @Published var nouveauOuvert = false
@@ -555,7 +557,7 @@ final class Appli: ObservableObject {
 
     func demarrer() async {
         // Captures automatiques (GitHub) : données d'exemple, sans réseau.
-        if let d = ProcessInfo.processInfo.environment["RR_DEMO"], ["articles", "fiche", "fichevente", "ficheebay", "relance", "conseilprix", "nouveau", "compte", "depot", "gestion", "choixdepot", "fichelot", "adresse", "messages", "messageslot", "alerte"].contains(d) {
+        if let d = ProcessInfo.processInfo.environment["RR_DEMO"], ["articles", "fiche", "fichevente", "ficheebay", "relance", "conseilprix", "nouveau", "compte", "depot", "gestion", "choixdepot", "fichelot", "adresse", "messages", "messageslot", "messagescolis", "messagesdispo", "messagesrefus", "alerte"].contains(d) {
             profil = Profil(["email": "demo@retrorevente.fr", "nom": "Titelive", "pseudo": "Titelive", "cree": "2025-06-01T10:00:00Z",
                              "formule": ["nom": "Collectionneur", "id": "collectionneur", "fiscal": true, "abonnement": "collectionneur", "statut": "active"], "quota": ["max": NSNull(), "utilise": 37]])
             var ex: [[String: Any]] = [
@@ -611,6 +613,7 @@ final class Appli: ObservableObject {
             if d == "choixdepot" { choixDepot = true }
             if d == "gestion" { selection = "a1"; gestion = GestionAnnonce(id: "a1", titre: articles.first { $0.id == "a1" }?.titre ?? "", action: .modifier, etape: .pret(bouton: "Valider les modifications")) }
             if d == "messages" || d == "alerte" { selection = "a1"; messagerie.demo(); messagerie.rattacher(self) }
+            if ["messagescolis", "messagesdispo", "messagesrefus"].contains(d) { demoRelance(d) }
             if d == "messageslot" { selection = "l1"; annoncesMortes = [:]; messagerie.demoLot(); messagerie.rattacher(self) }
             if d == "alerte" {
                 alertes = [AlerteMessage(cle: "c2", acheteur: "EM54Retro", annonce: "Super Mario 64", texte: "Voici l'offre de EM54Retro : 38 €", image: "", offre: 38, article: "a1"),

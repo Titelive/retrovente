@@ -12,6 +12,7 @@ struct Conseil: Identifiable {
     enum Action {
         case regle(RegleConseil)            // sur la fiche de l'article
         case conversation(String)           // répondre à un acheteur
+        case message(String, String)        // conversation, et message déjà prêt (rien ne part sans ton clic)
         case effacer                        // lots à retirer des sites
         case connexion                      // se reconnecter au Bon Coin
         case lot([String], IdeeLot?)        // composer un lot avec ces articles
@@ -30,7 +31,7 @@ struct Conseil: Identifiable {
 
 extension Appli {
     /// Jours entiers depuis une date « AAAA-MM-JJ… ».
-    private static func joursDepuis(_ s: String) -> Int? {
+    static func joursDepuis(_ s: String) -> Int? {
         guard s.count >= 10, let d = Appli.jourIso.date(from: String(s.prefix(10))) else { return nil }
         return max(0, Calendar.current.dateComponents([.day], from: Calendar.current.startOfDay(for: d), to: Calendar.current.startOfDay(for: Date())).day ?? 0)
     }
@@ -90,7 +91,8 @@ extension Appli {
 
     /// Le conseil en haut de la fiche : pas ceux que « Où c'est en vente » propose déjà juste dessous.
     func conseilFiche(_ a: Article) -> Conseil? {
-        conseils(pour: a).first { c in
+        if let c = conseilDispo(a), !estEcarte(c) { return c }
+        return conseils(pour: a).first { c in
             if case .regle(let r) = c.action { return ![.deposer, .redeposer, .ebay].contains(r.genre) }
             return true
         }
@@ -115,6 +117,7 @@ extension Appli {
                              raison: "Sans ça, tes **nouveaux messages** ne sont plus lus.", bouton: "Me connecter", action: .connexion, ecartable: false))
         }
         let ecrits = Set(l.compactMap(\.article))   // on répond d'abord, le reste attendra
+        l += articles.filter { !ecrits.contains($0.id) }.compactMap { conseilDispo($0) ?? conseilColis($0) }.filter { !estEcarte($0) }
         l += articles.filter { !ecrits.contains($0.id) }.compactMap { conseils(pour: $0).first }
         l += ideesAffichees.prefix(3).map { x in
             Conseil(id: "idee/" + x.id, force: x.complet ? 58 : 47, symbole: "shippingbox", titre: "\(x.theme) : à vendre ensemble",
@@ -129,6 +132,7 @@ extension Appli {
     func suivre(_ c: Conseil) {
         switch c.action {
         case .conversation(let cle): ouvrirConversation(cle, article: c.article)
+        case .message(let cle, let texte): messagerie.brouillonPret = (cle, texte); ouvrirConversation(cle, article: c.article)
         case .connexion: fenetre?.allerSurLeSite(.messages)
         case .effacer: effacerOuvert = true
         case .lot(let ids, let idee): allerA("en_vente"); commencerChoix(ids, theme: idee)

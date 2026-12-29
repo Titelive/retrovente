@@ -816,6 +816,7 @@
     ".ia{display:flex;flex-direction:column;gap:7px;background:var(--nuit);color:#fff;border-radius:18px;padding:12px;--papier:rgba(255,255,255,.06);--trait:rgba(255,255,255,.14);--gris:#B8B8B0;--encre:#fff}" +
     ".ia-t{display:flex;align-items:center;justify-content:space-between;gap:8px}.ia-t b{font:700 14px/1.2 var(--titre);display:flex;gap:6px;align-items:center}.etoile{color:var(--anis)}" +
     ".ia-attente{margin:8px 0 6px;padding:12px 14px;border-radius:14px;background:rgba(255,122,69,.16);color:inherit;font:600 14px/1.45 var(--texte)}" +
+    ".ia-profil{margin:0;font-size:12.5px;line-height:1.45;border-radius:10px;padding:7px 9px;background:rgba(191,232,200,.12);color:#CBEBD3}.ia-profil p{margin:0}.ia-profil b{font-weight:700}.ia-profil.faible{background:rgba(255,196,0,.14);color:#FFD66B}.ia-profil.douteux{background:rgba(255,122,69,.16);color:#FF9A70}.ia-profil-v{margin-top:3px!important}" +
     ".ia-verif{margin:0;font-size:12.5px;line-height:1.4;border-radius:10px;padding:7px 9px}.ia-verif.ok{background:rgba(255,122,69,.12);color:#FF7A45}.ia-verif.doute{background:rgba(255,196,0,.14);color:#FFD66B}" +
     ".ia-offre{margin:0;font-size:12.5px;line-height:1.4;border-radius:10px;padding:7px 9px;background:rgba(255,255,255,.07);color:#E2E8E6}.ia-offre.basse{background:rgba(246,196,185,.14);color:#F6D3CB}.ia-offre.ok{background:rgba(191,232,200,.12);color:#CBEBD3}.ia-offre b{font-weight:700}" +
     ".ia .mini{color:#fff}.ia .mini:hover:not(:disabled){background:var(--anis);border-color:var(--anis);color:var(--nuit)}.mini:disabled{opacity:.55;cursor:default}.ia-r{margin:0;font-size:12.5px;color:#B8B8B0}.ia-r.charge{animation:pulse 1.2s ease-in-out infinite}@keyframes pulse{50%{opacity:.45}}" +
@@ -1179,17 +1180,45 @@
     return !l.some(function (x) { return (x.innerText || "").trim(); }) && c.parentElement ? suivants(c.parentElement) : l;
   }
   function texteEncadre() { return blocsEncadre().map(function (x) { return "\n" + (x.innerText || ""); }).join("").slice(0, 1500); }
+  // Règle du vendeur : aucune note ou inscription très récente = profil douteux ; moins de 4,5/5 ou moins de 5 évaluations =
+  // profil trop faible. Même règle que le serveur (jugerAcheteur dans ia.mjs), essayée par test/acheteur.test.mjs.
+  var MOIS_PROFIL = ["janv", "fevr", "mars", "avr", "mai", "juin", "juil", "aout", "sept", "oct", "nov", "dec"];
+  // « Membre depuis janvier 2019 » → inscription, et nombre de mois écoulés.
+  function lireInscription(p, texte, maintenant) {
+    maintenant = maintenant || new Date();
+    var m = /membre depuis\s+([^\n]{1,40})/i.exec(texte);
+    if (m) {
+      var brut = m[1].trim().replace(/[.\s]+$/, ""), sa = brut.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+      p.inscription = brut.replace(/^le\s+/i, "");
+      var ma = /(?:(\d{1,2})\s+)?(janv|fevr|mars|avr|mai|juin|juil|aout|sept|oct|nov|dec)\w*\.?\s+(\d{4})/.exec(sa), rel = /(\d+)\s*(jours?|semaines?|mois|ans?)/.exec(sa);
+      if (ma) p.moisInscrit = (maintenant.getFullYear() - Number(ma[3])) * 12 + (maintenant.getMonth() - MOIS_PROFIL.indexOf(ma[2])) - (ma[1] && Number(ma[1]) > maintenant.getDate() ? 1 : 0);
+      else if (/aujourd|hier/.test(sa)) p.moisInscrit = 0;
+      else if (rel) p.moisInscrit = /jour|semaine/.test(rel[2]) ? 0 : /mois/.test(rel[2]) ? Number(rel[1]) : Number(rel[1]) * 12;
+      if (p.moisInscrit != null) p.moisInscrit = Math.max(0, p.moisInscrit);
+    }
+  }
+  function jugerProfil(p) {
+    if (!p) return null;
+    var recent = p.moisInscrit != null && p.moisInscrit < 3, virg = function (x) { return String(x).replace(".", ","); };
+    if (p.avis === 0) return { niveau: "douteux", raison: "aucune_note", texte: recent ? "Profil douteux : aucune note et inscrit depuis " + p.inscription : "Profil douteux : aucune note" };
+    if (recent) return { niveau: "douteux", raison: "recent", texte: "Profil douteux : inscrit très récemment (" + p.inscription + ")" };
+    if (p.note != null && p.note < 4.5) return { niveau: "faible", raison: "note_basse", texte: "Note trop basse : " + virg(p.note) + "/5 (moins de 4,5)" };
+    if (p.avis != null && p.avis < 5) return { niveau: "faible", raison: "peu_avis", texte: "Trop peu d'évaluations : " + p.avis + " (moins de 5)" };
+    return null;
+  }
   // Profil de l'acheteur, en haut de l'encadré : photo ronde, pseudo, puis « ★ 5 (46) » (rien du tout sans avis).
-  // { nom, avatar, note, avis } ; avis 0 seulement si la fiche est bien chargée et ne montre aucune note ; null : illisible.
+  // { nom, avatar, note, avis, inscription, moisInscrit, verdict } ; avis 0 seulement si la fiche est bien chargée et ne montre aucune note ; null : illisible.
   function profilLu() {
     var blocs = blocsEncadre(), lignes = texteEncadre().split("\n").map(function (x) { return x.replace(/\s+/g, " ").trim(); }).filter(Boolean);
     // Le haut de la fiche seulement : la suite est l'annonce, puis sa description, où « 5 (2) » ne serait pas une note.
     var nom = lignes.find(function (x) { return x.length > 1 && !/^en ligne$/i.test(x); }) || "", d = lignes.indexOf(nom);
     if (!nom) return null;
     var haut = lignes.slice(d + 1, d + 5).join(" "), m = /^(?:en ligne )?[★*]?\s*([0-5](?:[.,]\d{1,2})?)\s*\(\s*(\d[\d\s]*)\s*\)/i.exec(haut);
-    var p = { nom: nom, avatar: "", note: null, avis: null };
+    var p = { nom: nom, avatar: "", note: null, avis: null, inscription: "", moisInscrit: null, verdict: null }, col = colonneConversation().innerText || "";
     if (m) { p.avis = parseInt(m[2].replace(/\s/g, ""), 10); if (p.avis) p.note = parseFloat(m[1].replace(",", ".")); }
-    else if (/[àa] propos de cet acheteur/i.test(colonneConversation().innerText || "") && lignes.some(function (x) { return /\d\s?€/.test(x); })) p.avis = 0;
+    else if (/[àa] propos de cet acheteur/i.test(col) && lignes.some(function (x) { return /\d\s?€/.test(x); })) p.avis = 0;
+    lireInscription(p, (/[àa] propos de cet acheteur([\s\S]{0,300})/i.exec(col) || [])[1] || "");
+    p.verdict = jugerProfil(p);
     // La photo de l'annonce, plus bas, a des coins à peine arrondis : seule une image ronde est un avatar.
     var rond = function (x, w) {
       for (var k = 0; x && k < 4; x = x.parentElement, k++) {
@@ -1593,9 +1622,9 @@
     etat.ia = { cle: cle, charge: true, consigne: consigne || "" }; rafraichirIA();
     try {
       var c = etat.choisie || {}, lot = lotLu() || (c.lot && choixAJour() ? { n: c.n, prix: c.prix } : null);
-      var r = await rrDemander({ type: "reponse", annonce: c.lot ? "" : (c.id || ""), conversation: texteConversation(), lot: lot, offre: offreOfficielle(), acheteur: acheteurLu(), consigne: consigne || "", precedentes: consigne ? precedentes : [], mesMessages: mesMessages(), suite: !!consigne && dernierEstMoi(), dernierMoi: !consigne && dernierEstMoi(), refuserSansAvis: etat.refuserSansAvis !== false });
+      var r = await rrDemander({ type: "reponse", annonce: c.lot ? "" : (c.id || ""), conversation: texteConversation(), lot: lot, offre: offreOfficielle(), acheteur: acheteurLu(), consigne: consigne || "", precedentes: consigne ? precedentes : [], mesMessages: mesMessages(), suite: !!consigne && dernierEstMoi(), dernierMoi: !consigne && dernierEstMoi(), refuserSansAvis: etat.refuserSansAvis !== false, profilAcheteur: profilSur() });
       if (!etat.ia || etat.ia.cle !== cle || idConversation() !== idDepart) { rafraichirIA(); return; }   // autre conversation entre-temps : réponse jetée
-      etat.ia = { cle: cle, resume: r.resume, reponses: r.reponses || [], consigne: consigne || "", offre: r.offre || null, version: r.version || null, sansAvis: !!(r.acheteur && r.acheteur.sansAvis) };
+      etat.ia = { cle: cle, resume: r.resume, reponses: r.reponses || [], consigne: consigne || "", offre: r.offre || null, version: r.version || null, sansAvis: !!(r.acheteur && (r.acheteur.sansAvis || r.acheteur.decliner)), profil: profilSur() };
       if (consigne) etat.brouillonIA = "";
     } catch (e) {
       if (etat.ia && etat.ia.cle === cle && idConversation() === idDepart) etat.ia = { cle: cle, erreur: e.message, status: e.status };
@@ -1642,11 +1671,14 @@
     else if (i.resume) z.appendChild(el("p", { class: "ia-r", texte: i.resume }));
     // Langue ou compatibilité : ce qui a été vérifié, ou un rappel de vérifier avant d'envoyer.
     if (i.version && i.version.texte) z.appendChild(el("p", { class: "ia-verif " + (i.version.verifie ? "ok" : "doute"), texte: (i.version.verifie ? "✓ " : "⚠ ") + i.version.texte }));
-    // Acheteur sans avis : ta règle s'applique, désactivable d'un clic (l'IA repropose alors des réponses normales).
+    // Profil de l'acheteur : note, évaluations, inscription ; en couleur quand ta règle propose de décliner.
+    var pf = i.profil || profilSur();
+    if (pf && (pf.avis != null || pf.verdict)) z.appendChild(lignePanneauProfil(pf));
+    // Profil douteux ou trop faible : ta règle s'applique, désactivable d'un clic (l'IA repropose alors des réponses normales).
     if (i.sansAvis) {
       z.appendChild(el("div", { class: "ia-nego" }, [el("button", { class: "pastille nego", type: "button", role: "switch", "aria-checked": String(etat.refuserSansAvis !== false), onclick: function () {
         etat.refuserSansAvis = etat.refuserSansAvis === false; try { RR.storage.local.set({ refuserSansAvis: etat.refuserSansAvis }); } catch (e) {} proposerIA(true);
-      } }, [etat.refuserSansAvis !== false ? "✓ " : "+ ", "Refuser les acheteurs sans avis"])]));
+      } }, [etat.refuserSansAvis !== false ? "✓ " : "+ ", "Décliner les profils douteux"])]));
     }
     var qui = acheteurLu(), choisie = etat.choisie || {};
     // Réponses qui tiennent le prix : on peut y ajouter « Pas de négociation possible… » d'un clic.
@@ -1669,6 +1701,17 @@
     });
     z.appendChild(parlerIA());
   }
+  // « ★ 4,8/5 · 46 évaluations · Membre depuis janvier 2019 », puis la raison du refus s'il y en a une.
+  function lignePanneauProfil(p) {
+    var v = p.verdict || jugerProfil(p), morceaux = [];
+    morceaux.push(el("b", { texte: p.note != null ? "★ " + String(p.note).replace(".", ",") + "/5" : p.avis === 0 ? "Aucune note" : "Note illisible" }));
+    if (p.avis != null) morceaux.push(" · ", el("b", { texte: p.avis + (p.avis > 1 ? " évaluations" : " évaluation") }));
+    if (p.inscription) morceaux.push(" · Membre depuis ", el("b", { texte: p.inscription }));
+    var l = el("div", { class: "ia-profil" + (v ? " " + v.niveau : "") }, [el("p", {}, morceaux)]);
+    if (v) l.appendChild(el("p", { class: "ia-profil-v" }, [el("b", { texte: v.texte }), " : je te propose de décliner poliment."]));
+    return l;
+  }
+  function profilSur() { try { return profilLu(); } catch (e) { return null; } }
   var TIENT_PRIX = { ferme: 1, couper_court: 1 };
   // « … je préfère le garder à 330 € 🙂 » → « … je préfère le garder à 330 €. Pas de négociation possible, les jeux sont dans la fourchette basse du marché 🙂 »
   function phraseSansNego(a) {
@@ -2258,7 +2301,7 @@
       recaler(); if (!etat.choisie) etat.choisie = deviner(true) || deviner();
       var c = etat.choisie || {}, lot = lotLu() || (c.lot && choixAJour() ? { n: c.n, prix: c.prix } : null);
       try {
-        var r = await rrDemander({ type: "reponse", annonce: c.lot ? "" : (c.id || ""), conversation: texteConversation(), lot: lot, offre: offreOfficielle(), acheteur: acheteurLu(), consigne: consigne || "", precedentes: [], mesMessages: mesMessages(), suite: !!consigne && dernierEstMoi(), dernierMoi: !consigne && dernierEstMoi(), refuserSansAvis: etat.refuserSansAvis !== false });
+        var r = await rrDemander({ type: "reponse", annonce: c.lot ? "" : (c.id || ""), conversation: texteConversation(), lot: lot, offre: offreOfficielle(), acheteur: acheteurLu(), consigne: consigne || "", precedentes: [], mesMessages: mesMessages(), suite: !!consigne && dernierEstMoi(), dernierMoi: !consigne && dernierEstMoi(), refuserSansAvis: etat.refuserSansAvis !== false, profilAcheteur: profilSur() });
         var qui = acheteurLu();
         return { article: c.titre || "", resume: r.resume || "", offre: r.offre || null, version: r.version || null,
                  reponses: (r.reponses || []).map(function (x) { return { approche: x.approche || "", titre: x.titre || "", fixe: !!x.fixe, texte: x.fixe ? (x.texte || "") : smiley(personnaliser(x.texte || "", qui)) }; }) };

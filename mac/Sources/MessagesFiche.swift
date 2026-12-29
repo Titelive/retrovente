@@ -583,7 +583,7 @@ struct MessagesFiche: View {
 
     // MARK: Réponse
 
-    private var peutEnvoyer: Bool { !m.envoi && !m.brouillon.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    private var peutEnvoyer: Bool { !m.envoi && !m.filCharge && !m.brouillon.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 
     /// L'acheteur ne veut que quelques articles du lot (rien si tu as déjà répondu en dernier).
     private var demandePartie: DemandePartie? {
@@ -653,6 +653,7 @@ struct MessagesFiche: View {
     private var redaction: some View {
         VStack(alignment: .leading, spacing: 10) {
             if let d = demandePartie { CartePartieLot(demande: d, brouillon: $m.brouillon) }
+            if let c = ouverte, !m.filCharge { CarteRelance(appli: appli, article: article, conversation: c, brouillon: $m.brouillon).id(c.cle) }
             HStack(spacing: 8) {
                 Image(systemName: "sparkles").foregroundStyle(Color.rrIcone)
                 Text("L'IA te propose").font(.callout.weight(.bold))

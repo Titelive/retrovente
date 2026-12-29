@@ -43,7 +43,11 @@ try {
     await p.addScriptTag({ content: lire("commun.js") });
     await p.addScriptTag({ content: lire("lbc.js") });
     const f = await p.evaluate(() => window.rrMessagerie.fil());
-    assert.deepEqual(f.profil, attendu, titre);
+    const { inscription, moisInscrit, verdict, ...lu } = f.profil;
+    assert.deepEqual(lu, attendu, titre);
+    if (options.apropos !== false) { assert.equal(inscription, "mai 2015", titre); assert.ok(moisInscrit > 100, titre); }
+    // Règle de refus : aucun avis = douteux ; illisible ou bon profil = rien.
+    assert.equal(verdict && verdict.raison, attendu.avis === 0 ? "aucune_note" : null, titre);
     assert.ok(f.messages.some((m) => /toujours disponible/.test(m.texte)), titre);
     await p.close();
   }
