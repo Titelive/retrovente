@@ -33,6 +33,7 @@ verifier("prix d'achat signalé", faits { $0.prix = 60; $0.jours = 20; $0.prixAc
 verifier("sans prix, avec cote", faits { $0.prix = nil }.first?.prix == 45)
 verifier("sans prix ni cote", faits { $0.prix = nil; $0.conseille = nil }.first?.genre == .coter)
 verifier("annonce disparue : elle passe devant tout", faits { $0.morte = true; $0.prix = 90; $0.jours = 40 }.map(\.genre) == [.redeposer])
+verifier("en pause : aucun conseil, ni prix ni relance", faits { $0.pause = true; $0.prix = 90; $0.vues = 200; $0.favoris = 9; $0.jours = 60 }.isEmpty)
 verifier("en validation : on attend", faits { $0.attente = true; $0.prix = nil }.isEmpty)
 verifier("pas en ligne", faits { $0.surLbc = false; $0.surEbay = false }.first?.genre == .deposer)
 verifier("dans un lot en ligne : rien à déposer", faits { $0.surLbc = false; $0.surEbay = false; $0.dansUnLotEnLigne = true }.isEmpty)

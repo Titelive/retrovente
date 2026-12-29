@@ -14,6 +14,7 @@ struct FaitsArticle {
     var preuvesFaites = false  // l'article et le colis sont photographiés
     var surLbc = false, surEbay = false
     var attente = false        // déposée, pas encore validée par Le Bon Coin
+    var pause = false          // annonce en pause sur Le Bon Coin
     var morte = false          // l'annonce n'est plus en ligne
     var dansUnLotEnLigne = false
     var prix: Double? = nil, prixAchat: Double? = nil
@@ -76,7 +77,8 @@ enum ReglesConseils {
                                  raison: (j < 1 ? "**Vendu aujourd'hui**" : "**Vendu il y a \(duree(j))**") + (a.rangement.isEmpty ? "." : ", rangé : **\(a.rangement)**.")
                                     + (a.preuvesFaites ? " Passe-le en **Envoyé** une fois le colis parti." : " Prends-le en **photo** avant l'envoi."))]
         }
-        guard a.enVente, !a.attente else { return [] }
+        // En pause : personne ne la voit, il n'y a rien à conseiller avant sa réactivation.
+        guard a.enVente, !a.attente, !a.pause else { return [] }
         if a.morte {
             return [RegleConseil(genre: .redeposer, force: 95, titre: "Annonce plus en ligne", raison: "Le Bon Coin l'a **désactivée**, ou elle a **expiré** : redépose-la pour la vendre.")]
         }

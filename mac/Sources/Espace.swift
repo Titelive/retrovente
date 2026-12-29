@@ -153,16 +153,15 @@ struct Trophees: View {
             GeometryReader { g in
                 let tf = l.filter { $0.groupe == famille.nom }, espace: CGFloat = 14, w = g.size.width - 2 * marge
                 let bien = Equilibre.colonnes(tf.count, w, mini: Trophees.largeurMin, espace: espace)
-                // Si ça déborde en hauteur, autant de colonnes que possible (la dernière rangée reste centrée).
+                // Si ça déborde en hauteur, autant de colonnes que possible (chaque rangée remplit la largeur).
                 let c = CGFloat(Equilibre.rangees([tf.count], bien)) * 204 > g.size.height ? max(bien, min(tf.count, Equilibre.maximum(w, mini: Trophees.largeurMin, espace: espace))) : bien
-                let largeur = min(300, Equilibre.largeur(w, c, espace: espace))
                 let serre = Trophees.serrees && CGFloat(Equilibre.rangees([tf.count], c)) * 204 > g.size.height
                 ScrollView {
                     VStack(spacing: serre ? 10 : espace) {
                         ForEach(Rangee.decouper(tf, c)) { r in
                             HStack(alignment: .top, spacing: espace) {
-                                ForEach(r.elements) { t in CarteTrophee(t: t, rang: tf.firstIndex { $0.nom == t.nom } ?? 0, compacte: serre).frame(width: largeur) }
-                            }.frame(maxWidth: .infinity)
+                                ForEach(r.elements) { t in CarteTrophee(t: t, rang: tf.firstIndex { $0.nom == t.nom } ?? 0, compacte: serre).frame(minWidth: 0, maxWidth: .infinity) }
+                            }.fixedSize(horizontal: false, vertical: true)
                         }
                     }.padding(.horizontal, marge).padding(.top, serre ? 8 : 12).padding(.bottom, serre ? 12 : 22)
                 }
@@ -237,7 +236,7 @@ struct CarteTrophee: View {
             HStack(spacing: 8) { GeometryReader { g in
                 ZStack(alignment: .leading) {
                     Capsule().fill(Color.rrTrait)
-                    Capsule().fill(t.ok ? teinte.vif : Color.rrDoux.opacity(0.6))
+                    Capsule().fill(t.ok ? teinte.vif : Color.rrPrune)
                         .frame(width: max(t.val > 0 ? 6 : 0, g.size.width * rempli))
                 }
             }.frame(height: 6)
@@ -257,6 +256,7 @@ struct CarteTrophee: View {
                 .clipShape(RoundedRectangle(cornerRadius: 22)).allowsHitTesting(false).blendMode(.plusLighter)
             }
         }
+        .frame(maxHeight: .infinity, alignment: .top)   // toutes les cartes d'une rangée à la même hauteur
         .modifier(FondTrophee(teinte: t.ok ? teinte : nil))
         .shadow(color: (t.ok ? teinte.vif : Color.rrOmbre).opacity(survol ? 0.35 : 0), radius: survol ? 14 : 0, y: survol ? 6 : 0)
         .scaleEffect(sansMouvement ? 1 : (visible ? (survol ? 1.03 : 1) : 0.92))
@@ -473,6 +473,7 @@ struct MonCompte: View {
     @AppStorage("retirerDePhotos") private var retirerDePhotos = true
     /// Le compte est rangé en quatre onglets courts, au lieu d'une longue page.
     @State private var onglet = ProcessInfo.processInfo.environment["RR_DEMO_ONGLET"] ?? "profil"   // démo : onglet à photographier
+    private func ouvrirOnglet() { if let o = appli.ongletCompte { onglet = o; appli.ongletCompte = nil } }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -481,6 +482,8 @@ struct MonCompte: View {
                 let l = ["profil", "vendeur", "liens", "securite"]
                 onglet = l[((l.firstIndex(of: onglet) ?? 0) + d + l.count) % l.count]
             }
+            .onAppear { ouvrirOnglet() }
+            .onChange(of: appli.ongletCompte) { _ in ouvrirOnglet() }
             EnTete(titre: "Mon compte", sousTitre: appli.profil.email) {
                 Button(role: .destructive) { Task { await appli.deconnecter() } } label: { Label("Me déconnecter", systemImage: "rectangle.portrait.and.arrow.right") }.boutonVerre()
             }
@@ -518,8 +521,11 @@ struct MonCompte: View {
                             formule
                         }
                     } else if onglet == "vendeur" {
-                        // Côte à côte et en premier : tous les réglages se voient sans défiler.
-                        RangeeAdaptee(alignement: .top) { ReglagesBaisse(); ReglagesOffres() }
+                        #if os(macOS)
+                        ReglagesVacances(appli: appli, vacances: appli.vacances)
+                        #endif
+                        // Côte à côte : tous les réglages se voient sans défiler.
+                        RangeeAdaptee(alignement: .top) { ReglagesBaisse(); ReglagesOffres() }.fixedSize(horizontal: false, vertical: true)   // deux cartes de la même hauteur
                         ProfilVendeur(appli: appli, info: $info)
                     } else if onglet == "liens" {
                         carte("Le Bon Coin", "bolt.fill") {
@@ -645,7 +651,7 @@ struct ProfilVendeur: View {
                                 Label { Text(o.1) } icon: { if pris { Image(systemName: "checkmark") } }
                                     .font(.callout.weight(pris ? .semibold : .regular))
                                     .padding(.horizontal, 12).padding(.vertical, 7)
-                                    .foregroundStyle(pris ? Color.white : Color.primary)
+                                    .foregroundStyle(pris ? Color.white : Color.rrTexteFort)
                                     .background(Capsule().fill(pris ? Color.rrAccent : Color.rrTrait))
                             }.auClavier().buttonStyle(.plain)
                         }

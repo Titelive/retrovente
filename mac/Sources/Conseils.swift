@@ -14,6 +14,7 @@ struct Conseil: Identifiable {
         case conversation(String)           // répondre à un acheteur
         case effacer                        // lots à retirer des sites
         case connexion                      // se reconnecter au Bon Coin
+        case vacances                       // voir ou finir ses vacances
         case lot([String], IdeeLot?)        // composer un lot avec ces articles
     }
     /// Change dès que la situation change : un conseil écarté peut revenir avec d'autres chiffres.
@@ -38,13 +39,18 @@ extension Appli {
         let f = DateFormatter(); f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "yyyy-MM-dd"; return f
     }()
 
+    /// Les jours de vacances ou de pause ne comptent pas : personne ne voyait l'annonce.
+    private func joursEnVente(_ a: Article, depuis s: String) -> Int? {
+        Appli.joursDepuis(s).map { max(0, $0 - ReglesVacances.joursAbsents(depuis: s, jusqua: Vacances.aujourdhui, vacances.periodes + periodesPause(a))) }
+    }
+
     private func faits(_ a: Article) -> FaitsArticle {
         var f = FaitsArticle()
         f.id = a.id; f.titre = a.titre; f.lot = a.estLot
         f.enVente = a.statut == "en_vente"
         if a.statut == "vendu", a.remise != "main_propre", a.suivi.isEmpty, a.livreLe.isEmpty, !(lotDe(a)?.vendu ?? false) { f.aEnvoyerDepuis = Appli.joursDepuis(a.dateVente) }
         f.rangement = rangementDe(a); f.preuvesFaites = a.preuvesFaites
-        f.morte = a.annonceMorte(self); f.attente = enAttente(a)
+        f.morte = a.annonceMorte(self); f.attente = enAttente(a); f.pause = enPause(a)
         f.surLbc = a.publiee; f.surEbay = !a.annonceEbay.isEmpty
         f.dansUnLotEnLigne = lotsDe(a).contains { !$0.vendu && $0.statut != "retire" && ($0.publiee || !$0.annonceEbay.isEmpty) }
         f.prix = a.prixDemande; f.prixAchat = a.prixAchat; f.prixFerme = a.prixFerme
@@ -55,8 +61,8 @@ extension Appli {
         let convs = messagerie.conversationsDe(a.id)
         f.conversations = convs.count; f.conversationsRecentes = convs.filter(\.recent).count
         // Date de la première mise en vente : la remettre en ligne ne la change pas.
-        f.jours = Appli.joursDepuis(a.dateMiseEnVente.isEmpty ? a.cree : a.dateMiseEnVente)
-        f.joursDepuisPrix = a.histPrix.count > 1 ? a.histPrix.last.flatMap { Appli.joursDepuis($0.j) } : nil
+        f.jours = joursEnVente(a, depuis: a.dateMiseEnVente.isEmpty ? a.cree : a.dateMiseEnVente)
+        f.joursDepuisPrix = a.histPrix.count > 1 ? a.histPrix.last.flatMap { joursEnVente(a, depuis: $0.j) } : nil
         f.photos = a.photos.count
         f.texteVide = a.texteAnnonce.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         return f
@@ -64,7 +70,8 @@ extension Appli {
 
     /// Les conseils d'un article, le plus utile d'abord, sans ceux écartés.
     func conseils(pour a: Article) -> [Conseil] {
-        ReglesConseils.pour(faits(a), ReglesBaisse.enregistrees).map { r in
+        // En vacances : on envoie ce qui est vendu, le reste attend le retour.
+        ReglesConseils.pour(faits(a), ReglesBaisse.enregistrees).filter { !vacances.absent || $0.genre == .envoyer }.map { r in
             let bouton: String, symbole: String
             switch r.genre {
             case .envoyer: (bouton, symbole) = ("C'est envoyé", "shippingbox")
@@ -105,6 +112,12 @@ extension Appli {
             l.append(Conseil(id: "effacer", force: 100, symbole: "trash", titre: aEffacer > 1 ? "\(aEffacer) lots à retirer des sites" : "Un lot à retirer des sites",
                              raison: "Un de ses articles est **déjà vendu** : retire l'annonce pour ne pas le vendre **deux fois**.", bouton: "Voir", action: .effacer, ecartable: false))
         }
+        if let e = vacances.etat, vacances.absent {
+            let rate = e.erreur != nil
+            l.append(Conseil(id: "vacances", force: rate ? 99 : 60, symbole: "beach.umbrella", titre: rate ? "Vacances : à vérifier" : "En vacances",
+                             raison: e.erreur ?? "**\(Vacances.pl(e.enPause.count))** en pause, retour **\(ReglesVacances.lisible(e.periode.retour))**.",
+                             bouton: rate ? "Voir" : "Gérer", action: .vacances, ecartable: false))
+        }
         for c in messagerie.conversations where c.nonLu {
             guard let id = messagerie.rattachees[c.cle] else { continue }
             let qui = c.acheteur.isEmpty ? "Un acheteur" : c.acheteur
@@ -117,19 +130,23 @@ extension Appli {
         }
         let ecrits = Set(l.compactMap(\.article))   // on répond d'abord, le reste attendra
         l += articles.filter { !ecrits.contains($0.id) }.compactMap { conseils(pour: $0).first }
-        l += ideesAffichees.prefix(3).map { x in
+        if !vacances.absent { l += ideesAffichees.filter { !$0.articles.contains { parId($0).map(enPause) ?? false } }.prefix(3).map { x in
             Conseil(id: "idee/" + x.id, force: x.complet ? 58 : 47, symbole: "shippingbox", titre: "\(x.theme) : à vendre ensemble",
                     raison: "**\(x.articles.count) articles**" + (x.conseille.map { " pour **\(ReglesConseils.euros($0.rounded()))**" } ?? "") + (x.complet ? ", la **série est complète**." : ", ça part souvent mieux en **lot**."),
                     bouton: "Voir le lot", article: x.articles.first, action: .lot(x.articles, x))
-        }.filter { !estEcarte($0) }
+        }.filter { !estEcarte($0) } }
         return l.enumerated().sorted { $0.element.force != $1.element.force ? $0.element.force > $1.element.force : $0.offset < $1.offset }.map(\.element)
     }
+
+    /// « Mon compte » > vendeur, où se règlent les vacances.
+    func ouvrirVacances() { selection = nil; ongletCompte = "vendeur"; compteOuvert = true }
 
     // MARK: Suivre ou écarter
 
     func suivre(_ c: Conseil) {
         switch c.action {
         case .conversation(let cle): ouvrirConversation(cle, article: c.article)
+        case .vacances: ouvrirVacances()
         case .connexion: fenetre?.allerSurLeSite(.messages)
         case .effacer: effacerOuvert = true
         case .lot(let ids, let idee): allerA("en_vente"); commencerChoix(ids, theme: idee)

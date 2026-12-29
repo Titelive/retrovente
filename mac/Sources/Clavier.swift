@@ -106,9 +106,11 @@ final class Clavier {
             return
         }
         guard r.indices.contains(y + dy) else { return }
-        // Une dernière rangée incomplète est centrée : on va à la carte la plus proche en dessous ou au-dessus.
-        let autre = r[y + dy], centre = Double(x) - Double(r[y].count - 1) / 2 + Double(autre.count - 1) / 2
-        m.curseur = autre[min(max(Int(centre.rounded(.down)), 0), autre.count - 1)]
+        // Chaque rangée va d'un bord à l'autre, sauf un petit groupe, calé à gauche avec des cartes de taille normale :
+        // on va à la carte placée juste en dessous ou au-dessus du milieu de la carte choisie.
+        func places(_ l: [String]) -> Double { Double(l.count * 2 <= m.colonnes ? m.colonnes : l.count) }
+        let autre = r[y + dy], milieu = (Double(x) + 0.5) / places(r[y])
+        m.curseur = autre[min(max(Int(milieu * places(autre)), 0), autre.count - 1)]
     }
 
     // MARK: Actions des menus
@@ -123,7 +125,7 @@ final class Clavier {
     func possible(_ c: CommandeClavier) -> Bool {
         guard m.etat == .connecte, m.visionneuse == nil else { return false }
         switch c {
-        case .rubrique, .relireMessages: return true
+        case .rubrique, .relireMessages, .vacances: return true
         case .repondreAlerte, .alertePlusTard: return !m.alertes.isEmpty
         default: break
         }
@@ -155,7 +157,7 @@ final class Clavier {
         case .formatEbay, .dureeEbay: return a.annonceEbay.isEmpty && !a.vendu
         case .prendreCote: return a.cote?.conseille != nil
         case .deposer: return ["en_vente", "retire"].contains(a.statut) && !m.enAttente(a) && (!a.publiee || a.annonceMorte(m))
-        case .mettreAJour: return enLigne
+        case .mettreAJour: return enLigne && !m.enPause(a)
         case .voirLbc: return a.publiee || m.enAttente(a)
         case .relierLbc: return !a.publiee && !a.vendu
         case .oublierLbc: return a.publiee
@@ -192,6 +194,7 @@ final class Clavier {
         guard possible(c) else { return }
         switch c {
         case .rubrique(let r): fenetre.aller(.appli); m.allerA(r); return
+        case .vacances: fenetre.aller(.appli); m.ouvrirVacances(); return
         case .tri(let t): m.tri = t; return
         case .groupe(let g): m.groupe = g; return
         case .affichage(let v): m.affichage = v; return

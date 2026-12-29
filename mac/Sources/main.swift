@@ -62,7 +62,7 @@ final class Delegue: NSObject, NSApplicationDelegate, NSMenuItemValidation, UNUs
     @objc func aPropos(_ s: Any?) {
         let verif = MiseAJour.shared.derniereVerification.map { "Dernière recherche de mise à jour : " + $0.formatted(date: .abbreviated, time: .shortened) + "." } ?? ""
         let credits = NSAttributedString(string: "L'appli RetroRevente et Le Bon Coin réunis.\nExtension intégrée : version \(Extension.version).\n\(verif)\nCréé par Titelive · titelive.me",
-                                         attributes: [.font: NSFont.systemFont(ofSize: 11), .foregroundColor: NSColor.secondaryLabelColor])
+                                         attributes: [.font: NSFont.systemFont(ofSize: 11), .foregroundColor: NSColor.labelColor])
         NSApp.orderFrontStandardAboutPanel(options: [.credits: credits])
         NSApp.activate(ignoringOtherApps: true)
     }
@@ -101,7 +101,8 @@ enum Menus {
             item("Rechercher les mises à jour…", #selector(Delegue.chercherMiseAJour(_:)), "", [], NSApp.delegate as AnyObject),
             item("Rechercher automatiquement les mises à jour", #selector(Delegue.basculerRechercheAuto(_:)), "", [], NSApp.delegate as AnyObject),
             item("Installer automatiquement les mises à jour", #selector(Delegue.basculerInstallationAuto(_:)), "", [], NSApp.delegate as AnyObject), sep(),
-            cmd("Réglages et compte…", .rubrique("@compte"), ","), sep(),
+            cmd("Réglages et compte…", .rubrique("@compte"), ","),
+            cmd("Vacances : mettre mes annonces en pause…", .vacances, "v", [.command, .control]), sep(),
             item("Masquer RetroRevente", #selector(NSApplication.hide(_:)), "h"),
             item("Masquer les autres", #selector(NSApplication.hideOtherApplications(_:)), "h", [.command, .option]),
             item("Tout afficher", #selector(NSApplication.unhideAllApplications(_:))), sep(),
