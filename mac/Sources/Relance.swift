@@ -26,7 +26,7 @@ struct Relance: Equatable {
 extension Appli {
     /// Une annonce en ligne d'un article à vendre, dont on connaît le numéro.
     func relancable(_ a: Article) -> Bool {
-        a.statut == "en_vente" && a.publiee && !a.annonceMorte(self) && !enAttente(a) && !Relance.numero(a.annonce).isEmpty
+        a.statut == "en_vente" && a.publiee && !a.annonceMorte(self) && !enAttente(a) && !enPause(a) && !Relance.numero(a.annonce).isEmpty
     }
 }
 

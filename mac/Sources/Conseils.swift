@@ -39,15 +39,17 @@ extension Appli {
         let f = DateFormatter(); f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "yyyy-MM-dd"; return f
     }()
 
-    /// Les jours de vacances ne comptent pas : l'annonce était en pause.
-    private func joursEnVente(depuis s: String) -> Int? { Appli.joursDepuis(s).map { max(0, $0 - vacances.joursAbsents(depuis: s)) } }
+    /// Les jours de vacances ou de pause ne comptent pas : personne ne voyait l'annonce.
+    private func joursEnVente(_ a: Article, depuis s: String) -> Int? {
+        Appli.joursDepuis(s).map { max(0, $0 - ReglesVacances.joursAbsents(depuis: s, jusqua: Vacances.aujourdhui, vacances.periodes + periodesPause(a))) }
+    }
 
     private func faits(_ a: Article) -> FaitsArticle {
         var f = FaitsArticle()
         f.id = a.id; f.titre = a.titre; f.lot = a.estLot
         f.enVente = a.statut == "en_vente"
         if a.statut == "vendu", a.remise != "main_propre", a.suivi.isEmpty, a.livreLe.isEmpty, !(lotDe(a)?.vendu ?? false) { f.aEnvoyerDepuis = Appli.joursDepuis(a.dateVente) }
-        f.morte = a.annonceMorte(self); f.attente = enAttente(a)
+        f.morte = a.annonceMorte(self); f.attente = enAttente(a); f.pause = enPause(a)
         f.surLbc = a.publiee; f.surEbay = !a.annonceEbay.isEmpty
         f.dansUnLotEnLigne = lotsDe(a).contains { !$0.vendu && $0.statut != "retire" && ($0.publiee || !$0.annonceEbay.isEmpty) }
         f.prix = a.prixDemande; f.prixAchat = a.prixAchat; f.prixFerme = a.prixFerme
@@ -58,8 +60,8 @@ extension Appli {
         let convs = messagerie.conversationsDe(a.id)
         f.conversations = convs.count; f.conversationsRecentes = convs.filter(\.recent).count
         // Date de la première mise en vente : la remettre en ligne ne la change pas.
-        f.jours = joursEnVente(depuis: a.dateMiseEnVente.isEmpty ? a.cree : a.dateMiseEnVente)
-        f.joursDepuisPrix = a.histPrix.count > 1 ? a.histPrix.last.flatMap { joursEnVente(depuis: $0.j) } : nil
+        f.jours = joursEnVente(a, depuis: a.dateMiseEnVente.isEmpty ? a.cree : a.dateMiseEnVente)
+        f.joursDepuisPrix = a.histPrix.count > 1 ? a.histPrix.last.flatMap { joursEnVente(a, depuis: $0.j) } : nil
         f.photos = a.photos.count
         f.texteVide = a.texteAnnonce.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         return f
@@ -127,7 +129,7 @@ extension Appli {
         }
         let ecrits = Set(l.compactMap(\.article))   // on répond d'abord, le reste attendra
         l += articles.filter { !ecrits.contains($0.id) }.compactMap { conseils(pour: $0).first }
-        if !vacances.absent { l += ideesAffichees.prefix(3).map { x in
+        if !vacances.absent { l += ideesAffichees.filter { !$0.articles.contains { parId($0).map(enPause) ?? false } }.prefix(3).map { x in
             Conseil(id: "idee/" + x.id, force: x.complet ? 58 : 47, symbole: "shippingbox", titre: "\(x.theme) : à vendre ensemble",
                     raison: "**\(x.articles.count) articles**" + (x.conseille.map { " pour **\(ReglesConseils.euros($0.rounded()))**" } ?? "") + (x.complet ? ", la **série est complète**." : ", ça part souvent mieux en **lot**."),
                     bouton: "Voir le lot", article: x.articles.first, action: .lot(x.articles, x))

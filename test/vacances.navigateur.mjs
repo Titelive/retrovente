@@ -32,7 +32,17 @@ function dessiner() { document.getElementById("l").innerHTML = A.map(function (a
 dessiner();
 </script></body>`;
 
+// Le relevé de « Mes annonces » (Stats.swift) lit aussi quelles annonces sont en pause.
+const stats = fs.readFileSync(path.join(ici, "../mac/Sources/Stats.swift"), "utf8");
+const releve = stats.match(/let js = """\n([\s\S]*?)\n        """/)[1].replaceAll("\\\\", "\\");
 const nav = await pw.chromium.launch();
+const lirePauses = async (annonces) => {
+  const p = await nav.newPage();
+  await p.route("**/*", (r) => r.fulfill({ contentType: "text/html", body: PAGE(annonces, "direct") }));
+  await p.goto("https://www.leboncoin.fr/compte/part/mes-annonces");
+  const r = JSON.parse(await p.evaluate((js) => (0, eval)(js), releve)); await p.close();
+  return r.pause;
+};
 const jouer = async (annonces, cas, action, ids = []) => {
   const p = await nav.newPage();
   await p.route("**/*", (r) => r.fulfill({ contentType: "text/html", body: PAGE(annonces, cas) }));
@@ -67,5 +77,9 @@ try {
   assert.deepEqual(await jouer(LISTE, "autre", "pause").then((r) => [r.fin, r.clics]), ["", ["pause 3000000001"]]);
   assert.deepEqual(await jouer(LISTE, "bloque", "pause").then((r) => [r.fin, r.clics]), ["", ["pause 3000000001"]]);
   assert.equal((await jouer([], "direct", "pause")).enLigne, 0);
-  console.log("Vacances : 10 cas réussis.");
+  // Pauses mises à la main : la bonne annonce seulement, même avec deux annonces en tout.
+  assert.deepEqual(await lirePauses(LISTE), ["3000000002"]);
+  assert.deepEqual(await lirePauses(LISTE.slice(0, 2)), ["3000000002"]);
+  assert.deepEqual(await lirePauses([LISTE[0]]), []);
+  console.log("Vacances : 13 cas réussis.");
 } finally { await nav.close(); }

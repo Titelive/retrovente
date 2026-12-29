@@ -41,7 +41,6 @@ final class Vacances: NSObject, ObservableObject, WKNavigationDelegate {
     /// Absent en ce moment (jusqu'à ce que tout soit réactivé).
     var absent: Bool { etat.map { ReglesVacances.etape($0, aujourdhui: Vacances.aujourdhui) != .attendre } ?? false }
     var periodes: [PeriodeVacances] { passees + (etat.map { [$0.periode] } ?? []) }
-    func joursAbsents(depuis: String) -> Int { ReglesVacances.joursAbsents(depuis: depuis, jusqua: Vacances.aujourdhui, periodes) }
     /// Cette annonce est en pause par l'app : elle n'a pas disparu.
     func tient(_ annonce: String) -> Bool { !annonce.isEmpty && etat?.enPause[Relance.numero(annonce)] != nil }
 
@@ -157,7 +156,7 @@ final class Vacances: NSObject, ObservableObject, WKNavigationDelegate {
         let faites = Set(o["faites"] as? [String] ?? [])   // annonces déjà dans l'état voulu
         if let id = attendue {
             if faites.contains(id) {
-                attendue = nil; reussies += 1; progres = Date()
+                attendue = nil; reussies += 1; progres = Date(); appli?.pausesRelues([id], pause: action == .pause ? [id] : [])
                 if action == .reprise { etat?.enPause[id] = nil }
             } else if Date().timeIntervalSince(cliques[id] ?? Date()) > 25 { rates.insert(id); attendue = nil; progres = Date() }
             return
@@ -307,6 +306,56 @@ final class Vacances: NSObject, ObservableObject, WKNavigationDelegate {
     r.suivante = s && s.href && s.href.indexOf(location.origin) === 0 ? s.href : "";
     return rendre(r);
     """
+}
+
+// MARK: Annonces en pause, par la personne ou par l'app
+
+struct PauseAnnonce: Codable, Equatable {
+    /// Numéro de l'annonce en pause et jour où l'app l'a vue ainsi ; nil : pas en pause.
+    var numero: String?, depuis: String?
+    var passees: [PeriodeVacances] = []
+    private static let cle = "annoncesEnPause"
+    private static var demo: Bool { ProcessInfo.processInfo.environment["RR_DEMO"] != nil }
+    static func lire() -> [String: PauseAnnonce] {
+        guard !demo else { return [:] }
+        return UserDefaults.standard.data(forKey: cle).flatMap { try? JSONDecoder().decode([String: PauseAnnonce].self, from: $0) } ?? [:]
+    }
+    static func ecrire(_ p: [String: PauseAnnonce]) {
+        guard !demo, let d = try? JSONEncoder().encode(p) else { return }
+        UserDefaults.standard.set(d, forKey: cle)
+    }
+}
+
+extension Appli {
+    /// L'annonce est en pause sur Le Bon Coin : cachée aux acheteurs, mais pas disparue.
+    func enPause(_ a: Article) -> Bool {
+        guard a.publiee, !a.vendu else { return false }
+        if ProcessInfo.processInfo.environment["RR_DEMO_PAUSE"] == a.id { return true }   // démo
+        return vacances.tient(a.annonce) || (pauses[a.id]?.numero).map { $0 == Relance.numero(a.annonce) } ?? false
+    }
+    func periodesPause(_ a: Article) -> [PeriodeVacances] {
+        guard let p = pauses[a.id] else { return [] }
+        guard let d = p.depuis else { return p.passees }
+        return p.passees + [PeriodeVacances(debut: d, retour: Vacances.aujourdhui)]
+    }
+    /// « Mes annonces » relue : `vues` y figurent, dont `pause` en pause.
+    func pausesRelues(_ vues: Set<String>, pause: Set<String>) {
+        var l = pauses
+        let jour = Vacances.aujourdhui
+        for a in articles {
+            let n = Relance.numero(a.annonce)
+            guard !n.isEmpty, vues.contains(n) else { continue }
+            var p = l[a.id] ?? PauseAnnonce()
+            if pause.contains(n) {
+                if p.numero != n || p.depuis == nil { p.numero = n; p.depuis = p.depuis ?? jour }
+            } else if let d = p.depuis {
+                if d < jour { p.passees = Array((p.passees + [PeriodeVacances(debut: d, retour: jour)]).suffix(20)) }
+                p.numero = nil; p.depuis = nil
+            } else { continue }
+            l[a.id] = p
+        }
+        if l != pauses { pauses = l }
+    }
 }
 
 // MARK: Réglage

@@ -219,8 +219,8 @@ test("vacances : une vraie pause, seulement les annonces de l'app, jamais un ret
   assert.match(v, /if action == \.pause \{ etat\?\.enPause\[id\] = /);
   assert.match(v, /a\.statut != "en_vente" \{ laissees\.append/);
   // Une annonce en pause n'est pas une annonce disparue.
-  assert.match(verif, /func annonceMorte[^\n]*!appli\.vacances\.tient\(annonce\)/);
-  assert.match(modele, /func annonceSupprimee[\s\S]{0,300}!vacances\.tient\(a\.annonce\)/);
+  assert.match(verif, /func annonceMorte[^\n]*!appli\.enPause\(self\)/);
+  assert.match(modele, /func annonceSupprimee[\s\S]{0,300}!enPause\(a\)/);
   // Les jours de vacances ne comptent pas, et il n'y a pas de conseil de prix pendant l'absence.
   assert.match(conseils, /f\.jours = joursEnVente/);
   assert.match(conseils, /f\.joursDepuisPrix = [^\n]*joursEnVente/);

@@ -543,6 +543,8 @@ final class Appli: ObservableObject {
         didSet { UserDefaults.standard.set(annoncesMortes, forKey: "annoncesMortes") }
     }
     let verif = VerifAnnonces()
+    /// Annonces du Bon Coin vues en pause (article → numéro de l'annonce, jour où c'est vu), par la personne ou par l'app (Vacances.swift).
+    @Published var pauses: [String: PauseAnnonce] = PauseAnnonce.lire() { didSet { PauseAnnonce.ecrire(pauses) } }
     let vacances = Vacances()                  // annonces en pause pendant une absence (Vacances.swift)
     /// Dernière lecture complète de « Mes annonces » (onglet En ligne) : les identifiants des annonces vues, et quand.
     var listeLbc: (ids: Set<String>, date: Date)?
@@ -689,7 +691,7 @@ final class Appli: ObservableObject {
     /// encore en ligne sur eBay.
     func annonceSupprimee(_ a: Article) {
         let ad = a.annonce.split(separator: "/").last.map(String.init) ?? ""
-        guard a.statut == "en_vente", !enAttente(a), !vacances.tient(a.annonce), a.annonceEbay.isEmpty, !ad.isEmpty, annoncesMortes[a.id] == a.annonce,
+        guard a.statut == "en_vente", !enAttente(a), !enPause(a), a.annonceEbay.isEmpty, !ad.isEmpty, annoncesMortes[a.id] == a.annonce,
               !verif.expiree(a), let l = listeLbc, Date().timeIntervalSince(l.date) < 7200, !l.ids.contains(ad),
               !retraitsEnCours.contains(a.id), relance?.id != a.id else { return }
         retraitsEnCours.insert(a.id)

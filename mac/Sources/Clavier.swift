@@ -154,7 +154,7 @@ final class Clavier {
         case .formatEbay, .dureeEbay: return a.annonceEbay.isEmpty && !a.vendu
         case .prendreCote: return a.cote?.conseille != nil
         case .deposer: return ["en_vente", "retire"].contains(a.statut) && !m.enAttente(a) && (!a.publiee || a.annonceMorte(m))
-        case .mettreAJour: return enLigne
+        case .mettreAJour: return enLigne && !m.enPause(a)
         case .voirLbc: return a.publiee || m.enAttente(a)
         case .relierLbc: return !a.publiee && !a.vendu
         case .oublierLbc: return a.publiee
