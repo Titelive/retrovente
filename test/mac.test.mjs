@@ -212,6 +212,17 @@ test("dépôt : jamais un autre article, jamais deux fois sans accord", () => {
   assert.match(s("Gestion.swift"), /g\.action == \.supprimer \{\s*modele\.oublierDepot/);
 });
 
+test("preuves d'envoi et rangement : jamais envoyés à l'IA qui rédige, ni mêlés aux photos de l'annonce", () => {
+  const m = lire("mac/Sources/Modele.swift"), p = lire("mac/Sources/Preuves.swift");
+  const rediger = m.slice(m.indexOf("func rediger("), m.indexOf("func estimerCote("));
+  assert.doesNotMatch(rediger, /rangement|preuves/);
+  const envoi = m.slice(m.indexOf("var envoi: [String: Any]"), m.indexOf("var publiee: Bool"));
+  assert.match(envoi, /"rangement": rangement/, "le rangement est enregistré avec la fiche");
+  assert.doesNotMatch(envoi, /preuves/, "les preuves ne passent que par leur propre adresse");
+  assert.doesNotMatch(p, /ajouterPhoto\(|urlPhoto\(|Phototheque\./, "une preuve n'entre pas dans la galerie, et reste dans Photos");
+  assert.match(lire("mac/Sources/Ventes.swift"), /texte \+= rappelRangement\(cibles\)/, "la vente rappelle où il est rangé");
+});
+
 test("relancer un acheteur : tout est proposé, rien ne part sans le clic « Envoyer »", () => {
   const r = lire("mac/Sources/RelanceAcheteurs.swift"), regles = lire("mac/Sources/ReglesAcheteurs.swift"), m = lire("mac/Sources/Messagerie.swift"), f = lire("mac/Sources/MessagesFiche.swift");
   assert.doesNotMatch(r + regles, /envoyer\(\)|appelPage|rrMessagerie/, "aucun envoi depuis les relances");

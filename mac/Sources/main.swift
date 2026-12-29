@@ -180,6 +180,8 @@ enum Menus {
             cmd("Modifier le titre", .ecrire(.titre), "t", [.command, .control]),
             cmd("Modifier l'annonce", .ecrire(.annonce), "a", [.command, .control]),
             cmd("Écrire une note", .ecrire(.notes), "n", [.command, .control]),
+            cmd("Noter où il est rangé", .ecrire(.rangement), "g", [.command, .shift]),
+            cmd("Ajouter une preuve d'envoi…", .preuves, "j", [.command, .shift]),
             cmd("Prix ferme ou négociable", .prixFerme, "f", [.command, .shift]), sep(),
             cmd("Suivre le conseil affiché", .suivreConseil, "s", [.command, .option]),
             cmd("Écarter le conseil affiché", .ecarterConseil, "s", [.command, .option, .shift]), sep(),

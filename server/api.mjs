@@ -70,6 +70,9 @@ function nettoyer(v, avant) {
     ...(memeColis && avant.suiviEtat ? { suiviEtat: avant.suiviEtat } : {}),
     titreAnnonce: txt(v.titreAnnonce, 100), texteAnnonce: txt(v.texteAnnonce, 4000) && avecPrixFerme(txt(v.texteAnnonce, 4000), v.prixFerme === true || v.prixFerme === "oui"),
     annonce: lien(v.annonce), annonceEbay: ebayOuErreur(v.annonceEbay), notes: txt(v.notes, 1000),
+    // Pour le vendeur seulement, jamais dans une annonce : où l'objet est rangé, et les photos de preuve d'envoi (elles ne
+    // s'écrivent que par /api/objets/<id>/preuves, jamais par la fiche).
+    rangement: txt(v.rangement, 80).replace(/\s+/g, " "), ...(preuvesDe(avant).length ? { preuves: preuvesDe(avant) } : {}),
     origine: parmi(v.origine, ORIGINES, "origine"), modif: txt(v.modif, 160), particularites: txt(v.particularites, 300),
     // Défauts vus par l'IA sur les photos (film du boîtier déchiré, jaquette pliée…) : repris par la cote et l'annonce.
     defauts: ia.lireDefautsFiche(v.defauts),
@@ -364,6 +367,24 @@ function photosServeur(uid, objet, envoyees) {
   }
   return l;
 }
+/* Photos de preuve d'un envoi : le jeu, son numéro de série, le colis. Gardées avec la vente en cas de litige, à part de la
+   galerie (item.preuves, fichiers <objet>-preuve-<id>.jpg) : ni l'annonce, ni l'extension, ni l'IA, ni les lots ne les lisent.
+   La date est celle du serveur, et une preuve ne se remplace pas : elle s'ajoute ou se supprime. */
+export const GENRES_PREUVE = ["jeu", "serie", "colis"], MAX_PREUVES = 12;
+const preuvesDe = (it) => (it && Array.isArray(it.preuves) ? it.preuves : []);
+const fichierPreuve = (uid, id, pid) => fichierPhoto(uid, id, "preuve-" + pid);
+const garderPreuves = (uid, id, preuves) => {   // sans changer la date de modification (elle sert aussi d'adresse aux photos)
+  const d = JSON.parse(db.prepare("SELECT data FROM items WHERE id = ? AND user_id = ?").get(id, uid).data);
+  if (preuves.length) d.preuves = preuves; else delete d.preuves;
+  db.prepare("UPDATE items SET data = ? WHERE id = ? AND user_id = ?").run(JSON.stringify(d), id, uid);
+};
+/** Lot défait : ses preuves d'envoi ne sont pas perdues, son premier article les garde. */
+function leguerPreuves(uid, lot) {
+  const l = preuvesDe(lot), h = l.length && lot.articles.map((id) => getItem(uid, id)).find(Boolean);
+  if (!h) return;
+  for (const x of l) { const f = fichierPreuve(uid, lot.id, x.id); if (fs.existsSync(f)) fs.renameSync(f, fichierPreuve(uid, h.id, x.id)); }
+  garderPreuves(uid, h.id, [...preuvesDe(h), ...l]);
+}
 /* Vignette d'une photo (cartes de la liste) : rangée à côté de la photo, refaite dès que la photo est plus récente. */
 const fichierVignette = (f) => f.replace(/\.jpg$/, ".v.jpg");
 const oterPhoto = (uid, id, pid) => { const f = fichierPhoto(uid, id, pid); fs.rmSync(f, { force: true }); fs.rmSync(fichierVignette(f), { force: true }); };
@@ -637,6 +658,7 @@ function revenirDansLot(uid, lot, m) {
 }
 /** Défaire un lot : ses articles redeviennent indépendants (un lot vendu laisse ses articles vendus, avec leur part du prix). */
 function defaireLot(uid, lot) {
+  leguerPreuves(uid, lot);
   for (const id of lot.articles) { const m = getItem(uid, id); if (m && lotsIds(m).includes(lot.id)) { oterDuLot(m, lot.id); ecrire(uid, m); } }
   db.prepare("DELETE FROM items WHERE id = ? AND user_id = ?").run(lot.id, uid);
   for (const x of photosDe(lot)) oterPhoto(uid, lot.id, x.id);
@@ -735,7 +757,7 @@ function me(u) {
 }
 
 function csv(items) {
-  const cols = ["titre", "categorie", "plateforme", "region", "numero", "rarete", "gradation", "edition", "annee", "realisateur", "marque", "batterie", "reinit", "etat", "contenu", "rareteJeu", "statut", "prixAchat", "prixDemande", "prixVente", "frais", "dateMiseEnVente", "dateVente", "remise", "transporteur", "suivi", "livreLe", "lot", "annonce", "annonceEbay", "notes"];
+  const cols = ["titre", "categorie", "plateforme", "region", "numero", "rarete", "gradation", "edition", "annee", "realisateur", "marque", "batterie", "reinit", "etat", "contenu", "rareteJeu", "statut", "prixAchat", "prixDemande", "prixVente", "frais", "dateMiseEnVente", "dateVente", "remise", "transporteur", "suivi", "livreLe", "lot", "annonce", "annonceEbay", "notes", "rangement"];
   const q = (v) => { const s = v == null ? "" : String(v); return /[";\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
   return "﻿" + [cols.join(";"), ...items.map((v) => cols.map((c) => q(typeof v[c] === "number" ? String(v[c]).replace(".", ",") : v[c])).join(";"))].join("\r\n");
 }
@@ -1153,6 +1175,7 @@ function adresseVendeur(t) {
       }));
       db.prepare("DELETE FROM items WHERE id = ? AND user_id = ?").run(avant.id, u.id);
       for (const x of photosDe(avant)) oterPhoto(u.id, avant.id, x.id);
+      for (const x of preuvesDe(avant)) fs.rmSync(fichierPreuve(u.id, avant.id, x.id), { force: true });
       return ok({ ok: true });
     }
   }
@@ -1198,6 +1221,32 @@ function adresseVendeur(t) {
     if (estLot(avant) && b.photo && /articles du lot/.test(String(b.legende || ""))) delete data.mosaiqueAFaire;
     db.prepare("UPDATE items SET data = ?, updated = ? WHERE id = ? AND user_id = ?").run(JSON.stringify({ ...data, photos, photo: photos.length > 0 }), now(), avant.id, u.id);
     return ok({ ok: true, objet: getItem(u.id, avant.id) });
+  }
+  // Preuves d'envoi : ajouter, voir ou supprimer une photo (le vendeur connecté seulement, jamais la clé de l'extension)
+  const mv = /^\/api\/objets\/([a-f0-9]{16})\/preuves(?:\/([a-f0-9]{8}))?$/.exec(p);
+  if (mv) {
+    const it = getItem(u.id, mv[1]); if (!it) fail(404, "Article introuvable.");
+    const liste = preuvesDe(it);
+    if (method === "POST" && !mv[2]) {
+      const b = body(), genre = parmi(b.genre, GENRES_PREUVE, "");
+      if (!genre) fail(400, "Indique ce que montre la photo.");
+      if (liste.length >= MAX_PREUVES) fail(400, `${MAX_PREUVES} photos de preuve au plus par vente.`);
+      const pid = crypto.randomBytes(4).toString("hex");
+      if (!savePhoto(u.id, it.id, String(b.photo || ""), "preuve-" + pid)) fail(400, "Photo manquante.");
+      garderPreuves(u.id, it.id, [...liste, { id: pid, genre, le: now() }]);
+      return ok({ ok: true, objet: getItem(u.id, it.id) });
+    }
+    if (!mv[2] || !liste.some((x) => x.id === mv[2])) fail(404, "Photo introuvable.");
+    const f = fichierPreuve(u.id, it.id, mv[2]);
+    if (method === "GET") {
+      if (!fs.existsSync(f)) fail(404, "Photo introuvable.");
+      return { status: 200, body: fs.readFileSync(f), headers: { "Content-Type": "image/jpeg", "Cache-Control": "private, no-store" } };
+    }
+    if (method === "DELETE") {
+      garderPreuves(u.id, it.id, liste.filter((x) => x.id !== mv[2])); fs.rmSync(f, { force: true });
+      return ok({ ok: true, objet: getItem(u.id, it.id) });
+    }
+    fail(405, "Méthode non prise en charge.");
   }
   /* --- lots --- */
   if (p === "/api/lots/cote" && method === "POST") {

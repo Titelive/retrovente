@@ -50,6 +50,7 @@ extension Appli {
         f.id = a.id; f.titre = a.titre; f.lot = a.estLot
         f.enVente = a.statut == "en_vente"
         if a.statut == "vendu", a.remise != "main_propre", a.suivi.isEmpty, a.livreLe.isEmpty, !(lotDe(a)?.vendu ?? false) { f.aEnvoyerDepuis = Appli.joursDepuis(a.dateVente) }
+        f.rangement = rangementDe(a); f.preuvesFaites = a.preuvesFaites
         f.morte = a.annonceMorte(self); f.attente = enAttente(a); f.pause = enPause(a)
         f.surLbc = a.publiee; f.surEbay = !a.annonceEbay.isEmpty
         f.dansUnLotEnLigne = lotsDe(a).contains { !$0.vendu && $0.statut != "retire" && ($0.publiee || !$0.annonceEbay.isEmpty) }

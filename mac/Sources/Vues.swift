@@ -600,6 +600,7 @@ struct Fiche: View {
     @State private var aConversations = false
     /// Conversations de l'article pas encore lues : leur nombre est sur l'onglet « Messages ».
     @State private var nonLus = 0
+    @State private var demandePreuve = 0       // « Ajouter une preuve d'envoi » (menu, clavier)
     /// Fenêtre trop petite pour tout montrer : la fiche se range en onglets au lieu de défiler.
     private enum Onglet: String { case prix = "Prix", vendre = "Vente", evolution = "Évolution", article = "Détails", annonce = "Annonce", cote = "Cote", messages = "Messages", photos = "Photos" }
     @State private var onglet: Onglet = .vendre
@@ -634,6 +635,7 @@ struct Fiche: View {
     private func mettreStatut(_ s: String) {
         if s == "en_vente", article.statut == "retire", article.annonceMorte(appli) { article.annonce = "" }
         article.statut = s
+        if s == "vendu" { let r = appli.rappelRangement([article]); if !r.isEmpty { appli.message = "Vendu !" + r } }
     }
     /// Avant de publier : l'article retiré repasse En vente et la fiche est enregistrée. Faux si l'enregistrement a échoué.
     private func preparerPublication() async -> Bool {
@@ -938,8 +940,8 @@ struct Fiche: View {
         case .photos: galerieDeposable.frame(maxWidth: 340).frame(maxWidth: .infinity)
         case .prix: blocPrix
         case .vendre:
-            if deux { coteACote(true) { VStack(spacing: 12) { blocPrix; if courbe { blocEvolution() } } } _: { blocVente } }
-            else { VStack(spacing: 12) { blocVente; if courbe { blocEvolution() } } }
+            if deux { coteACote(true) { VStack(spacing: 12) { blocPrix; if courbe { blocEvolution() } } } _: { VStack(spacing: 12) { blocPreuves; blocVente } } }
+            else { VStack(spacing: 12) { blocPreuves; blocVente; if courbe { blocEvolution() } } }
         case .evolution: blocEvolution(basse ? 72 : 96)
         case .article: coteACote(deux) { blocArticle } _: { blocNotes }
         case .annonce: blocAnnonce
@@ -1036,6 +1038,9 @@ struct Fiche: View {
             guard let x = article.cote?.conseille else { return }
             article.prixDemande = x; appli.message = "Prix demandé : \(Libelles.prix(x)). Enregistre la fiche pour le garder."
         case .supprimer: confirmer = true
+        case .preuves:
+            onglet = .vendre
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { demandePreuve += 1 }
         case .deposer:
             guard publiable, !enCours else { return }
             if etatLbc == .plusEnLigne { Task { await redeposer() } } else if etatLbc == .pasEncore { Task { await deposerArticle() } }
@@ -1364,6 +1369,7 @@ struct Fiche: View {
         VStack(alignment: .leading, spacing: 12) {
             ParcoursStatut(statut: $article.statut, enValidation: appli.enAttente(article), aPublier: appli.aPublier(article))
             blocArticle
+            blocPreuves
             blocPrix
             // Juste sous le prix : où l'article est en vente, Le Bon Coin et eBay.
             blocVente
@@ -1378,8 +1384,10 @@ struct Fiche: View {
     #endif
 
     private var blocNotes: some View {
-        bloc("Notes", "note.text") {
-            ZoneTexte(texte: $article.notes, plafond: 180).focused($champActif, equals: .notes).fondZone(champActif == .notes)
+        bloc("Pour toi", "note.text") {
+            Text("**Jamais dans l'annonce.**").explication()
+            champ("Il est rangé où ?") { ChampRangement(appli: appli, texte: $article.rangement).focused($champActif, equals: .rangement) }
+            champ("Notes") { ZoneTexte(texte: $article.notes, plafond: 180).focused($champActif, equals: .notes).fondZone(champActif == .notes) }
         }
     }
 
@@ -1439,6 +1447,11 @@ struct Fiche: View {
                     }.toggleStyle(InterrupteurCouleur())
                 }
             }
+    }
+
+    /// Vendu : où il est rangé et les photos de preuve. Elles restent visibles si la vente est annulée.
+    @ViewBuilder private var blocPreuves: some View {
+        if article.vendu || !(appli.parId(article.id)?.preuves.isEmpty ?? true) { CartePreuves(appli: appli, id: article.id, demande: demandePreuve) }
     }
 
     // MARK: Où c'est en vente : Le Bon Coin et eBay côte à côte, même forme, mêmes gestes

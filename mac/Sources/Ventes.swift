@@ -213,6 +213,7 @@ extension Appli {
             titre = "Vendu !"
             texte = groupe ? "\(nom) sont passés en Vendu, vendus ensemble" + (total.map { " à " + Libelles.prix($0) } ?? "") + " (achat groupé), d'après ta messagerie Le Bon Coin."
                 : "\(nom) est passé en Vendu" + (total.map { " à " + Libelles.prix($0) } ?? "") + ", d'après ta messagerie Le Bon Coin."
+            texte += rappelRangement(cibles)
         case .envoye:
             // Vente jamais vue : le prix demandé compte comme prix de vente (modifiable dans la fiche).
             for a in cibles {
