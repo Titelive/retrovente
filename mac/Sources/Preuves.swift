@@ -203,7 +203,7 @@ struct CartePreuves: View {
             Group {
                 if let p = l.last {
                     Button { ouvert = g } label: {
-                        ImagePreuve(article: a.id, preuve: p, taille: .mini).frame(maxWidth: .infinity).frame(height: 84)
+                        ImagePreuve(article: a.id, preuve: p, taille: .carte).frame(maxWidth: .infinity).frame(height: 84)
                             .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
                             .overlay(alignment: .bottomTrailing) {
                                 if l.count > 1 { Text("\(l.count)").font(.caption.weight(.bold)).foregroundStyle(.white).padding(.horizontal, 7).padding(.vertical, 3).background(Color.rrVoile, in: Capsule()).padding(6) }
