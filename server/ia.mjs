@@ -113,21 +113,29 @@ const neufVu = (o) => (o && o.neuf && (!o._vus || !o._vus.size || o._vus.has(nor
 // un petit budget (200, 300, 800) peut être entièrement consommé et la réponse arriver vide.
 // On garde donc un plancher confortable, et on relance une fois avec plus de marge si c'est arrivé.
 const PLANCHER = 4000;
+const PLANCHER_WEB = 8000;   // avec la recherche web, le modèle réfléchit entre deux recherches : la réponse finale doit encore tenir
+const MAX_REPRISES = 4;      // recherche mise en pause par l'API (« pause_turn ») : nombre de reprises
 async function claude(content, opts = {}) {
   const d = await claude1(content, opts);
   if (!(d && d._vide)) return d;
   const e = await claude1(content, { ...opts, max: Math.max(opts.max || 1500, PLANCHER) * 2, timeout: Math.max(opts.timeout || 30000, 45000) });
   return e && e._vide ? (opts.brut ? { _texte: "" } : null) : e;
 }
-async function claude1(content, { web = 0, max = 1500, timeout = 30000, model = "", brut = false, outil = null, trace = null, effort = "", libre = false } = {}) {
-  max = Math.max(max, PLANCHER);
+const texteDe = (blocs) => blocs.filter((b) => b.type === "text").map((b) => b.text).join("\n");
+async function claude1(content, { web = 0, max = 1500, timeout = 30000, model = "", brut = false, outil = null, trace = null, effort = "", libre = false, fin = 0 } = {}) {
+  max = Math.max(max, web ? PLANCHER_WEB : PLANCHER);
+  // « fin » : heure limite commune à plusieurs appels, à ne jamais dépasser.
+  const limite = Math.min(Date.now() + timeout, fin || Infinity);
   const t0 = Date.now(), modele = model || process.env.CLAUDE_MODEL || "claude-haiku-5-5";
   const note = (x) => { if (trace) trace.push({ modele, ms: Date.now() - t0, ...x }); };
   const key = process.env.ANTHROPIC_API_KEY;
   if (!key) throw new IaError("Le service d'IA n'est pas configuré.");
+  const messages = [{ role: "user", content }], blocs = [];
+  let d, relance = false;
+  for (let reprises = 0; ;) {
   let r;
   try { r = await fetch("https://api.anthropic.com/v1/messages", {
-    method: "POST", signal: AbortSignal.timeout(timeout),
+    method: "POST", signal: AbortSignal.timeout(Math.max(1, limite - Date.now())),
     headers: { "x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json" },
     body: JSON.stringify({
       model: modele, max_tokens: max,
@@ -136,17 +144,32 @@ async function claude1(content, { web = 0, max = 1500, timeout = 30000, model = 
       ...(web ? { tools: [{ type: "web_search_20250305", name: "web_search", max_uses: web }] } : {}),
       // Sortie structurée : le modèle remplit un outil au schéma imposé (pas de JSON à relire dans du texte).
       ...(outil ? { tools: [{ name: outil.name, description: outil.description, input_schema: outil.schema }], tool_choice: libre ? { type: "auto" } : { type: "tool", name: outil.name } } : {}),
-      messages: [{ role: "user", content }],
+      ...(relance ? { tool_choice: { type: "none" } } : {}),
+      messages,
     }),
   }); } catch (e) { note({ erreur: e.name === "TimeoutError" ? "délai dépassé (" + timeout / 1000 + " s)" : String(e.message || e).slice(0, 120) }); throw e; }
   if (!r.ok) { const corps = (await r.text().catch(() => "")).slice(0, 300);
     // Certains modèles refusent l'outil imposé : on le laisse libre (la consigne demande déjà de s'en servir).
-    if (r.status === 400 && outil && !libre && /tool_choice/.test(corps)) return claude1(content, { web, max, timeout, model, brut, outil, trace, effort, libre: true }); console.error("IA", r.status, corps); note({ statut: r.status, erreur: corps.slice(0, 200) }); const e = new IaError("Le service d'IA est momentanément indisponible, réessaie dans un instant."); e.statut = r.status; throw e; }
-  const d = await r.json();
-  const t = (d.content || []).filter((b) => b.type === "text").map((b) => b.text).join("\n");
+    if (r.status === 400 && outil && !libre && /tool_choice/.test(corps)) return claude1(content, { web, max, timeout, model, brut, outil, trace, effort, libre: true, fin }); console.error("IA", r.status, corps); note({ statut: r.status, erreur: corps.slice(0, 200) }); const e = new IaError("Le service d'IA est momentanément indisponible, réessaie dans un instant."); e.statut = r.status; throw e; }
+  d = await r.json();
+  blocs.push(...(d.content || []));
+  if (!web) break;
+  // Recherche longue : l'API s'arrête en route et attend qu'on lui renvoie sa réponse telle quelle pour continuer.
+  if (d.stop_reason === "pause_turn" && reprises < MAX_REPRISES) { reprises++; messages.push({ role: "assistant", content: d.content }); continue; }
+  // Recherche faite, mais racontée en phrases ou coupée avant la fin : on redemande seulement l'objet JSON, sans rechercher.
+  const dernier = (d.content || []).at(-1);
+  if (!relance && !brut && dernier && dernier.type === "text" && ["end_turn", "max_tokens"].includes(d.stop_reason) && limite - Date.now() > 5000 && !lireJson(texteDe(blocs))) {
+    console.error("IA : recherche sans JSON, relance", d.stop_reason);
+    relance = true; blocs.splice(0, blocs.length, ...blocs.filter((b) => b.type !== "text"));   // seul le texte de la relance compte
+    messages.push({ role: "assistant", content: d.content }, { role: "user", content: "Donne maintenant ta réponse finale à partir de ce que tu as déjà trouvé : uniquement l'objet JSON demandé, sans aucune phrase autour." });
+    continue;
+  }
+  break;
+  }
+  const t = texteDe(blocs);
   const vus = new Set();
-  for (const b of d.content || []) if (b.type === "web_search_tool_result" && Array.isArray(b.content)) for (const x of b.content) if (x && x.url) vus.add(norme(x.url));
-  for (const b of d.content || []) for (const c of b.citations || []) if (c && c.url) vus.add(norme(c.url));
+  for (const b of blocs) if (b.type === "web_search_tool_result" && Array.isArray(b.content)) for (const x of b.content) if (x && x.url) vus.add(norme(x.url));
+  for (const b of blocs) for (const c of b.citations || []) if (c && c.url) vus.add(norme(c.url));
   if (d.stop_reason === "max_tokens") console.error("IA : réponse coupée (max_tokens)", max);
   if (outil) {
     const u = (d.content || []).find((b) => b.type === "tool_use" && b.name === outil.name);
@@ -429,7 +452,7 @@ export async function estimerCote(v) {
   const defauts = lireDefautsFiche(v.defauts);
   const demande = `Relève les prix d'occasion en France, aujourd'hui, de cet objet vendu par un particulier : ${quoi}.${defauts.length ? ` Défauts vus sur les photos : ${defauts.map((d) => d.texte).join(" ; ")}.` : ""}${ph ? `
 La photo jointe est la première photo de l'annonce, la face de l'objet : sers-t'en pour reconnaître l'édition exacte (compilation, édition limitée, version, packaging) et ce qui est fourni, et cherche les prix de CETTE édition.` : ""}
-Cherche sur le web les prix réellement pratiqués : ventes conclues sur eBay France (objets vendus), annonces Le Bon Coin, et sites de cote comme PriceCharting ou Retroplace. Note pour chaque prix l'état et ce qui est fourni (loose, en boîte, complet), qui changent beaucoup le prix des jeux rétro. Ne calcule pas de prix conseillé : le calcul est fait ensuite à partir de tes relevés.
+Cherche sur le web les prix réellement pratiqués : ventes conclues sur eBay France (objets vendus), annonces Le Bon Coin, et sites de cote comme PriceCharting ou Retroplace. Commence par des mots simples (le nom et la console, par exemple « ${titre} ${txt(v.plateforme, 60)} prix »), puis élargis si tu trouves peu : une version, un état ou un contenu différents, une annonce ou une cote valent mieux que rien, le calcul en tient compte. Note pour chaque prix l'état et ce qui est fourni (loose, en boîte, complet), qui changent beaucoup le prix des jeux rétro. Ne calcule pas de prix conseillé : le calcul est fait ensuite à partir de tes relevés.
 Réponds uniquement par un objet JSON avec les clés :
 "releves" (3 à 8 prix précis réellement lus pendant ta recherche, de préférence des ventes conclues proches de l'objet : objets avec
   "site" (eBay, PriceCharting, Le Bon Coin…), "titre" (intitulé de la vente ou de la page),
@@ -441,13 +464,29 @@ Réponds uniquement par un objet JSON avec les clés :
 "resume" (une phrase en français, sans chiffres : ce qui fait varier le prix de ce jeu (boîte, notice, édition, état…)),
 "rarete" (sa rareté d'après ce que ta recherche montre (nombre d'annonces et de ventes, prix), l'une de ${CONSIGNE_RARETE}),
 "sources" (2 à 4 adresses web consultées les plus utiles),
-"bas" et "haut" (fourchette des prix de vente constatés, en euros, utilisée seulement si aucun relevé n'est exploitable).`;
-  const o = await claude(ph ? [ph, { type: "text", text: demande }] : demande, { web: 5, max: 3500, timeout: 70000 });
+"bas" et "haut" (fourchette des prix de vente constatés pour cet objet, en euros : toujours remplie dès que tu as lu au moins un prix).`;
+  // Au-delà de deux minutes l'app n'attend plus : les deux recherches tiennent dans ce délai.
+  const fin = Date.now() + 105000;
+  let c = null, erreur = null;
   // on ne garde que les liens qui sont vraiment sortis de la recherche web
-  const c = coteCalculee(o, cible, o && o._vus);
-  if (!c) throw new IaError("Pas assez de prix trouvés pour estimer la cote. Précise le nom ou la console.");
+  try { const o = await claude(ph ? [ph, { type: "text", text: demande }] : demande, { web: 5, max: 3500, timeout: 70000, fin }); c = coteCalculee(o, cible, o && o._vus); }
+  catch (e) { if (!e || e.name !== "TimeoutError") throw e; erreur = e; }
+  // Rien d'exploitable, ou trop long : une seconde recherche, courte et large, sur le nom et la console seulement.
+  if (!c && fin - Date.now() > 15000) {
+    console.error("Cote : seconde recherche", titre, "|", txt(v.plateforme, 60), "|", erreur ? "délai dépassé" : "aucun prix exploitable");
+    try { const o = await claude(demandeLarge(titre, txt(v.plateforme, 60)), { web: 3, max: 3500, timeout: 60000, effort: "low", fin }); c = coteCalculee(o, cible, o && o._vus); erreur = null; }
+    catch (e) { if (!e || e.name !== "TimeoutError") throw e; erreur = e; }
+  }
+  if (!c && erreur) throw erreur;
+  if (!c) throw new IaError(txt(v.plateforme, 60) ? "Je n'ai pas trouvé assez de prix pour cet article cette fois-ci. Réessaie dans un instant, ou fixe ton prix toi-même." : "Pas assez de prix trouvés pour estimer la cote. Indique la console, puis réessaie.");
   return coteDefauts(importe ? coteImport(c, region) : c, defauts);
 }
+const demandeLarge = (titre, plateforme) => `Trouve combien vaut d'occasion « ${titre} »${plateforme ? ` sur ${plateforme}` : ""}, en euros. Fais une ou deux recherches simples (« ${titre} ${plateforme} prix », « ${titre} ${plateforme} PriceCharting PAL ») et relève tous les prix que tu lis : ventes conclues, annonces, cotes, quels que soient l'état et le contenu.
+Réponds uniquement par un objet JSON avec les clés :
+"releves" (1 à 8 objets avec "site", "titre", "prix" (en euros, converti si besoin), "type" ("vente", "annonce" ou "cote"), "etat" ("neuf", "tres_bon", "bon", "correct", "pieces" ou ""), "contenu" ("seul" pour cartouche ou disque seul, « loose » ; "boite" pour en boîte sans notice ; "complet" pour boîte et notice, « CIB » ; "" si inconnu), "date" (AAAA-MM-JJ) et "url" (adresse exacte donnée par la recherche, n'en invente jamais)),
+"bas" et "haut" (fourchette des prix lus, en euros),
+"resume" (une phrase en français, sans chiffres : ce qui fait varier le prix),
+"sources" (1 à 4 adresses consultées).`;
 /* Défauts vus sur les photos : les relevés sont ceux d'objets sans ce défaut, on retire donc un pourcentage selon le pire
    (petite trace 5 %, défaut qui se voit 15 %, casse ou déchirure 30 %). Le texte « Méthode » le dit. */
 export const DECOTE_DEFAUT = { leger: 0.05, marque: 0.15, grave: 0.3 };
@@ -488,12 +527,23 @@ export function coteCalculee(o, cible, vus) {
   if (!o || typeof o !== "object") return null;
   const c0 = coteDe({ ...o, conseille: o.conseille ?? o.bas ?? (o.releves && o.releves.length ? 0 : null) });
   if (!c0) return null;
-  if (vus && vus.size) { c0.releves = c0.releves.filter((r) => vus.has(norme(r.url))); c0.sources = c0.sources.filter((u) => vus.has(norme(u))); }
+  let nonVerifies = [];
+  if (vus && vus.size) {
+    // Même page avec d'autres paramètres (« ?hash=… » d'eBay) : c'est bien une page trouvée par la recherche.
+    const pages = new Set([...vus].map((u) => u.split("?")[0])), vu = (u) => vus.has(norme(u)) || (/\/.+/.test(norme(u).split("?")[0]) && !/[?&](q|_nkw|text|id)=/.test(norme(u)) && pages.has(norme(u).split("?")[0]));
+    nonVerifies = c0.releves.filter((r) => !vu(r.url));
+    c0.releves = c0.releves.filter((r) => vu(r.url)); c0.sources = c0.sources.filter(vu);
+  }
   const k = calculerCote(c0.releves, cible);
   if (k) return coteDe({ ...c0, bas: k.bas, haut: k.haut, probable: k.probable, conseille: k.conseille, rapide: k.rapide, methode: k.methode, releves: k.releves });
   // aucun relevé vérifiable : on garde la fourchette de l'IA, en rendant les prix cohérents entre eux
-  const bas = prix(o.bas), haut = prix(o.haut);
-  if (bas == null || haut == null) return null;
+  let bas = prix(o.bas), haut = prix(o.haut);
+  if (bas == null || haut == null) {
+    // Prix relevés, mais adresses mal recopiées : ces prix donnent une fourchette, sans montrer de lien douteux.
+    const n = nonVerifies.length >= 2 ? calculerCote(nonVerifies, cible) : null;
+    if (!n) return null;
+    bas = n.bas; haut = n.haut;
+  }
   const lo = Math.min(bas, haut), hi = Math.max(bas, haut), probable = Math.round((lo + hi) / 2);
   return coteDe({ ...c0, bas: lo, haut: hi, probable, conseille: Math.min(Math.floor(hi), Math.round(probable * 1.1)), rapide: Math.round(Math.max(lo, probable * 0.85)) < Math.min(Math.floor(hi), Math.round(probable * 1.1)) ? Math.round(Math.max(lo, probable * 0.85)) : null,
     methode: `Aucun prix vérifiable n'a pu être relu : fourchette estimée par l'IA, de ${lo} à ${hi} €, milieu ${probable} €. À vérifier avant de publier.`, releves: [] });

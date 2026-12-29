@@ -79,3 +79,53 @@ test("cote : avec une seule cote, le conseillé reste près d'elle et sous les a
   assert.deepEqual([c.probable, c.conseille, c.rapide], [75, 80, 64]);
   assert.match(c.methode.replace(/\u00a0/g, " "), /prix médian des annonces concurrentes \(80 €\)/);
 });
+
+// Jet Force Gemini (29/12/2026) : nom et console remplis, et pourtant « Pas assez de prix trouvés ».
+const JET = { titre: "Jet Force Gemini", categorie: "jeux", plateforme: "Nintendo 64", region: "PAL EUR", etat: "tres_bon", contenu: "seul" };
+const PAGE = "https://www.pricecharting.com/game/pal-nintendo-64/jet-force-gemini";
+const TROUVE = { type: "web_search_tool_result", content: [{ url: PAGE }, { url: "https://www.ebay.fr/itm/123?hash=item1" }] };
+const BON = { releves: [{ site: "PriceCharting", titre: "Jet Force Gemini PAL", prix: 9, type: "cote", contenu: "seul", url: PAGE }, { site: "eBay", titre: "Jet Force Gemini N64", prix: 12, type: "vente", contenu: "seul", url: "https://www.ebay.fr/itm/123" }], bas: 9, haut: 12, resume: "La boîte change tout.", sources: [PAGE] };
+const texte = (x) => ({ type: "text", text: typeof x === "string" ? x : JSON.stringify(x) });
+async function jouer(reponses, objet = JET) {
+  const { estimerCote } = await import("../server/ia.mjs");
+  const vrai = globalThis.fetch, avant = process.env.IA_FAKE, erreurs = console.error, appels = [];
+  process.env.IA_FAKE = "0"; process.env.ANTHROPIC_API_KEY = "test"; console.error = () => {};
+  globalThis.fetch = async (u, o) => {
+    appels.push(JSON.parse(o.body)); const r = reponses[Math.min(appels.length, reponses.length) - 1];
+    if (r instanceof Error) throw r;
+    return new Response(JSON.stringify(r), { status: 200 });
+  };
+  try { return { cote: await estimerCote(objet), appels }; } catch (e) { return { e, appels }; }
+  finally { globalThis.fetch = vrai; console.error = erreurs; if (avant === undefined) delete process.env.IA_FAKE; else process.env.IA_FAKE = avant; delete process.env.ANTHROPIC_API_KEY; }
+}
+
+test("cote : une vente dont l'adresse n'a pas les mêmes paramètres reste comptée", async () => {
+  const { cote, appels } = await jouer([{ stop_reason: "end_turn", content: [TROUVE, texte({ ...BON, bas: null, haut: null })] }]);
+  assert.equal(appels.length, 1); assert.equal(cote.releves.length, 2); assert.equal(cote.haut, 12);
+});
+test("cote : des prix aux adresses mal recopiées donnent une fourchette, sans lien douteux", async () => {
+  const faux = BON.releves.map((r, i) => ({ ...r, url: "https://exemple.test/page-" + i }));
+  const { cote } = await jouer([{ stop_reason: "end_turn", content: [TROUVE, texte({ ...BON, releves: faux, bas: null, haut: null })] }]);
+  assert.equal(cote.bas, 9); assert.equal(cote.haut, 12); assert.equal(cote.releves.length, 0); assert.match(cote.methode, /vérif/);
+});
+test("cote : une recherche mise en pause est reprise telle quelle", async () => {
+  const pause = [{ type: "server_tool_use", id: "s1", name: "web_search", input: {} }];
+  const { cote, appels } = await jouer([{ stop_reason: "pause_turn", content: pause }, { stop_reason: "end_turn", content: [TROUVE, texte(BON)] }]);
+  assert.equal(cote.releves.length, 2); assert.deepEqual(appels[1].messages.at(-1), { role: "assistant", content: pause });
+});
+test("cote : une réponse en phrases ou coupée est redemandée en JSON, sans perdre les pages trouvées", async () => {
+  for (const [stop_reason, t] of [["end_turn", "J'ai trouvé des prix de 9 à 12 €."], ["max_tokens", '{"releves": [{"site": "eBay", "pri']]) {
+    const { cote, appels } = await jouer([{ stop_reason, content: [TROUVE, texte(t)] }, { stop_reason: "end_turn", content: [texte(BON)] }]);
+    assert.equal(appels.length, 2); assert.equal(appels[1].tool_choice.type, "none"); assert.equal(cote.releves.length, 2);
+  }
+});
+test("cote : rien trouvé ou délai dépassé, une seconde recherche large prend le relais", async () => {
+  const vide = { stop_reason: "end_turn", content: [texte({ releves: [], bas: null, haut: null })] }, bon = { stop_reason: "end_turn", content: [TROUVE, texte(BON)] };
+  assert.equal((await jouer([vide, bon])).cote.haut, 12);
+  assert.equal((await jouer([Object.assign(new Error("délai"), { name: "TimeoutError" }), bon])).cote.haut, 12);
+});
+test("cote : introuvable, le message ne demande jamais une console déjà remplie", async () => {
+  const vide = { stop_reason: "end_turn", content: [texte({ releves: [], bas: null, haut: null })] };
+  const a = await jouer([vide]); assert.equal(a.appels.length, 2); assert.doesNotMatch(a.e.message, /Précise|Indique/);
+  assert.match((await jouer([vide], { ...JET, plateforme: "" })).e.message, /console/);
+});
