@@ -362,11 +362,31 @@ extension Appli {
 
 #if os(macOS)
 /// « Mon compte » > vendeur : les dates, ce que l'app a mis en pause, et de quoi arrêter.
+/// Une date, en toutes lettres, qui ouvre un calendrier (le champ de date de macOS a des flèches grises).
+private struct ChoixJour: View {
+    let titre: String
+    @Binding var jour: Date
+    let depuis: Date
+    @State private var ouvert = false
+    var body: some View {
+        HStack(spacing: 8) {
+            Text(titre).font(.callout.weight(.semibold))
+            Button { ouvert = true } label: { Label(ReglesVacances.lisible(ReglesVacances.jour(jour)), systemImage: "calendar") }.boutonVerre()
+                .accessibilityLabel("\(titre) : \(ReglesVacances.lisible(ReglesVacances.jour(jour)))")
+                .popover(isPresented: $ouvert, arrowEdge: .bottom) {
+                    DatePicker(titre, selection: $jour, in: depuis..., displayedComponents: .date)
+                        .datePickerStyle(.graphical).labelsHidden().environment(\.locale, Locale(identifier: "fr_FR")).padding(14)
+                        .onChange(of: jour) { _ in ouvert = false }
+                }
+        }.fixedSize()
+    }
+}
+
 struct ReglagesVacances: View {
     @ObservedObject var appli: Appli
     @ObservedObject var vacances: Vacances
-    @State private var depart = Date()
-    @State private var retour = Date().addingTimeInterval(7 * 86400)
+    @State private var depart = Date().addingTimeInterval(86400)   // demain : rien ne part au premier clic
+    @State private var retour = Date().addingTimeInterval(8 * 86400)
     private var demain: Date { Calendar.current.date(byAdding: .day, value: 1, to: Calendar.current.startOfDay(for: Date())) ?? Date() }
     private var departImmediat: Bool { Calendar.current.isDateInToday(depart) }
     private var minRetour: Date { max(demain, Calendar.current.date(byAdding: .day, value: 1, to: Calendar.current.startOfDay(for: depart)) ?? demain) }
@@ -386,10 +406,9 @@ struct ReglagesVacances: View {
     @ViewBuilder private var nouvelles: some View {
         Text("Tes annonces du **Bon Coin** sont mises **en pause** au départ, puis **réactivées** au retour. Rien n'est supprimé, et ces jours ne comptent pas dans tes **conseils de prix**.").explication()
         HStack(spacing: 18) {
-            DatePicker("Départ", selection: $depart, in: Calendar.current.startOfDay(for: Date())..., displayedComponents: .date).fixedSize()
-            DatePicker("Retour", selection: $retour, in: minRetour..., displayedComponents: .date).fixedSize()
+            ChoixJour(titre: "Départ", jour: $depart, depuis: Calendar.current.startOfDay(for: Date()))
+            ChoixJour(titre: "Retour", jour: $retour, depuis: minRetour)
         }
-        .environment(\.locale, Locale(identifier: "fr_FR"))
         .onChange(of: depart) { _ in if retour < minRetour { retour = minRetour } }
         Button(departImmediat ? "Mettre en pause maintenant" : "Programmer") { vacances.programmer(depart: depart, retour: retour) }.boutonVerre(principal: true)
         Text("Laisse l'app **ouverte** le jour du départ et du retour. Sinon, elle le fait **à sa prochaine ouverture**.").explication()
@@ -413,8 +432,7 @@ struct ReglagesVacances: View {
         }
         HStack(spacing: 12) {
             if ReglesVacances.etape(e, aujourdhui: Vacances.aujourdhui) != .reprendre {
-                DatePicker("Retour", selection: $retour, in: max(demain, (ReglesVacances.date(e.periode.debut) ?? demain).addingTimeInterval(86400))..., displayedComponents: .date).fixedSize()
-                    .environment(\.locale, Locale(identifier: "fr_FR"))
+                ChoixJour(titre: "Retour", jour: $retour, depuis: max(demain, (ReglesVacances.date(e.periode.debut) ?? demain).addingTimeInterval(86400)))
                     .onChange(of: retour) { r in vacances.changerRetour(r) }
                 Button(absent ? "Reprendre maintenant" : "Annuler les vacances") { vacances.terminer() }.boutonVerre()
             }

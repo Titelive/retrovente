@@ -525,7 +525,7 @@ struct MonCompte: View {
                         ReglagesVacances(appli: appli, vacances: appli.vacances)
                         #endif
                         // Côte à côte : tous les réglages se voient sans défiler.
-                        RangeeAdaptee(alignement: .top) { ReglagesBaisse(); ReglagesOffres() }
+                        RangeeAdaptee(alignement: .top) { ReglagesBaisse(); ReglagesOffres() }.fixedSize(horizontal: false, vertical: true)   // deux cartes de la même hauteur
                         ProfilVendeur(appli: appli, info: $info)
                     } else if onglet == "liens" {
                         carte("Le Bon Coin", "bolt.fill") {

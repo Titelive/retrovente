@@ -241,6 +241,6 @@ struct ReglagesBaisse: View {
                 Button("Remettre les valeurs de départ") { jours = Self.depart.jours; pourcent = Self.depart.pourcent; plancher = Self.depart.plancher }.boutonVerre()
             }
         }
-        .padding(18).frame(maxWidth: .infinity, alignment: .leading).fondCarte(22)
+        .padding(18).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).fondCarte(22)
     }
 }
