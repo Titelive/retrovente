@@ -490,7 +490,7 @@ struct MonCompte: View {
             }
             ScrollView {
                 VStack(spacing: 16) {
-                    if !info.isEmpty { Text(info).font(.callout).padding(12).frame(maxWidth: .infinity, alignment: .leading).verre(RoundedRectangle(cornerRadius: 14), teinte: .rrAccent) }
+                    if !info.isEmpty { Text(info).font(.callout).padding(12).frame(maxWidth: .infinity, alignment: .leading).verre(RoundedRectangle(cornerRadius: 14)) }
                     if onglet == "profil" {
                         RangeeAdaptee(alignement: .top) {
                             carte("Profil", "person") {

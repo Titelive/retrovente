@@ -1045,7 +1045,7 @@ struct Bandeau: View {
                 Text(echec ? String(m.dropFirst(2)).trimmingCharacters(in: .whitespaces) : m).font(.callout.weight(.medium)).multilineTextAlignment(.leading)
             }
                 .padding(.horizontal, 16).padding(.vertical, 10)
-                .verre(Capsule(), teinte: echec ? .rrAlerte : .rrAccent)
+                .verre(Capsule(), teinte: echec ? .rrAlerte : nil)   // l'icône dit le résultat, pas la couleur du fond
                 .padding(.bottom, 22).padding(.horizontal, 40)
                 .transition(.move(edge: .bottom).combined(with: .opacity))
                 .task(id: m) { if attente { return }; try? await Task.sleep(nanoseconds: echec || m.count > 70 ? 7_000_000_000 : 3_800_000_000); if appli.message == m { appli.message = nil } }
