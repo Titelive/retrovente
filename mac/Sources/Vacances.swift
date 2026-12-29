@@ -383,7 +383,8 @@ private struct Calendrier: View {
         let premier = Self.cal.startOfDay(for: depuis)
         VStack(spacing: 10) {
             HStack {
-                Button { aller(-1) } label: { Image(systemName: "chevron.left") }.boutonVerre().accessibilityLabel("Mois précédent").disabled(debut <= premier)
+                Button { aller(-1) } label: { Image(systemName: "chevron.left") }.boutonVerre().accessibilityLabel("Mois précédent")
+                    .disabled(debut <= premier).opacity(debut <= premier ? 0 : 1)   // rien avant : pas de flèche estompée, elle paraît grise
                 Spacer()
                 Text(titre).font(.headline).foregroundStyle(Color.rrTexteFort)
                 Spacer()
@@ -401,18 +402,18 @@ private struct Calendrier: View {
         .frame(width: 262)
         .onAppear { mois = jour }
     }
-    private func caseJour(_ d: Date, permis: Bool) -> some View {
+    @ViewBuilder private func caseJour(_ d: Date, permis: Bool) -> some View {
         let choix = Self.cal.isDate(d, inSameDayAs: jour)
-        return Button { jour = d; choisi() } label: {
-            Text("\(Self.cal.component(.day, from: d))").font(.callout.weight(choix ? .bold : .medium)).monospacedDigit()
-                .foregroundStyle(choix ? Color.white : Color.rrTexteFort).opacity(permis ? 1 : 0.35)
-                .frame(width: 34, height: 32)
-                .background { if choix { Circle().fill(Color.rrAccentFond) } }
-                .contentShape(Rectangle())
-        }
-        .auClavier().buttonStyle(.plain).disabled(!permis)
-        .accessibilityLabel(ReglesVacances.lisible(ReglesVacances.jour(d)))
-        .accessibilityAddTraits(choix ? .isSelected : [])
+        let chiffre = Text("\(Self.cal.component(.day, from: d))").font(.callout.weight(choix ? .bold : .medium)).monospacedDigit()
+            .foregroundStyle(choix ? Color.white : permis ? Color.rrTexteFort : Color.rrPrune.opacity(0.55))
+            .frame(width: 34, height: 32)
+            .background { if choix { Circle().fill(Color.rrAccentFond) } }
+        if permis {
+            Button { jour = d; choisi() } label: { chiffre.contentShape(Rectangle()) }
+                .auClavier().buttonStyle(.plain)
+                .accessibilityLabel(ReglesVacances.lisible(ReglesVacances.jour(d)))
+                .accessibilityAddTraits(choix ? .isSelected : [])
+        } else { chiffre.accessibilityHidden(true) }   // pas un bouton inactif : macOS l'estompe jusqu'au gris
     }
 }
 
