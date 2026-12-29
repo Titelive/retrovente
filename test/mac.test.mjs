@@ -125,3 +125,12 @@ test("messages de suivi du Bon Coin : reconnus tels qu'ils arrivent dans le fil,
   const ranger = m.slice(m.indexOf("static func ranger("), m.indexOf("struct ReponseIA"));
   assert.match(ranger, /\|\| Appli\.estSuivi\(m\.texte\) \{ m\.genre = \.auto \}/, "reconnu quel que soit le côté");
 });
+
+test("envoi suivi d'un message de l'acheteur : le fil des ventes est relu en coulisses", () => {
+  const m = lire("mac/Sources/Messagerie.swift"), v = lire("mac/Sources/Ventes.swift");
+  const r = m.slice(m.indexOf("private func relireVente("), m.indexOf("/// Le dernier clic gagne"));
+  assert.match(r, /!c\.nonLu/, "un message non lu n'est jamais ouvert en coulisses");
+  assert.match(r, /memeAcheteur\(f, c\)/, "le fil doit être celui de la conversation demandée");
+  assert.match(r, /"reserve", "vendu"/);
+  assert.match(v, /s == \.envoye \? \["en_vente", "reserve", "vendu"\]/, "un article déjà Vendu passe en Envoyé");
+});

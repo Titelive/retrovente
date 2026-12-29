@@ -76,22 +76,24 @@ extension Appli {
     }
     /// Fil ouvert : le dernier message automatique (« Vendu ! », « Offre acceptée »…) fait foi.
     /// Si l'encadré de l'annonce dit « Article vendu », la vente est conclue, même si le message « Vendu ! » est passé.
-    func signauxFil(_ f: FilLbc) {
+    func signauxFil(_ f: FilLbc, titre: String = "") {
         guard !f.cle.isEmpty else { return }
+        // L'encadré ne nomme pas toujours l'article une fois vendu : le titre de la liste prend alors le relais.
+        let annonce = f.annonce.joined(separator: " ") + " " + titre
         // Le message d'envoi peut porter un titre au-dessus de sa phrase : il se reconnaît sur tout son texte.
         let signalDe: (MessageLbc) -> SignalVente? = { Appli.signal($0.titreAuto) ?? (Appli.estSuivi($0.texte) ? (Appli.estRappelEnvoi($0.texte) ? .vendu : .envoye) : nil) }
         let m = f.messages.last(where: { $0.genre == .auto && signalDe($0) != nil })
         let s = m.flatMap(signalDe)
-        if s == .envoye { return traiterSignal(cle: f.cle, texteAnnonce: f.annonce.joined(separator: " "), message: "Commande envoyée") }
+        if s == .envoye { return traiterSignal(cle: f.cle, texteAnnonce: annonce, message: "Commande envoyée") }
         if Appli.venduDansEncadre(f), s != .livre {
             // le montant de la vente : « crédité de 80,00 € », sinon le prix de l'encadré
             let credit = f.messages.last { $0.genre == .auto && Appli.signal($0.texte) == .vendu && $0.texte.contains("€") }
             let prix = f.annonce.first { $0.range(of: #"\d\s?€"#, options: .regularExpression) != nil } ?? ""
-            return traiterSignal(cle: f.cle, texteAnnonce: f.annonce.joined(separator: " "), message: "Vendu ! " + (credit.map { $0.texte.replacingOccurrences(of: "\n", with: " ") } ?? prix))
+            return traiterSignal(cle: f.cle, texteAnnonce: annonce, message: "Vendu ! " + (credit.map { $0.texte.replacingOccurrences(of: "\n", with: " ") } ?? prix))
         }
         guard let m = m else { return }
-        if Appli.estRappelEnvoi(m.texte) { return traiterSignal(cle: f.cle, texteAnnonce: f.annonce.joined(separator: " "), message: "Vendu !") }
-        traiterSignal(cle: f.cle, texteAnnonce: f.annonce.joined(separator: " "), message: m.texte)
+        if Appli.estRappelEnvoi(m.texte) { return traiterSignal(cle: f.cle, texteAnnonce: annonce, message: "Vendu !") }
+        traiterSignal(cle: f.cle, texteAnnonce: annonce, message: m.texte)
     }
     static func venduDansEncadre(_ f: FilLbc) -> Bool {
         f.annonce.contains { $0.range(of: #"(^|\s)(article )?vendu\s*!?\s*$"#, options: [.regularExpression, .caseInsensitive]) != nil }
