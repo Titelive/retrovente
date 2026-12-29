@@ -145,6 +145,7 @@ struct AccueilExplorer: View {
         VStack(alignment: .leading, spacing: 12) {
             TitreRayon(titre: "En vente", detail: compte(l), lien: l.isEmpty ? nil : "Tout afficher") { ouvrir("en_vente") }
             if l.isEmpty {
+                let _ = appli.noterRangees([], 1)
                 HStack(spacing: 12) {
                     if appli.articles.isEmpty && appli.actualise > 0 { ProgressView().controlSize(.small); Text("Chargement de **tes articles**…") }
                     else {
@@ -155,7 +156,8 @@ struct AccueilExplorer: View {
                 }
                 .padding(20).frame(height: Self.carte).fondCarte()
             } else {
-                RangeesArticles(appli: appli, articles: Array(l.prefix(p.nombre)),
+                let _ = appli.noterRangees([Array(l.prefix(p.nombre))], p.colonnes)
+                RangeesArticles(appli: appli, articles: Array(l.prefix(p.nombre)), curseur: appli.curseur,
                                 presentation: Presentation(compacte: true, colonnes: p.colonnes, largeur: Equilibre.largeur(w, p.colonnes, espace: Presentation.espace), photo: 0))
             }
         }
@@ -221,6 +223,7 @@ struct TitreRayon: View {
 struct RangeesArticles: View {
     let appli: Appli
     let articles: [Article]
+    var curseur: String? = nil   // article choisi au clavier : sa carte est redessinée
     let presentation: Presentation
     var body: some View {
         ForEach(Rangee.decouper(articles, presentation.colonnes)) { r in

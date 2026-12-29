@@ -70,6 +70,17 @@ extension Appli {
             }
         }
     }
+    static let tris: [(String, String)] = [("recent", "Plus récents"), ("ancien", "Plus anciens"), ("prix_d", "Prix décroissant"), ("prix_c", "Prix croissant"), ("nom", "Nom (A → Z)"), ("rarete", "Plus rares d'abord")]
+    static let groupements: [(String, String)] = [("", "Sans groupe"), ("console", "Par support"), ("categorie", "Par catégorie"), ("statut", "Par statut"), ("rarete", "Par rareté")]
+    /// Change de rubrique : la fiche, la composition d'un lot et la recherche en cours se ferment.
+    func allerA(_ id: String?) {
+        rubrique = id; selection = nil; choix = nil; curseur = nil
+        if id?.hasPrefix("@") == true { recherche = "" }
+    }
+    /// La liste telle qu'elle est à l'écran, rangée par rangée : les flèches du clavier s'y déplacent.
+    func noterRangees(_ groupes: [[Article]], _ colonnes: Int) {
+        rangees = groupes.flatMap { l in stride(from: 0, to: l.count, by: max(1, colonnes)).map { l[$0..<min($0 + max(1, colonnes), l.count)].map(\.id) } }
+    }
     static let groupesStatut = ["en_vente": "En vente", "reserve": "Réservés", "vendu": "Vendus", "envoye": "Envoyés", "recu": "Reçus", "retire": "Retirés"]
     func grouper(_ l: [Article]) -> [GroupeArticles] {
         guard !groupe.isEmpty else { return [GroupeArticles(nom: "", articles: l)] }
@@ -241,7 +252,7 @@ extension Appli {
     /// son article, son lot ou la composition d'un lot changent (pas à chaque petit changement ailleurs).
     func carte(_ a: Article, hauteurPhoto: CGFloat? = nil, compacte: Bool = false, dense: Bool = false) -> CarteArticle {
         let m = a.estLot ? membres(a) : []
-        return CarteArticle(appli: self, article: a, choix: choix, lotsActifs: lotsActifs(a).map(\.titre),
+        return CarteArticle(appli: self, article: a, choix: choix, curseur: curseur == a.id, lotsActifs: lotsActifs(a).map(\.titre),
                             nbMembres: m.count, sommeMembres: m.reduce(0) { $0 + ($1.valeur ?? 0) }, hauteurPhoto: hauteurPhoto, compacte: compacte, dense: dense)
     }
 }
@@ -335,22 +346,31 @@ struct Grille: View {
     @ViewBuilder private func listeMac(_ t: CGSize) -> some View {
         if articles.isEmpty && appli.articles.isEmpty && appli.actualise > 0 {
             EcranChargement(texte: "Chargement de **tes articles**…").frame(maxWidth: .infinity).padding(.top, 60)
-        } else if articles.isEmpty { vide }
+        } else if articles.isEmpty { let _ = appli.noterRangees([], 1); vide }
         else {
             let gs = appli.grouper(articles), enTetes = !appli.groupe.isEmpty
             let haut: CGFloat = 8, bas: CGFloat = appli.choix != nil ? 110 : 22
             let texte: CGFloat = articles.contains { $0.vendu } ? 146 : 126
             let p = Presentation.choisir(gs.map(\.articles.count), enTetes: enTetes, t.width - 2 * marge, t.height - haut - bas, texte: texte)
+            let _ = appli.noterRangees(gs.map(\.articles), appli.affichage == "liste" ? 1 : p.colonnes)
+            ScrollViewReader { defile in
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: appli.affichage == "liste" ? 8 : p.ecartRangees) {
                     ForEach(gs) { g in
                         Section {
                             if appli.affichage == "liste" {
-                                ForEach(g.articles) { a in LigneArticle(appli: appli, article: a, choix: appli.choix) }
-                            } else { RangeesArticles(appli: appli, articles: g.articles, presentation: p) }
+                                ForEach(g.articles) { a in LigneArticle(appli: appli, article: a, choix: appli.choix, curseur: appli.curseur == a.id) }
+                            } else { RangeesArticles(appli: appli, articles: g.articles, curseur: appli.curseur, presentation: p) }
                         } header: { enteteGroupe(g) }
                     }
                 }.padding(.horizontal, marge).padding(.top, haut).padding(.bottom, bas)
+            }
+            // L'article choisi avec les flèches reste à l'écran (une rangée porte l'identifiant de sa première carte).
+            .onChange(of: appli.curseur) { c in
+                guard let c, let r = appli.rangees.first(where: { $0.contains(c) })?.first else { return }
+                withAnimation(.easeOut(duration: 0.15)) { defile.scrollTo(r) }
+            }
+            .onAppear { if let c = appli.curseur, let r = appli.rangees.first(where: { $0.contains(c) })?.first { defile.scrollTo(r, anchor: .center) } }
             }
         }
     }
@@ -361,21 +381,19 @@ struct Grille: View {
         // Trier, Grouper et la présentation (tuiles ou liste) : trois commandes bien visibles, comme sur le site.
         Menu {
             Picker("Trier", selection: $appli.tri) {
-                Text("Plus récents").tag("recent"); Text("Plus anciens").tag("ancien"); Text("Prix décroissant").tag("prix_d")
-                Text("Prix croissant").tag("prix_c"); Text("Nom (A → Z)").tag("nom"); Text("Plus rares d'abord").tag("rarete")
+                ForEach(Appli.tris, id: \.0) { Text($0.1).tag($0.0) }
             }.pickerStyle(.inline)
         } label: { Label("Trier", systemImage: "arrow.up.arrow.down") }
-        .menuStyle(.button).boutonVerre().fixedSize().help("Trier les articles")
+        .menuStyle(.button).boutonVerre().fixedSize().help("Trier les articles (⌥⌘T : tri suivant)")
         Menu {
             Picker("Grouper", selection: $appli.groupe) {
-                Text("Sans groupe").tag(""); Text("Par support").tag("console"); Text("Par catégorie").tag("categorie")
-                Text("Par statut").tag("statut"); Text("Par rareté").tag("rarete")
+                ForEach(Appli.groupements, id: \.0) { Text($0.1).tag($0.0) }
             }.pickerStyle(.inline)
         } label: { Label(appli.groupe.isEmpty ? "Grouper" : "Groupés", systemImage: "square.stack.3d.up") }
         .menuStyle(.button).boutonVerre().fixedSize().help("Grouper les articles par support, catégorie, statut ou rareté")
         Pastilles($appli.affichage, symboles: [("tuiles", "square.grid.2x2", "En tuiles"), ("liste", "list.bullet", "En liste")])
         #if os(macOS)
-        Button { appli.commencerChoix() } label: { Label("Composer un lot", systemImage: "shippingbox") }.boutonVerre().disabled(appli.choix != nil)
+        Button { appli.commencerChoix() } label: { Label("Composer un lot", systemImage: "shippingbox") }.boutonVerre().disabled(appli.choix != nil).help("Composer un lot (⌘L)")
         #else
         if !(filtre == nil || filtre == "en_vente") || appli.articles.filter({ appli.libre($0) && $0.statut != "retire" }).count < 2 {
             Button { appli.commencerChoix() } label: { Label("Composer un lot", systemImage: "shippingbox") }.boutonVerre().disabled(appli.choix != nil)
@@ -416,6 +434,7 @@ struct CarteArticle: View {
     let appli: Appli   // pour les actions seulement : la carte n'observe pas l'app (voir Grille.carte)
     let article: Article
     let choix: [String]?
+    var curseur = false            // choisie avec les flèches du clavier
     let lotsActifs: [String]       // titres des lots où l'article est proposé
     let nbMembres: Int
     let sommeMembres: Double
@@ -444,7 +463,7 @@ struct CarteArticle: View {
         .background(teinte?.fond ?? Color.rrCarte)
         .background(Color.rrCarte)
         .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(contour, lineWidth: choisi || survol ? 2 : 1))
+        .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(curseur ? Color.rrAccent : contour, lineWidth: curseur ? 3 : choisi || survol ? 2 : 1))
         .background(pile)
         // Ombre portée par une simple forme derrière la carte : bien moins coûteuse à dessiner pendant le défilement
         // qu'une ombre calculée sur tout le contenu (photo, étiquettes, textes). Douce et teintée de bleu nuit.
@@ -630,6 +649,7 @@ struct LigneArticle: View {
     let appli: Appli   // pour les actions seulement : la ligne n'observe pas l'app
     let article: Article
     let choix: [String]?
+    var curseur = false
     @State private var survol = false
     private var choisi: Bool { choix?.contains(article.id) ?? false }
     private var grise: Bool { choix != nil && !appli.libre(article) }
@@ -664,7 +684,7 @@ struct LigneArticle: View {
         .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color.rrCarte)
             .shadow(color: Color.rrOmbre.opacity(0.07), radius: 8, y: 3))
         .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous)
-            .strokeBorder(choisi ? Color.rrAccent : survol ? Color.rrAccent.opacity(0.55) : Color.rrTrait.opacity(0.7), lineWidth: choisi || survol ? 2 : 1))
+            .strokeBorder(choisi || curseur ? Color.rrAccent : survol ? Color.rrAccent.opacity(0.55) : Color.rrTrait.opacity(0.7), lineWidth: curseur ? 3 : choisi || survol ? 2 : 1))
         .offset(y: survol && !grise ? -1.5 : 0)
         .animation(.spring(response: 0.25, dampingFraction: 0.8), value: survol)
         .opacity(grise ? 0.45 : 1)
@@ -723,7 +743,8 @@ struct PrixEnPlace: View {
             affiche
                 .contentShape(Rectangle())
                 .onTapGesture(count: 2) { commencer() }
-                .help("Double-clic pour modifier le prix")
+                .onReceive(appli.commandes) { c in if c == .ecrire(.prix), appli.selection == nil, appli.curseur == article.id { commencer() } }
+                .help("Double-clic pour modifier le prix (au clavier : flèches puis ⇧⌘M)")
         } else {
             affiche
         }

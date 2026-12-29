@@ -7,6 +7,7 @@ import UIKit
 #endif
 import ImageIO
 import SwiftUI
+import Combine
 
 // MARK: Données
 
@@ -454,6 +455,21 @@ struct GestionAnnonce: Identifiable, Equatable {
     var envoye = false   // le bouton final a été cliqué
 }
 
+/// Tout ce qui se commande au clavier : les menus et le panneau « Toutes les actions » (Clavier.swift) envoient, les écrans exécutent.
+enum CommandeClavier: Equatable {
+    enum Champ: Equatable { case titre, prix, annonce, notes }
+    // Rubriques, liste et lots
+    case rubrique(String?), tri(String), groupe(String), affichage(String), triSuivant, groupeSuivant, affichageSuivant, composerLot, ideesIA
+    // Article ouvert, ou choisi avec les flèches dans la liste
+    case ouvrir, statut(String), ecrire(Champ), prixFerme, voisin(Int), onglet(Int), rediger, coter, prendreCote, supprimer
+    case deposer, mettreAJour, voirLbc, relierLbc, oublierLbc, retirerLbc, vendreEbay, voirEbay, relierEbay
+    // Photos
+    case agrandir, photosApp, photosFichier, retoucher, retoucherTout, pivoter, original, exporter, photoEnPremier, deplacerPhoto(Int), retirerPhoto
+    // Messages
+    case conversation(Int), proposition(Int), autresIdees, consigne, ecrireMessage, envoyer, fermerConversation, masquer, bloquer, supprimerConversation
+    case relireMessages, repondreAlerte, alertePlusTard
+}
+
 @MainActor
 final class Appli: ObservableObject {
     enum Etat { case chargement, deconnecte, connecte }
@@ -468,6 +484,14 @@ final class Appli: ObservableObject {
     @Published var erreur: String? = nil
     @Published var fete: String? = nil        // titre de l'annonce publiée (confettis)
     @Published var compteOuvert = false
+    /// Rubrique affichée : « @accueil », « @trophees »…, un statut, ou nil pour tous les articles.
+    @Published var rubrique: String? = "@accueil"
+    /// Article choisi avec les flèches du clavier (contour orange), et la disposition de la liste à l'écran, rangée par rangée.
+    @Published var curseur: String? = nil
+    var rangees: [[String]] = []
+    @Published var panneauActions = false    // « Toutes les actions » (⇧⌘P ou ?)
+    let commandes = PassthroughSubject<CommandeClavier, Never>()
+    let commandesMessages = PassthroughSubject<CommandeClavier, Never>()   // pour la colonne Messages, une fois affichée
     @Published var page: String? = nil       // trophees, bilan, compte (sinon : mes articles)
     @Published var notifications: [NotifRR] = Appli.notifsEnregistrees()   // cloche en haut à droite (Notifications.swift)
     @Published var nouveauOuvert = false

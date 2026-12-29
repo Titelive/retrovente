@@ -188,6 +188,8 @@ struct MessagesFiche: View {
     @State private var consigne = ""
     @State private var aSupprimer: ConversationLbc? = nil
     @State private var aBloquer: ConversationLbc? = nil
+    @FocusState private var champ: Champ?
+    private enum Champ { case message, consigne }
     @State private var autoFait = false   // la conversation la plus récente s'ouvre seule, une fois par fiche
     @Environment(\.accessibilityReduceMotion) private var sansMouvement
 
@@ -208,6 +210,7 @@ struct MessagesFiche: View {
         .frame(minWidth: pleineLargeur ? 0 : 360, idealWidth: 460, maxWidth: pleineLargeur ? .infinity : 520, alignment: .top)
         #endif
         .onAppear { ouvrirDemandee() }
+        .onReceive(appli.commandesMessages) { executer($0) }
         .onChange(of: appli.conversationAOuvrir) { _ in ouvrirDemandee() }
         .onChange(of: m.rattachees) { _ in ouvrirDemandee() }
         // Fiche fermée : sa conversation aussi (plus de relecture du fil ni de réponses de l'IA en fond).
@@ -237,6 +240,28 @@ struct MessagesFiche: View {
     private func ouvrir(_ c: ConversationLbc) {
         appli.oublierAlerte(c.cle)
         Task { await m.ouvrir(c) }
+    }
+
+    /// Les actions au clavier (menu Messages).
+    private func executer(_ c: CommandeClavier) {
+        if case .conversation(let d) = c {
+            guard !liste.isEmpty else { return }
+            let i = liste.firstIndex { $0.cle == m.ouverte }
+            ouvrir(liste[i.map { ($0 + d + liste.count) % liste.count } ?? 0]); return
+        }
+        guard let o = ouverte else { return }
+        switch c {
+        case .proposition(let n): if m.reponses.indices.contains(n - 1) { m.brouillon = m.reponses[n - 1].texte; champ = .message }
+        case .autresIdees: if !m.iaCharge { Task { await m.proposer() } }
+        case .consigne: champ = .consigne
+        case .ecrireMessage: champ = .message
+        case .envoyer: if peutEnvoyer { Task { await m.envoyer() } }
+        case .fermerConversation: m.fermerConversation()
+        case .masquer: m.masquer(o)
+        case .bloquer: aBloquer = o
+        case .supprimerConversation: aSupprimer = o
+        default: break
+        }
     }
 
     // MARK: En-tête et liste
@@ -624,13 +649,13 @@ struct MessagesFiche: View {
             if !m.reponses.isEmpty { propositions }
             HStack(spacing: 8) {
                 Image(systemName: "wand.and.stars").foregroundStyle(Color.rrAccent)
-                TextField("Ta consigne : « propose 40 € »", text: $consigne).textFieldStyle(.plain)
+                TextField("Ta consigne : « propose 40 € »", text: $consigne).textFieldStyle(.plain).focused($champ, equals: .consigne)
                     .onSubmit { let c = consigne; consigne = ""; Task { await m.proposer(c) } }
             }
             .padding(.horizontal, 12).padding(.vertical, 8)
             .background(Color.rrAccent.opacity(0.07), in: Capsule())
             HStack(alignment: .bottom, spacing: 10) {
-                TextEditor(text: $m.brouillon).font(.system(size: 13.5)).frame(minHeight: 44, maxHeight: 130).scrollContentBackground(.hidden)
+                TextEditor(text: $m.brouillon).focused($champ, equals: .message).font(.system(size: 13.5)).frame(minHeight: 44, maxHeight: 130).scrollContentBackground(.hidden)
                     .padding(.horizontal, 10).padding(.vertical, 8)
                     .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color.rrCarte))
                     .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(peutEnvoyer ? Color.rrAccent.opacity(0.6) : Color.rrTrait))

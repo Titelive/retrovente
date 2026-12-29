@@ -157,13 +157,16 @@ struct FeuilleConfirmation: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             VStack(spacing: 8) {
-                ForEach(Array(choix.enumerated()), id: \.offset) { _, c in
+                ForEach(Array(choix.enumerated()), id: \.offset) { i, c in
                     Button { fermer(); c.action() } label: {
                         Text(c.titre).font(.system(size: 14, weight: .bold, design: .rounded)).frame(maxWidth: .infinity).padding(.vertical, 9)
                             .foregroundStyle(c.destructif ? Color.white : Color.rrTexteFort)
                             .background(Capsule().fill(c.destructif ? Color.rrDanger : Color.rrTrait.opacity(0.6)))
                             .contentShape(Capsule())
                     }.buttonStyle(.plain)
+                        // Au clavier : ⌘⌫ confirme une suppression (jamais Entrée, trop facile à presser), Échap annule.
+                        .keyboardShortcut(i == 0 ? (c.destructif ? KeyboardShortcut(.delete) : .defaultAction) : nil)
+                        .help(i > 0 ? "" : c.destructif ? "Confirmer (⌘⌫)" : "Confirmer (Entrée)")
                 }
                 Button(action: fermer) {
                     Text("Annuler").font(.system(size: 14, weight: .bold, design: .rounded)).frame(maxWidth: .infinity).padding(.vertical, 9)

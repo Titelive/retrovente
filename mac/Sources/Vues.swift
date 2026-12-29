@@ -228,6 +228,9 @@ struct Racine: View {
         .alert("RetroRevente", isPresented: Binding(get: { appli.erreur != nil }, set: { if !$0 { appli.erreur = nil } })) {
             Button("OK") { appli.erreur = nil }
         } message: { Text(appli.erreur ?? "") }
+        #if os(macOS)
+        .overlay { if appli.panneauActions { PanneauActions(appli: appli, etat: .partage) } }
+        #endif
         .tint(Color.rrAccent)
         .task { await appli.demarrer() }
     }
@@ -292,7 +295,7 @@ struct Connexion: View {
 
 struct Accueil: View {
     @ObservedObject var appli: Appli
-    @State private var filtre: String? = "@accueil"
+    private var filtre: String? { get { appli.rubrique } nonmutating set { appli.rubrique = newValue } }
     private var visibilite: Binding<NavigationSplitViewVisibility> {
         // Barre masquée mais montrée au survol : la vraie colonne s'ouvre et la page se décale (rien n'est recouvert).
         Binding(get: { appli.barreCachee && !appli.barreSurvol ? .detailOnly : .all },
@@ -403,10 +406,7 @@ struct Accueil: View {
         #endif
     }
     /// Change de rubrique : la fiche, la composition d'un lot et la recherche en cours se ferment.
-    private func aller(_ id: String?) {
-        filtre = id; appli.selection = nil; appli.choix = nil
-        if id?.hasPrefix("@") == true { appli.recherche = "" }
-    }
+    private func aller(_ id: String?) { appli.allerA(id) }
     private var titre: String { filtre.flatMap { f in Libelles.statuts.first { $0.0 == f }?.1 } ?? "Tous mes articles" }
     /// Une ligne de la barre latérale : un vrai bouton (la sélection de List ne prenait pas « Tous » ni « Mon espace »).
     private func ligne(_ id: String?, _ nom: String, _ symbole: String, _ n: Int?) -> some View {
@@ -603,6 +603,10 @@ struct Fiche: View {
     /// Fenêtre trop petite pour tout montrer : la fiche se range en onglets au lieu de défiler.
     private enum Onglet: String { case prix = "Prix", vendre = "Vendre", evolution = "Évolution", article = "Article", annonce = "Annonce", cote = "Cote", messages = "Messages", photos = "Photos" }
     @State private var onglet: Onglet = .vendre
+    @State private var ongletsVus = OngletsVus()
+    /// Les onglets proposés en ce moment, notés à l'affichage pour ⌃⇥ (sans redessiner la fiche).
+    private final class OngletsVus { var liste: [Onglet] = [] }
+    @FocusState private var champActif: CommandeClavier.Champ?
     private var aEnregistrer: Bool { article != original || !aRetirerDePhotos.isEmpty }
 
     private func oublierLien() async {
@@ -770,6 +774,7 @@ struct Fiche: View {
         #endif
         .onChange(of: appli.conversationAOuvrir) { c in if c != nil { onglet = .messages } }
         .onChange(of: appli.enregistrerFiche) { _ in Task { await enregistrer() } }
+        .onReceive(appli.commandes) { executer($0) }
         .onAppear { aConversations = conversationsMaintenant }
         .onReceive(appli.messagerie.objectWillChange) { _ in
             DispatchQueue.main.async { let v = conversationsMaintenant; if v != aConversations { aConversations = v } }
@@ -827,6 +832,7 @@ struct Fiche: View {
         let l = largeur >= 852 ? l : l.flatMap { $0 == .vendre ? [.prix, .vendre] : [$0] }
         let choisi = l.contains(onglet) ? onglet : .vendre
         let courbe = !l.contains(.evolution)
+        ongletsVus.liste = l
         return VStack(alignment: .leading, spacing: 12) {
             Pastilles(Binding(get: { choisi }, set: { onglet = $0 }), l.map { ($0, $0.rawValue) })
             if choisi == .messages {
@@ -861,6 +867,92 @@ struct Fiche: View {
         else { VStack(spacing: 12) { a(); b() } }
     }
     #endif
+
+    // MARK: Actions au clavier (menus et panneau « Toutes les actions »), partagées avec les boutons des photos
+
+    private func executer(_ c: CommandeClavier) {
+        let p = photo ?? article.photos.first
+        switch c {
+        case .statut(let s): withAnimation { article.statut = s }
+        case .ecrire(let champ):
+            onglet = champ == .prix ? .prix : champ == .annonce ? .annonce : .article
+            // Le temps que l'onglet s'affiche (petite fenêtre).
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { champActif = champ }
+        case .prixFerme: if !article.vendu { basculerPrixFerme(!article.prixFerme); appli.message = article.prixFerme ? "Prix ferme : enregistre la fiche pour le garder." : "Prix négociable : enregistre la fiche pour le garder." }
+        case .voisin(let d):
+            guard !aEnregistrer else { appli.message = "Enregistre d'abord cette fiche (⌘↩), elle a été modifiée."; return }
+            let l = appli.rangees.flatMap { $0 }
+            guard let i = l.firstIndex(of: article.id), l.indices.contains(i + d) else { appli.message = d > 0 ? "C'est le dernier article de la liste." : "C'est le premier article de la liste."; return }
+            appli.curseur = l[i + d]; appli.selection = l[i + d]
+        case .onglet(let d):
+            let l = ongletsVus.liste
+            guard l.count > 1 else { return }
+            let i = l.firstIndex(of: onglet) ?? l.firstIndex(of: .vendre) ?? 0
+            onglet = l[(i + d + l.count) % l.count]
+        case .rediger:
+            onglet = .annonce
+            Task { if article.estLot { if !enCours { await refaireAnnonceLot() } } else { await rediger(forcer: true) } }
+        case .coter:
+            guard !enCours, !article.titre.isEmpty else { return }
+            onglet = .cote; enCours = true; appli.message = "Je cherche la cote…"
+            Task {
+                let n = await appli.estimerCote(article)
+                if let n { article.cote = n.cote; original?.cote = n.cote }
+                appli.message = n?.cote?.conseille.map { "Cote à jour : \(Libelles.prix($0)) conseillés." }
+                enCours = false
+            }
+        case .prendreCote:
+            guard let x = article.cote?.conseille else { return }
+            article.prixDemande = x; appli.message = "Prix demandé : \(Libelles.prix(x)). Enregistre la fiche pour le garder."
+        case .supprimer: confirmer = true
+        case .deposer:
+            guard article.statut == "en_vente", !enCours else { return }
+            if etatLbc == .plusEnLigne { Task { await redeposer() } } else if etatLbc == .pasEncore { appli.deposer(article) }
+        case .mettreAJour: if !enCours { Task { await mettreAJour() } }
+        case .voirLbc: appli.fenetre?.voirAnnonce(article)
+        case .oublierLbc: Task { await oublierLien() }
+        case .retirerLbc: retirer = true
+        case .relierLbc, .relierEbay:
+            onglet = .vendre; lienSaisi = ""
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { aLier = c == .relierLbc ? .lbc : .ebay }
+        case .voirEbay: if let u = URL(string: article.annonceEbay) { NSWorkspace.shared.open(u) }
+        case .vendreEbay:
+            #if os(macOS)
+            guard !enCours, !surEbay, article.statut == "en_vente" else { return }
+            guard ebayPossible else { onglet = .prix; appli.message = "Indique d'abord le prix demandé."; return }
+            Task { await mettreSurEbay() }
+            #endif
+        case .agrandir: ouvrirVisionneuse(p)
+        case .photosApp: photosOuvert = true
+        case .photosFichier: choisirPhoto()
+        case .retoucher:
+            guard let p, !appli.retoucheEnCours.contains(Appli.cle(article, p)) else { return }
+            Task { await appli.retoucher(article, p); rafraichirPhotos(garder: p) }
+        case .retoucherTout:
+            guard article.photos.count > 1, appli.retoucheTout == nil else { return }
+            Task { await appli.retoucherTout(article); if let p { rafraichirPhotos(garder: p) } }
+        case .pivoter: if let p { Task { await appli.pivoter(article, p); rafraichirPhotos(garder: p) } }
+        case .original:
+            guard let p else { return }
+            guard appli.retouches[Appli.cle(article, p)] != nil else { appli.message = "Cette photo n'a pas été retouchée."; return }
+            Task { await appli.basculerOriginal(article, p); rafraichirPhotos(garder: p) }
+        case .exporter: if p != nil { Task { await appli.exporterPhotos(article) } }
+        case .photoEnPremier: if let p { deplacer(p, vers: 0) }
+        case .deplacerPhoto(let d): if let p { deplacer(p, vers: indexPhoto + d) }
+        case .retirerPhoto: if let p { Task { await appli.retirerPhoto(article, p); recharger() } }
+        case .conversation, .proposition, .autresIdees, .consigne, .ecrireMessage, .envoyer, .fermerConversation, .masquer, .bloquer, .supprimerConversation:
+            let change = onglet != .messages
+            onglet = .messages
+            DispatchQueue.main.asyncAfter(deadline: .now() + (change ? 0.25 : 0)) { appli.commandesMessages.send(c) }
+        default: break
+        }
+    }
+    /// La phrase suit l'interrupteur dans le texte de l'annonce, tout de suite (ajoutée ou retirée).
+    private func basculerPrixFerme(_ ferme: Bool) {
+        article.prixFerme = ferme
+        if !article.texteAnnonce.isEmpty { article.texteAnnonce = Article.avecPrixFerme(article.texteAnnonce, ferme) }
+    }
+    private var ebayPossible: Bool { (article.formatEbay == "fixe" ? article.prixDemande : article.departEbay ?? article.prixDemande) != nil }
 
     private func ouvrirVisionneuse(_ p: Photo?) {
         guard !article.photos.isEmpty else { return }
@@ -1021,25 +1113,14 @@ struct Fiche: View {
         let k = p.map { Appli.cle(article, $0) } ?? ""
         let r = appli.retouches[k], occupe = appli.retoucheEnCours.contains(k)
         return LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 3), spacing: 8) {
-            outil("Ajouter", "photo.badge.plus") { photosOuvert = true }
-            outil(occupe ? "Retouche…" : "Retoucher", "sparkles", ia: true, enCours: occupe) {
-                guard let p = p else { return }
-                Task { await appli.retoucher(article, p); rafraichirPhotos(garder: p) }
-            }.help("Retoucher la photo : fond, lumière, cadrage. L'original est gardé.")
-            outil("Pivoter", "rotate.right") {
-                guard let p = p else { return }
-                Task { await appli.pivoter(article, p); rafraichirPhotos(garder: p) }
-            }.help("Tourner d'un quart de tour")
-            outil(r?.voitOriginal == true ? "Retouchée" : "Original", "rectangle.split.2x1") {
-                guard let p = p else { return }
-                Task { await appli.basculerOriginal(article, p); rafraichirPhotos(garder: p) }
-            }.disabled(r == nil).help(r == nil ? "Retouche d'abord la photo : l'original restera à un clic" : r!.voitOriginal ? "Revenir à la photo retouchée" : "Revoir l'original")
-            outil("Exporter", "square.and.arrow.down") { Task { await appli.exporterPhotos(article) } }
-                .help("Enregistrer les \(article.photos.count) photos dans un dossier")
-            outil("Retirer", "trash") {
-                guard let p = p else { return }
-                Task { await appli.retirerPhoto(article, p); recharger() }
-            }.help("Retirer cette photo de la fiche")
+            outil("Ajouter", "photo.badge.plus") { executer(.photosApp) }.help("Ajouter des photos depuis l'app Photos (⇧⌘O)")
+            outil(occupe ? "Retouche…" : "Retoucher", "sparkles", ia: true, enCours: occupe) { executer(.retoucher) }
+                .help("Retoucher la photo : fond, lumière, cadrage. L'original est gardé. (⌥⌘I)")
+            outil("Pivoter", "rotate.right") { executer(.pivoter) }.help("Tourner d'un quart de tour (⇧⌘T)")
+            outil(r?.voitOriginal == true ? "Retouchée" : "Original", "rectangle.split.2x1") { executer(.original) }.disabled(r == nil).help(r == nil ? "Retouche d'abord la photo : l'original restera à un clic" : r!.voitOriginal ? "Revenir à la photo retouchée" : "Revoir l'original")
+            outil("Exporter", "square.and.arrow.down") { executer(.exporter) }
+                .help("Enregistrer les \(article.photos.count) photos dans un dossier (⇧⌘S)")
+            outil("Retirer", "trash") { executer(.retirerPhoto) }.help("Retirer cette photo de la fiche")
         }
         .disabled(p == nil)
         .safeAreaInset(edge: .bottom, spacing: 8) {
@@ -1133,14 +1214,14 @@ struct Fiche: View {
 
     private var blocNotes: some View {
         bloc("Notes", "note.text") {
-            TextEditor(text: $article.notes).font(.body).frame(minHeight: 44, idealHeight: 44, maxHeight: 90).scrollContentBackground(.hidden)
+            TextEditor(text: $article.notes).focused($champActif, equals: .notes).font(.body).frame(minHeight: 44, idealHeight: 44, maxHeight: 90).scrollContentBackground(.hidden)
                 .padding(6).background(Color.rrAccent.opacity(0.07), in: RoundedRectangle(cornerRadius: 8))
         }
     }
 
     private var blocArticle: some View {
             bloc("Article", "gamecontroller") {
-                champ("Titre") { TextField("Nom du jeu, de la console…", text: $article.titre) }
+                champ("Titre") { TextField("Nom du jeu, de la console…", text: $article.titre).focused($champActif, equals: .titre) }
                 RangeeAdaptee(espacement: nil, colonnes: 2) {
                     champ("Catégorie") { Picker("", selection: $article.categorie) { ForEach(Libelles.categories, id: \.0) { Text($0.1).tag($0.0) } }.labelsHidden() }
                     champ(article.estObjet ? "Type" : "Plateforme") { TextField(article.categorie == "connectes" ? "Écouteurs sans fil…" : article.estObjet ? "Livre, figurine…" : "Nintendo 64…", text: $article.plateforme) }
@@ -1175,7 +1256,7 @@ struct Fiche: View {
     private var blocPrix: some View {
             bloc("Prix", "eurosign") {
                 RangeeAdaptee(alignement: .bottom, espacement: 14, colonnes: 2) {
-                    champ("Prix demandé") { prix($article.prixDemande) }
+                    champ("Prix demandé") { prix($article.prixDemande).focused($champActif, equals: .prix) }
                         // l'annonce suit le prix tout de suite (phrase du lot, prix cité d'un article seul)
                         .onChange(of: article.prixDemande) { [ancien = article.prixDemande] nouveau in
                             let somme = article.estLot ? appli.membres(article).compactMap(\.valeur).reduce(0, +) : nil
@@ -1194,8 +1275,7 @@ struct Fiche: View {
                     #endif
                 }
                 if !article.vendu {
-                    // La phrase suit l'interrupteur dans le texte de l'annonce, tout de suite (ajoutée ou retirée).
-                    Toggle(isOn: Binding(get: { article.prixFerme }, set: { article.prixFerme = $0; if !article.texteAnnonce.isEmpty { article.texteAnnonce = Article.avecPrixFerme(article.texteAnnonce, $0) } })) {
+                    Toggle(isOn: Binding(get: { article.prixFerme }, set: { basculerPrixFerme($0) })) {
                         Text("**Prix non négociable** : « Prix ferme, non négociable » dans l'annonce, et chaque offre reçoit une **réponse automatique polie**.")
                     }.toggleStyle(InterrupteurCouleur())
                 }
@@ -1321,7 +1401,7 @@ struct Fiche: View {
                 rangeeBoutons {
                     Button { Task { await mettreSurEbay() } } label: { Label(article.formatEbay == "enchere" ? "Lancer l'enchère sur eBay" : "Mettre en vente sur eBay", systemImage: "paperplane") }
                         .boutonVerre(principal: true)
-                        .disabled(enCours || article.statut != "en_vente" || (article.formatEbay == "fixe" ? article.prixDemande == nil : (article.departEbay ?? article.prixDemande) == nil))
+                        .disabled(enCours || article.statut != "en_vente" || !ebayPossible)
                         .help("Enregistre la fiche, puis ouvre eBay dans l'app : titre, état, format, prix, description et photos se remplissent. Tu relis et tu cliques toi-même « Mettre en vente ».")
                 }
                 #else
@@ -1443,7 +1523,7 @@ struct Fiche: View {
                 }
                 champ("Titre de l'annonce") { TextField("Repris du titre si vide", text: $article.titreAnnonce) }
                 champ("Texte de l'annonce") {
-                    TextEditor(text: $article.texteAnnonce).font(.body).frame(minHeight: 110, idealHeight: 110, maxHeight: etire ? .infinity : 220).scrollContentBackground(.hidden)
+                    TextEditor(text: $article.texteAnnonce).focused($champActif, equals: .annonce).font(.body).frame(minHeight: 110, idealHeight: 110, maxHeight: etire ? .infinity : 220).scrollContentBackground(.hidden)
                         .padding(6).background(Color.rrAccent.opacity(0.07), in: RoundedRectangle(cornerRadius: 8))
                 }
                 .frame(maxHeight: etire ? .infinity : nil)
@@ -1548,7 +1628,9 @@ struct Nouveau: View {
                             #else
                             HStack(spacing: 10) {
                                 Button { photosOuvert = true } label: { Label("Depuis Photos…", systemImage: "photo.on.rectangle.angled") }.boutonVerre(principal: true).controlSize(.large)
+                                    .keyboardShortcut(.defaultAction).help("Choisir dans l'app Photos (Entrée)")
                                 Button { choisir() } label: { Label("Un fichier…", systemImage: "folder") }.boutonVerre().controlSize(.large)
+                                    .keyboardShortcut("o").help("Choisir un fichier (⌘O)")
                             }
                             #endif
                         }
@@ -1568,7 +1650,7 @@ struct Nouveau: View {
                 }
                 if !message.isEmpty { Text(message).foregroundStyle(Color.rrAccent).multilineTextAlignment(.center) }
                 HStack {
-                    Button("Remplir à la main") { etape = 2 }.buttonStyle(.link)
+                    Button("Remplir à la main") { etape = 2 }.buttonStyle(.link).keyboardShortcut("e").help("Sans photo (⌘E)")
                     Spacer()
                 }
             } else {

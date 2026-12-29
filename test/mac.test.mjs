@@ -78,3 +78,22 @@ test("messagerie : une alerte de message ne survit pas à la lecture et n'alerte
   assert.match(signaler, /dernierAutoSansOffre/, "un message automatique du Bon Coin (hors offre) ne doit pas faire d'alerte");
   assert.match(non, /aSignaler\.append\(c\)/, "l'alerte passe par la vérification de l'auteur");
 });
+
+test("clavier : aucun raccourci de menu en double, et chaque commande est traitée", () => {
+  const menus = lire("mac/Sources/main.swift"), vus = new Map();
+  const re = /\b(?:cmd|item)\("([^"]+)", (?:#selector\(.*?\(_:\)\)|Selector\(\("\w+:"\)\)|\.\w+(?:\((?:[^()]|\([^()]*\))*\))?), ("[^"]*"|effacer|haut|bas|gauche|droite)(?:, (\[[^\]]*\]|\.\w+))?/g;
+  for (const [, titre, touche, mod = ".command"] of menus.matchAll(re)) {
+    if (touche === '""') continue;
+    const cle = (mod.match(/\w+/g) || []).sort().join("+") + " " + touche;
+    assert.ok(!vus.has(cle), `« ${titre} » et « ${vus.get(cle)} » ont le même raccourci (${cle})`);
+    vus.set(cle, titre);
+  }
+  assert.ok(vus.size >= 90, "raccourcis trouvés : " + vus.size);
+  // Une commande déclarée doit être exécutée quelque part (fenêtre, fiche ou messages).
+  const modele = lire("mac/Sources/Modele.swift");
+  const bloc = modele.slice(modele.indexOf("enum CommandeClavier"), modele.indexOf("final class Appli: ObservableObject"));
+  const noms = [...bloc.matchAll(/^    case (.*)$/gm)].flatMap((m) => m[1].replace(/\([^)]*\)/g, "").split(",").map((x) => x.trim()));
+  const fiche = lire("mac/Sources/Vues.swift"), clavier = lire("mac/Sources/Clavier.swift"), msg = lire("mac/Sources/MessagesFiche.swift");
+  const executions = [fiche, clavier.slice(clavier.indexOf("func executer(")), msg].join("\n");
+  for (const n of noms) assert.match(executions, new RegExp(`case [^\\n]*\\.${n}\\b`), `commande « ${n} » jamais exécutée`);
+});

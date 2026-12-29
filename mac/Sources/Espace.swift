@@ -167,6 +167,11 @@ struct Trophees: View {
                     }.padding(.horizontal, marge).padding(.top, serre ? 8 : 12).padding(.bottom, serre ? 12 : 22)
                 }
             }.id(famille)
+            .onReceive(appli.commandes) { c in   // ⌃⇥ : famille suivante
+                guard case .onglet(let d) = c else { return }
+                let l = Trophees.familles
+                famille = l[((l.firstIndex(of: famille) ?? 0) + d + l.count) % l.count]
+            }
         }
     }
     #if os(iOS)
@@ -471,6 +476,11 @@ struct MonCompte: View {
 
     var body: some View {
         VStack(spacing: 0) {
+            Color.clear.frame(height: 0).onReceive(appli.commandes) { c in   // ⌃⇥ : onglet suivant
+                guard case .onglet(let d) = c else { return }
+                let l = ["profil", "vendeur", "liens", "securite"]
+                onglet = l[((l.firstIndex(of: onglet) ?? 0) + d + l.count) % l.count]
+            }
             EnTete(titre: "Mon compte", sousTitre: appli.profil.email) {
                 Button(role: .destructive) { Task { await appli.deconnecter() } } label: { Label("Me déconnecter", systemImage: "rectangle.portrait.and.arrow.right") }.boutonVerre()
             }
