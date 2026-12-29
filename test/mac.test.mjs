@@ -151,3 +151,11 @@ test("moins de couleurs : trois teintes, chacune a un sens", () => {
   assert.match(vues, /enum Teinte[^{]*\{[\s\S]{0,200}?case orange, vert, jaune\b/);
   assert.doesNotMatch(vues, /Teinte\.rubrique/);
 });
+
+test("article retiré : se republie d'un clic, sans que son ancienne annonce le retire à nouveau", () => {
+  const vues = lire("mac/Sources/Vues.swift"), liste = lire("mac/Sources/Liste.swift");
+  assert.match(vues, /var publiable: Bool \{ \["en_vente", "retire"\]/);
+  assert.doesNotMatch(vues, /disabled\([^)\n]*article\.statut != "en_vente"/, "un bouton de publication reste grisé pour un article retiré");
+  assert.match(vues, /func mettreStatut[\s\S]{0,200}annonceMorte\(appli\) \{ article\.annonce = "" \}/);
+  assert.match(liste, /a\.statut == "retire", a\.annonceMorte\(self\) \{ corps\["annonce"\] = "" \}/);
+});

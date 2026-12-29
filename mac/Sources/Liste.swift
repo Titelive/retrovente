@@ -120,6 +120,8 @@ extension Appli {
         let vente = ["vendu", "envoye", "recu"].contains(s)
         var corps: [String: Any] = ["statut": s]
         if vente, a.prixVente == nil, let p = a.prixDemande { corps["prixVente"] = p }
+        // De retour En vente : le lien d'une annonce supprimée est oublié, sinon le relevé suivant le repasserait en Retiré.
+        if s == "en_vente", a.statut == "retire", a.annonceMorte(self) { corps["annonce"] = "" }
         do {
             let j = try await API.json("PUT", "/api/objets/\(a.id)", ["objet": corps])
             let n = Article(j["objet"] as? [String: Any] ?? [:])
@@ -129,6 +131,12 @@ extension Appli {
             message = "« \(n.titre) » : \(Libelles.statut(n.statut).lowercased())\(prix)."
             if vente && ["en_vente", "reserve"].contains(a.statut) { fete = n.titre; DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in self?.fete = nil } }
         } catch { signaler(error) }
+    }
+
+    /// Dépose un article depuis la liste ; retiré, il repasse d'abord En vente.
+    func republier(_ a: Article) async {
+        if a.statut == "retire" { await changerStatut(a, "en_vente") }
+        if let n = parId(a.id), n.statut == "en_vente" { deposer(n) }
     }
 
     // MARK: Prix modifié d'un double-clic
@@ -481,7 +489,7 @@ struct CarteArticle: View {
         .contextMenu {
             Button("Ouvrir la fiche") { appli.selection = article.id }
             Menu("Statut") { ForEach(Libelles.ordreStatuts, id: \.self) { s in Button(Libelles.statut(s)) { Task { await appli.changerStatut(article, s) } }.disabled(s == article.statut) } }
-            if !article.estLot, !article.publiee { Button("Déposer sur Le Bon Coin") { appli.deposer(article) }.disabled(article.statut != "en_vente") }
+            if !article.estLot, !article.publiee { Button("Déposer sur Le Bon Coin") { Task { await appli.republier(article) } }.disabled(!["en_vente", "retire"].contains(article.statut)) }
             if article.publiee { Button("Voir l'annonce Le Bon Coin") { appli.fenetre?.voirAnnonce(article) } }
             if let u = URL(string: article.annonceEbay), !article.annonceEbay.isEmpty { Button("Voir l'annonce eBay") { NSWorkspace.shared.open(u) } }
         }
@@ -688,7 +696,7 @@ struct LigneArticle: View {
         .contextMenu {
             Button("Ouvrir la fiche") { appli.selection = article.id }
             Menu("Statut") { ForEach(Libelles.ordreStatuts, id: \.self) { s in Button(Libelles.statut(s)) { Task { await appli.changerStatut(article, s) } }.disabled(s == article.statut) } }
-            if !article.estLot, !article.publiee { Button("Déposer sur Le Bon Coin") { appli.deposer(article) }.disabled(article.statut != "en_vente") }
+            if !article.estLot, !article.publiee { Button("Déposer sur Le Bon Coin") { Task { await appli.republier(article) } }.disabled(!["en_vente", "retire"].contains(article.statut)) }
             if article.publiee { Button("Voir l'annonce Le Bon Coin") { appli.fenetre?.voirAnnonce(article) } }
             if let u = URL(string: article.annonceEbay), !article.annonceEbay.isEmpty { Button("Voir l'annonce eBay") { NSWorkspace.shared.open(u) } }
         }

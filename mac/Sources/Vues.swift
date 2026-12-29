@@ -600,6 +600,7 @@ struct Fiche: View {
     private func redeposer() async {
         if article.estLot { await refaireAnnonceLot() }
         var n = article; n.annonce = ""
+        if n.statut == "retire" { n.statut = "en_vente" }
         enCours = true
         let r = await appli.enregistrer(n)
         enCours = false
@@ -607,6 +608,22 @@ struct Fiche: View {
         article = r; original = r
         appli.deposer(r)
     }
+
+    /// En vente, ou retiré : un article retiré se republie d'un clic, il repasse En vente tout seul.
+    private var publiable: Bool { ["en_vente", "retire"].contains(article.statut) }
+    /// Change le statut. De retour En vente, le lien d'une annonce supprimée est oublié : sinon le relevé suivant le repasserait en Retiré.
+    private func mettreStatut(_ s: String) {
+        if s == "en_vente", article.statut == "retire", article.annonceMorte(appli) { article.annonce = "" }
+        article.statut = s
+    }
+    /// Avant de publier : l'article retiré repasse En vente et la fiche est enregistrée. Faux si l'enregistrement a échoué.
+    private func preparerPublication() async -> Bool {
+        guard publiable, !enCours else { return false }
+        if article.statut == "retire" { mettreStatut("en_vente") }
+        await enregistrer()
+        return !aEnregistrer
+    }
+    private func deposerArticle() async { if await preparerPublication() { appli.deposer(article) } }
 
     /// Titre et texte de l'annonce par l'IA. Sans `forcer`, seulement si l'annonce est vide (et pas pour un lot, refait par le serveur).
     private func rediger(forcer: Bool) async {
@@ -786,7 +803,7 @@ struct Fiche: View {
                 if !article.sousTitre.isEmpty { Text(article.sousTitre).font(.callout).foregroundStyle(Color.rrDoux).lineLimit(1) }
             }.layoutPriority(-1)
             PastilleStatut(statut: article.statut, attente: appli.enAttente(article), brouillon: appli.aPublier(article), titre: article.titre, grande: true) { s in
-                withAnimation { article.statut = s }
+                withAnimation { mettreStatut(s) }
             }
             Spacer(minLength: 8)
             prixEntete.fixedSize()
@@ -906,7 +923,7 @@ struct Fiche: View {
     private func executer(_ c: CommandeClavier) {
         let p = photo ?? article.photos.first
         switch c {
-        case .statut(let s): withAnimation { article.statut = s }
+        case .statut(let s): withAnimation { mettreStatut(s) }
         case .ecrire(let champ):
             onglet = champ == .prix ? .prix : champ == .annonce ? .annonce : .article
             // Le temps que l'onglet s'affiche (petite fenêtre).
@@ -944,8 +961,8 @@ struct Fiche: View {
             article.prixDemande = x; appli.message = "Prix demandé : \(Libelles.prix(x)). Enregistre la fiche pour le garder."
         case .supprimer: confirmer = true
         case .deposer:
-            guard article.statut == "en_vente", !enCours else { return }
-            if etatLbc == .plusEnLigne { Task { await redeposer() } } else if etatLbc == .pasEncore { appli.deposer(article) }
+            guard publiable, !enCours else { return }
+            if etatLbc == .plusEnLigne { Task { await redeposer() } } else if etatLbc == .pasEncore { Task { await deposerArticle() } }
         case .mettreAJour: if !enCours { Task { await mettreAJour() } }
         case .voirLbc: appli.fenetre?.voirAnnonce(article)
         case .oublierLbc: Task { await oublierLien() }
@@ -956,7 +973,7 @@ struct Fiche: View {
         case .voirEbay: if let u = URL(string: article.annonceEbay) { NSWorkspace.shared.open(u) }
         case .vendreEbay:
             #if os(macOS)
-            guard !enCours, !surEbay, article.statut == "en_vente" else { return }
+            guard !enCours, !surEbay, publiable else { return }
             guard ebayPossible else { onglet = .prix; appli.message = "Indique d'abord le prix demandé."; return }
             Task { await mettreSurEbay() }
             #endif
@@ -1385,6 +1402,7 @@ struct Fiche: View {
         else if etatLbc == .validation { t = ebay ? "En ligne sur **eBay**, **en validation** sur **Le Bon Coin**." : "**En validation** sur **Le Bon Coin** : il sera en ligne dès qu'elle est acceptée." }
         else if lbc { t = "En ligne sur **Le Bon Coin**. Mets-le aussi sur **eBay** pour toucher **plus d'acheteurs**." }
         else if ebay { t = "En ligne sur **eBay**. Dépose-le aussi sur **Le Bon Coin** pour toucher **plus d'acheteurs**." }
+        else if article.statut == "retire" { t = "**Retiré de la vente**. Publie-le à nouveau : il repasse **En vente** tout seul." }
         else if article.statut != "en_vente" { t = "L'article n'est pas **en vente** : passe-le **En vente** pour le publier." }
         else { t = "Pas encore en ligne. **Le Bon Coin**, **eBay** ou **les deux** : même annonce, mêmes photos." }
         return (try? AttributedString(markdown: t)) ?? AttributedString(t)
@@ -1417,14 +1435,14 @@ struct Fiche: View {
                         Button("Oublier le lien") { Task { await oublierLien() } }
                     } label: { Text("Autres choix") }.menuStyle(.button).buttonStyle(BoutonDiscret()).fixedSize()
                     Button { Task { await redeposer() } } label: { Label("Redéposer", systemImage: "paperplane.fill") }
-                        .boutonVerre(principal: true).disabled(enCours || article.statut != "en_vente").fixedSize()
+                        .boutonVerre(principal: true).disabled(enCours || !publiable).fixedSize()
                 }
             case .pasEncore:
                 Text("RetroRevente remplit l'annonce **en coulisses** : tu la **relis** et tu **publies** dans l'app.").explication()
                 rangeeBoutons {
-                    Button { appli.deposer(article) } label: { Label("Déposer sur Le Bon Coin", systemImage: "paperplane") }
-                        .boutonVerre(principal: true).disabled(article.statut != "en_vente")
-                        .help(article.statut == "en_vente" ? "Remplit l'annonce Le Bon Coin en coulisses : tu la relis et tu publies dans l'app" : "Passe l'article En vente pour le déposer")
+                    Button { Task { await deposerArticle() } } label: { Label("Déposer sur Le Bon Coin", systemImage: "paperplane") }
+                        .boutonVerre(principal: true).disabled(enCours || !publiable)
+                        .help(publiable ? "Remplit l'annonce Le Bon Coin en coulisses : tu la relis et tu publies dans l'app" : "Passe l'article En vente pour le déposer")
                 }
             case .vendu:
                 rangeeBoutons {
@@ -1466,7 +1484,7 @@ struct Fiche: View {
                 rangeeBoutons {
                     Button { Task { await mettreSurEbay() } } label: { Label(article.formatEbay == "enchere" ? "Lancer l'enchère sur eBay" : "Mettre en vente sur eBay", systemImage: "paperplane") }
                         .boutonVerre(principal: true)
-                        .disabled(enCours || article.statut != "en_vente" || !ebayPossible)
+                        .disabled(enCours || !publiable || !ebayPossible)
                         .help("Enregistre la fiche, puis ouvre eBay dans l'app : titre, état, format, prix, description et photos se remplissent. Tu relis et tu cliques toi-même « Mettre en vente ».")
                 }
                 #else
@@ -1560,11 +1578,7 @@ struct Fiche: View {
     #if os(macOS)
     /// Enregistre la fiche si besoin, dit à ebay.js quel article mettre en vente, puis ouvre « Commencer votre annonce ».
     private func mettreSurEbay() async {
-        if article != original || article.id.isEmpty {
-            enCours = true; defer { enCours = false }
-            guard let n = await appli.enregistrer(article) else { return }
-            article = n; original = n
-        }
+        guard await preparerPublication() else { return }
         Stockage.partage.ecrire(["aDeposerEbay": ["id": article.id, "at": (Date().timeIntervalSince1970 * 1000).rounded()]])
         let t = String((article.titreAnnonce.isEmpty ? article.titre : article.titreAnnonce).prefix(80))
         var c = URLComponents(string: "https://www.ebay.fr/sl/prelist/suggest")!
