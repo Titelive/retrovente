@@ -533,7 +533,7 @@ struct MessagesFiche: View {
                 AvatarAcheteur(profil: ouverte.flatMap { m.profil($0) }, initiale: initiale, taille: 26).opacity(suite ? 0 : 1)
             }
             VStack(alignment: moi ? .trailing : .leading, spacing: 3) {
-                Text(msg.texte).textSelection(.enabled).font(.system(size: 13.5))
+                Text(msg.texte.replacingOccurrences(of: " €", with: "\u{00A0}€")).textSelection(.enabled).font(.system(size: 13.5))
                     .padding(.horizontal, 14).padding(.vertical, 9)
                     .foregroundStyle(moi ? Color.white : Color.primary)
                     .background {
