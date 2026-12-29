@@ -323,7 +323,7 @@ private struct SourcePhoto: NSViewRepresentable {
         private func ouvrir() {
             window?.makeFirstResponder(self)   // c'est la vue active qui dit à macOS qu'elle accepte une image
             let m = NSMenu()
-            let iphone = NSMenuItem(title: "Prendre avec l'iPhone", action: nil, keyEquivalent: ""); iphone.identifier = .importFromDeviceIdentifier
+            let iphone = NSMenuItem(title: "Prendre avec l'iPhone", action: nil, keyEquivalent: ""); iphone.identifier = NSMenuItem.importFromDeviceIdentifier
             m.addItem(ligne("Choisir dans Photos…", #selector(dansPhotos)))
             m.addItem(ligne("Choisir un fichier…", #selector(unFichier)))
             m.addItem(.separator()); m.addItem(iphone)
