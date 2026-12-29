@@ -164,7 +164,7 @@ export function corrigerPhrasesToutesFaites() {
 /* Légendes de photos inventées (« étiquette intacte » sur un Expansion Pak, « pas le Memory Expansion Pak », mauvaise face) :
    corrigées une seule fois au démarrage, dans les légendes et dans le bloc « Photos : » du texte. Même règle que plus haut :
    annonces publiées sur Le Bon Coin et ventes conclues laissées telles quelles, seulement listées dans le journal. */
-const CORRECTION_LEGENDES = "legendes-inventees-2026-12-tranche";   // nom changé : repassée une fois pour « Côté » → « Tranche »
+const CORRECTION_LEGENDES = "legendes-inventees-2026-12-29";   // nom changé à chaque nouvelle règle : repassée une fois (photos illisibles, « côté » → « tranche »)
 const BLOC_PHOTOS = /(\n*Photos :\n)((?:\d+\. [^\n]*(?:\n|$))*)/;
 export function corrigerLegendes() {
   db.exec("CREATE TABLE IF NOT EXISTS corrections (nom TEXT PRIMARY KEY, at TEXT NOT NULL)");
@@ -348,6 +348,22 @@ function ordrePhotos(liste, avant) {
   return out;
 }
 const fichierPhoto = (uid, id, pid) => photoPath(uid, pid === "p0" ? id : id + "-" + pid);
+function photosServeur(uid, objet, envoyees) {
+  const o = objet && typeof objet === "object" ? objet : {};
+  const ids = Array.isArray(o.photoIds) ? o.photoIds.map(String).slice(0, 12) : [];
+  if (!/^[a-f0-9]{16}$/.test(String(o.id || "")) || !ids.length) return envoyees;
+  const it = getItem(uid, o.id);
+  if (!it) return envoyees;
+  const connues = new Set(photosDe(it).map((x) => x.id)), l = [];
+  for (const pid of ids) {
+    const f = connues.has(pid) && fichierPhoto(uid, it.id, pid);
+    if (!f || !fs.existsSync(f)) return envoyees;   // une photo manque : on garde l'envoi de l'app, pour que chaque légende reste en face de sa photo
+    const d = "data:image/jpeg;base64," + fs.readFileSync(f).toString("base64");
+    if (d.length > ia.MAX_PHOTO) return envoyees;
+    l.push(d);
+  }
+  return l;
+}
 /* Vignette d'une photo (cartes de la liste) : rangée à côté de la photo, refaite dès que la photo est plus récente. */
 const fichierVignette = (f) => f.replace(/\.jpg$/, ".v.jpg");
 const oterPhoto = (uid, id, pid) => { const f = fichierPhoto(uid, id, pid); fs.rmSync(f, { force: true }); fs.rmSync(fichierVignette(f), { force: true }); };
@@ -1286,6 +1302,9 @@ function adresseVendeur(t) {
   /* --- IA --- */
   if (p === "/api/ia/identifier" && method === "POST") { iaAllowed(u, "identifier", req); const b = body(); const o = await ia.identifier(b.photo, ["films", "connectes"].includes(b.indice) ? b.indice : ""); bump(u.id, "identifier"); return ok({ ok: true, objet: o }); }
   if (p === "/api/ia/legender" && method === "POST") { iaAllowed(u, "legender", req); const b = body(); const tr = [];
+    // L'app envoie l'article et ses photos : l'IA lit les fichiers du serveur, pas une copie refaite par l'app
+    // (une photo arrivait toute noire et l'annonce disait « Photo entièrement noire, vue impossible à identifier »).
+    b.photos = photosServeur(u.id, b.objet, b.photos);
     // Avec « flux », l'avancement (photo N/M, jaunissement) est envoyé au fil de l'eau, puis le résultat.
     if (b.flux) return { status: 200, headers: {}, flux: async (envoi) => {
       try { const l = await ia.legender(b.photos, b.objet || {}, tr, (x) => envoi({ progres: x })); bump(u.id, "legender"); envoi({ fin: true, ok: true, ...l, ...(isAdmin(u) ? { trace: tr } : {}) }); }

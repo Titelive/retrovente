@@ -348,6 +348,9 @@ func jpegData(_ image: NSImage, max: CGFloat = 2000, poids: Int = 2_000_000) -> 
         guard let ctx = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0,
                                   space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { return nil }
         ctx.interpolationQuality = .high
+        // fond blanc : une photo avec de la transparence ne devient pas noire en JPEG
+        ctx.setFillColor(CGColor(red: 1, green: 1, blue: 1, alpha: 1))
+        ctx.fill(CGRect(x: 0, y: 0, width: w, height: h))
         ctx.draw(cg, in: CGRect(x: 0, y: 0, width: w, height: h))
         guard let r = ctx.makeImage() else { return nil }
         let rep = NSBitmapImageRep(cgImage: r)
@@ -934,7 +937,19 @@ final class Appli: ObservableObject {
     struct Redaction { var titre: String; var texte: String; var etat: String?; var legendes: [String]; var defauts: [Defaut]? = nil }
     /// Notes de la fiche après des défauts vus sur les photos : les phrases qui disent le contraire (« sans défaut »,
     /// « en bon état », « impeccable »…) sont retirées, le reste est gardé, et chaque défaut est ajouté s'il n'y est pas.
-    static func notesAvecDefauts(_ notes: String, _ d: [Defaut]) -> String {
+    /// Les défauts vus à la description précédente (`anciens`) sont retirés d'abord : une réécriture ne les ajoute pas en double
+    /// (Jet Force Gemini : « Petite rayure sombre… » puis « Petite rayure et point sombre… » à la suite).
+    static func notesAvecDefauts(_ notes: String, _ d: [Defaut], anciens: [Defaut] = []) -> String {
+        let vieux = Set(anciens.map { $0.texte.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: ". ")) })
+        var notes = notes
+        if !vieux.isEmpty {
+            var gardees: [String] = []
+            notes.enumerateSubstrings(in: notes.startIndex..., options: .bySentences) { p, _, _, _ in
+                guard let p = p?.trimmingCharacters(in: .whitespacesAndNewlines), !p.isEmpty else { return }
+                if !vieux.contains(p.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: ". "))) { gardees.append(p) }
+            }
+            notes = gardees.joined(separator: " ")
+        }
         guard !d.isEmpty else { return notes }
         let contraire = try? NSRegularExpression(pattern: "sans (aucun )?défaut|aucun défaut|(très )?bon état|impeccable|parfait|comme neuf|intact", options: [.caseInsensitive])
         var phrases: [String] = []
@@ -965,7 +980,9 @@ final class Appli: ObservableObject {
             guard let (d, _) = try? await URLSession.shared.data(from: API.urlPhoto(a.id, p.id)), let i = NSImage(data: d), let j = jpegData(i, max: 1200, poids: poids) else { break }
             datas.append(j)
         }
-        guard !datas.isEmpty, let j = try? await API.json("POST", "/api/ia/legender", ["photos": datas, "objet": ["titre": a.titre, "plateforme": a.plateforme, "categorie": a.categorie]]) else { return ([], "", nil, "") }
+        // L'id de l'article et de ses photos : le serveur lit ses propres fichiers (une copie refaite ici arrivait parfois toute noire).
+        let ids = a.photos.prefix(8).map(\.id)
+        guard !datas.isEmpty, let j = try? await API.json("POST", "/api/ia/legender", ["photos": datas, "objet": ["id": a.id, "photoIds": ids, "titre": a.titre, "plateforme": a.plateforme, "categorie": a.categorie]]) else { return ([], "", nil, "") }
         // « code » : « non_utilise » ou « utilise » quand une photo montre un code (téléchargement, DLC, bonus), "" sinon.
         // « defauts » : défauts réels vus sur l'ensemble des photos ; « etatMax » : le meilleur état qu'ils permettent.
         let defauts = (j["defauts"] as? [[String: Any]]).map { $0.compactMap(Defaut.init) }

@@ -703,6 +703,9 @@ const ETAT_SEUL = "Décris l'état réel (usure, rayures, coins, défauts, prés
 const carte0 = (v) => v.categorie === "cartes";
 // Une photo montre l'objet vendu : une partie d'une autre couleur ou d'une autre matière (le dessus rouge d'un Expansion Pak,
 // le capot d'une console) en fait partie. L'IA écrivait « support rouge perforé, pas le Memory Expansion Pak ».
+// Faux défauts : sur une cartouche ou une console, la ligne sombre où les deux coques se rejoignent, un trou de vis,
+// une rainure ou l'ombre d'un doigt ne sont pas des rayures (Jet Force Gemini : « petite rayure sombre et point sombre » inventés).
+export const PAS_UN_DEFAUT = "Ne prends pas pour un défaut ce qui fait partie de l'objet ou de la photo : la ligne sombre où les deux coques se rejoignent sur une tranche, une rainure ou une marche moulée, un trou de vis, une ombre (doigt, main, bord de l'objet), un reflet, une poussière ou un grain de la photo. Sur un plastique gris ou de couleur, une vraie rayure est plus claire que le plastique (blanchâtre), presque jamais plus sombre : un trait ou un point sombre est une ombre, une jonction ou une saleté, pas une rayure. Dans le doute, ce n'est pas un défaut. Une tranche se dit « tranche », jamais « côté ».";
 const UNE_PIECE = "Une tranche (bord étroit) se dit toujours « Tranche gauche » ou « Tranche droite », jamais « Côté » : l'objet vu de face, à l'endroit (inscriptions ou étiquette vers soi, lisibles), la tranche gauche est celle de gauche ; si l'objet est tenu à l'envers sur la photo (le haut en bas), inverse. Sur une cartouche ou un accessoire de console posé à plat, « Tranche du haut » et « Tranche du bas » existent aussi. " + "Tout ce que la photo montre de l'objet en fait partie, même une partie d'une autre couleur ou d'une autre matière (le dessus rouge d'un Expansion Pak, le capot d'une console, une trappe) : ne dis jamais qu'une partie « n'est pas » l'objet ni que la photo montre autre chose ; décris seulement la partie montrée et son état. Une étiquette, c'est un autocollant imprimé réellement collé : un texte ou un logo moulé ou gravé dans le plastique n'en est pas une, et si tu n'en vois pas, n'en parle pas.";
 /* Filet de sécurité sur une légende : retire ce qui nie l'objet (« pas le Memory Expansion Pak », « ne fait pas partie »),
    l'étiquette d'un objet qui n'en a pas, et « sans jaunissement ». S'il ne reste que la vue, on garde la vue seule. */
@@ -725,19 +728,28 @@ export function tranchesOpposees(legendes) {
   if (nues.length === 1 && g !== d) l[nues[0]] = l[nues[0]].replace(/^Tranche/i, g ? "Tranche droite" : "Tranche gauche");
   return l;
 }
+// « le côté de la cartouche » → « la tranche de la cartouche » (Titelive : on dit tranche) ; « à côté de » n'est pas touché.
+export const enTranche = (t) => String(t || "")
+  .replace(/(?<![\p{L}])(?<!à\s)(sur|par|de|à)\s+le\s+c[ôo]t[ée](?![\p{L}])/giu, (_, p) => (p.toLowerCase() === "de" ? "de la tranche" : p.toLowerCase() === "à" ? "à la tranche" : p + " la tranche"))
+  .replace(/(?<![\p{L}])(?<!à\s)le\s+c[ôo]t[ée]\s+(gauche|droit)(?![\p{L}])/giu, (_, c) => "la tranche " + (c.toLowerCase() === "droit" ? "droite" : "gauche"))
+  .replace(/(?<![\p{L}])(?<!à\s)les\s+c[ôo]t[ée]s(?![\p{L}])/giu, "les tranches")
+  .replace(/(?<![\p{L}])(?<!à\s)un\s+c[ôo]t[ée](?![\p{L}])/giu, "une tranche");
+// Légende d'une photo que l'IA n'a pas pu lire (« Photo entièrement noire, vue impossible à identifier ») : n'a rien à faire dans l'annonce.
+export const ILLISIBLE = /photo\s+(?:entièrement\s+|toute\s+|complètement\s+|totalement\s+)?(?:noire|blanche|illisible|floue|sombre)|vue\s+impossible\s+à\s+(?:identifier|lire|distinguer|décrire)|objet\s+(?:impossible\s+à\s+identifier|non\s+identifiable)|on\s+ne\s+(?:voit|distingue)\s+rien|aucun\s+objet\s+(?:visible|identifiable)/i;
 export function legendeSure(l, v = {}) {
   const t0 = String(l || "").trim();
-  if (!t0) return t0;
+  if (!t0 || ILLISIBLE.test(t0)) return "";
   const i0 = t0.indexOf(" : ");
   const t = i0 >= 0 && EXPANSION_PAK.test(String(v.titre || "")) ? vueExpansionPak(t0.slice(0, i0), t0.slice(i0 + 3)) + t0.slice(i0) : t0;
   // on dit « tranche », pas « côté » (« Côté gauche » → « Tranche gauche »)
   const t1 = t.replace(/^(?:vue de\s+|vue\s+)?c[ôo]t[ée](s?)(\s+(?:gauche|droit|du haut|du bas))?(?=\s|$|,)/i, (_, pl, cote) => "Tranche" + (pl ? "s" : "") + (cote ? cote.replace(/droit$/i, "droite") : ""));
-  const i = t1.indexOf(" : "), vue = i >= 0 ? t1.slice(0, i) : "", corps = i >= 0 ? t1.slice(i + 3) : t1;
+  const tt = t1.indexOf(" : ") >= 0 ? t1.slice(0, t1.indexOf(" : ") + 3) + enTranche(t1.slice(t1.indexOf(" : ") + 3)) : enTranche(t1);
+  const i = tt.indexOf(" : "), vue = i >= 0 ? tt.slice(0, i) : "", corps = i >= 0 ? tt.slice(i + 3) : tt;
   const sansEtiq = etiquetteImpossible(v);
   const parts = corps.split(/\s*,\s*/);
   if (parts.some((x) => NIE_OBJET.test(x))) return vue || "";
   const garde = parts.filter((x) => x && !(sansEtiq && /[ée]tiquette/i.test(x)) && !/(?:sans|aucun|aucune|pas de|non)\s+(?:trace\s+de\s+)?jaun/i.test(x));
-  if (garde.length === parts.length) return t1;
+  if (garde.length === parts.length) return tt;
   const c = garde.join(", ");
   return vue ? (c ? vue + " : " + c : vue) : c.charAt(0).toUpperCase() + c.slice(1);
 }
@@ -770,14 +782,14 @@ export const ETAT_DEFAUT = { leger: "tres_bon", marque: "bon", grave: "correct" 
 const RANG = { neuf: 0, tres_bon: 1, bon: 2, correct: 3, pieces: 4 };
 export const pireEtat = (a, b) => (!a ? b || "" : !b ? a : RANG[a] >= RANG[b] ? a : b);
 export function lireDefauts(o, n) {
-  return (Array.isArray(o && o.defauts) ? o.defauts : []).map((d) => ({ photo: Number(d && d.photo) || 0, texte: affirme(txt(d && d.texte, 90)).replace(/\.$/, "").replace(/^\p{Lu}(?=\p{Ll})/u, (c) => c.toLowerCase()), gravite: parmi(d && d.gravite, GRAVITES, "") }))
+  return (Array.isArray(o && o.defauts) ? o.defauts : []).map((d) => ({ photo: Number(d && d.photo) || 0, texte: enTranche(affirme(txt(d && d.texte, 90))).replace(/\.$/, "").replace(/^\p{Lu}(?=\p{Ll})/u, (c) => c.toLowerCase()), gravite: parmi(d && d.gravite, GRAVITES, "") }))
     .filter((d) => d.texte && d.gravite && d.photo >= 1 && d.photo <= n).slice(0, 6);
 }
 async function defautsEnsemble(photos, quoi, film, trace) {
   const n = Math.min(photos.length, 8);
   const o = await claude([...photos.slice(0, n).map(image), { type: "text", text: `Ces ${n} photos (dans l'ordre, numérotées à partir de 1) montrent ${quoi}, vendu d'occasion sur Le Bon Coin. Un acheteur va regarder chaque photo de près : relève TOUS les défauts physiques réels de l'objet, même sur une seule photo, en regardant chaque bord et chaque coin.
 Exemples : plastique transparent du boîtier abîmé ou déchiré (celui qui tient la jaquette), boîtier fendu, cassé ou ergot d'attache cassé, jaquette pliée, froissée, déchirée, gondolée ou tachée, coin écrasé, autocollant ou étiquette de prix collé, reste de colle, ${film ? "disque rayé, steelbook cabossé" : "cartouche ou disque rayé, étiquette de cartouche décollée ou déchirée, contacts oxydés"}, notice abîmée.
-Ne compte PAS le décor d'origine (illustrations, logos, bandeau, texte imprimé, PEGI), ni un reflet, une ombre, la mise au point ou le fond de la photo. Un trait clair et net le long d'une arête, d'une marche ou d'une rainure moulée du plastique (surtout sur un plastique noir) est un reflet de la lumière sur le relief, pas une rayure : une rayure coupe la surface en travers, sans suivre une forme du moulage. ${CERTAIN}
+Ne compte PAS le décor d'origine (illustrations, logos, bandeau, texte imprimé, PEGI), ni un reflet, une ombre, la mise au point ou le fond de la photo. ${PAS_UN_DEFAUT} Un trait clair et net le long d'une arête, d'une marche ou d'une rainure moulée du plastique (surtout sur un plastique noir) est un reflet de la lumière sur le relief, pas une rayure : une rayure coupe la surface en travers, sans suivre une forme du moulage. ${CERTAIN}
 Écris chaque défaut avec des mots simples qu'un acheteur comprend tout de suite, sans jargon ni image forte (« plastique abîmé », pas « film déchiré en lambeaux ») ; situe-le par rapport à ce que l'acheteur voit et manipule (« près de l'ouverture de la boîte », « coin en haut à droite », « au dos »), jamais par un terme technique comme « charnière ».
 "gravite" : « leger » pour une petite trace qu'il faut chercher, « marque » pour un défaut qu'on voit tout de suite sur la photo, « grave » pour une casse ou une déchirure qui abîme nettement l'objet.
 Réponds uniquement par un objet JSON : {"defauts": [{"photo": 3, "texte": "plastique abîmé près de l'ouverture de la boîte", "gravite": "marque"}]}, "texte" en 4 à 12 mots en français, sans point final ; {"defauts": []} s'il n'y en a aucun.` }], { max: 1800, timeout: 70000, brut: true, trace, model: process.env.CLAUDE_MODEL_FORT || "claude-sonnet-5-5" });
@@ -798,15 +810,16 @@ export async function legender(photos, v = {}, trace = null, progres = () => {})
     : film ? "« Jaquette, face avant », « Dos de la jaquette », « Tranche », « Intérieur du boîtier », « Disque », « Disques », « Steelbook, face avant », « Steelbook, dos », « Fourreau », « Livret », « Contenu du coffret »…"
     : carte ? "« Recto », « Verso », « Coin supérieur gauche », « Bord droit », « Surface holo », « Étiquette de gradation », « Boîtier gradé, dos »…"
     : v.categorie === "accessoires" || v.categorie === "consoles" ? "« Face avant » = côté avec les inscriptions (nom, logo, références, moulés ou imprimés), « Dos » = côté opposé, « Dessus » = bord du haut, « Dessous », « Connecteur » seulement si les contacts (dorés) se voient, « Tranche gauche » ou « Tranche droite » pour un bord étroit (jamais « Côté »), « Boutons », « Câble », « Boîte, face avant », « Notice »…" + (EXPANSION_PAK.test(txt(v.titre, 160)) ? " ; pour l'Expansion Pak : « Face avant » = côté noir avec les inscriptions, « Dessus » = partie rouge, « Dos » = côté avec les grilles de ventilation, « Tranche » = bord étroit tout noir, « Connecteur » = seulement si les contacts dorés du bas se voient" : "")
-    : "pour une cartouche (Nintendo 64, Super Nintendo, Game Boy…) : « Face avant » = côté avec la grande étiquette illustrée, « Dos » = côté opposé, « Connecteur », « Tranche », « Dessus » ; pour un jeu en boîtier (Switch, DS, PlayStation, Xbox, GameCube…) : « Jaquette, face avant », « Jaquette, dos », « Tranche gauche », « Tranche droite », « Tranche du haut », « Tranche du bas », « Intérieur du boîtier », « Cartouche » ou « Disque » ; « Boîte, face avant », « Boîte, dos », « Notice »…";
+    : "pour une cartouche (Nintendo 64, Super Nintendo, Game Boy…) : « Face avant » = côté avec la grande étiquette illustrée, « Dos » = côté opposé, « Connecteur », « Tranche gauche », « Tranche droite », « Dessus » ; pour un jeu en boîtier (Switch, DS, PlayStation, Xbox, GameCube…) : « Jaquette, face avant », « Jaquette, dos », « Tranche gauche », « Tranche droite », « Tranche du haut », « Tranche du bas », « Intérieur du boîtier », « Cartouche » ou « Disque » ; « Boîte, face avant », « Boîte, dos », « Notice »…";
   const defauts = objet ? "rayure sur l'écran ou la coque, trace d'usure, coussinet abîmé ou décollé, bracelet usé, saleté dans les grilles, fissure, bosse…" : film ? "rayure sur le disque, boîtier fendu, jaquette décolorée, steelbook rayé ou cabossé, étiquette de prix…" : carte ? "point blanc sur un bord, coin émoussé, rayure sur l'holo, pli, centrage décalé…" : v.categorie === "accessoires" || v.categorie === "consoles" ? "rayure, fissure, coin abîmé, contacts oxydés, plastique jauni (un gris ou un blanc d'origine qui tire sur le jaune ou le beige, sans que la lumière de la photo l'explique : « plastique légèrement jauni » ou « plastique nettement jauni »)…" : "rayure, étiquette décollée, coin abîmé, plastique jauni (un gris ou un blanc d'origine qui tire sur le jaune ou le beige, sans que la lumière de la photo l'explique : « plastique légèrement jauni » ou « plastique nettement jauni »)…";
   // Une requête par photo (en parallèle) : la légende ne peut pas être attribuée à une autre photo.
   const une = async (p) => {
-    const o = await claude([image(p), { type: "text", text: `Cette photo montre ${quoi}, vendu d'occasion sur Le Bon Coin. Écris une légende courte en français (12 mots au plus) pour CETTE photo : d'abord la vue montrée, à choisir d'après ce qu'on voit réellement (${vues}), puis « : » et l'état de ce qui est montré, ou le défaut s'il y en a un (${defauts}). ${CERTAIN} ${ETAT_SEUL} ${UNE_PIECE} Pas de point final.
+    const o = await claude([image(p), { type: "text", text: `Cette photo montre ${quoi}, vendu d'occasion sur Le Bon Coin. Écris une légende courte en français (12 mots au plus) pour CETTE photo : d'abord la vue montrée, à choisir d'après ce qu'on voit réellement (${vues}), puis « : » et l'état de ce qui est montré, ou le défaut s'il y en a un (${defauts}). ${CERTAIN} ${ETAT_SEUL} ${UNE_PIECE} ${PAS_UN_DEFAUT} Pas de point final.
 ${carte ? "" : `
 Regarde aussi la couleur du plastique (cartouche, console, manette) : un gris ou un blanc d'origine qui tire sur le jaune, le beige ou l'orangé a jauni avec le temps ; le gris d'origine de la Nintendo 64, de la Super Nintendo ou de la Game Boy est un gris neutre, presque sans couleur. Une lumière chaude ou le reflet du bois, d'un mur ou de la main donne une teinte crème à un plastique sain : ce n'est pas du jaunissement. Réponds « leger » ou « net » seulement si une zone du plastique est nettement plus jaune qu'une autre zone éclairée pareil ; dans le doute, ou si l'objet n'est pas en plastique, « non ». Ne parle pas de jaunissement dans la légende : réponds-le seulement dans "jauni".`}
 ${film || objet ? "" : `
 Regarde enfin s'il y a sur CETTE photo un code (carte ou papier de code de téléchargement, de DLC ou de bonus) : "code" vaut « intact » si la zone du code est encore cachée, non grattée ou sous blister, « utilise » si elle est grattée ou le code lisible en entier, « aucun » s'il n'y a pas de code ou si tu n'es pas sûr.`}
+Si la photo est toute noire, toute blanche, ou si floue ou si sombre qu'on ne distingue pas l'objet, ne la décris pas : réponds {"lisible": false} et rien d'autre.
 Réponds uniquement par un objet JSON, sans aucun texte avant ni après : ${carte ? `{"legende": "…"${film || objet ? "" : `, "code": "aucun"`}}` : `{"legende": "…", "jauni": "non", "code": "aucun"}, où "jauni" vaut exactement "non", "leger" ou "net"`}` }], { max: 800, timeout: 45000, brut: true, trace, effort: "low" });
     // Réponse mal formée : on récupère quand même la légende et le jaunissement dans le texte brut
     const brut = (o && o._texte) || "";
@@ -814,6 +827,8 @@ Réponds uniquement par un objet JSON, sans aucun texte avant ni après : ${cart
     const j = carte ? "non" : parmi((o && o.jauni) || (/"jauni"\s*:\s*"(non|leger|net)"/.exec(brut) || [])[1], ["non", "leger", "net"], /nettement jauni/i.test(leg) ? "net" : /jauni/i.test(leg) ? "leger" : "non");
     // Le jaunissement n'est écrit qu'après l'avis d'ensemble (plus fiable) : on l'ôte de la légende photo par photo.
     const code = parmi((o && o.code) || (/"code"\s*:\s*"(aucun|intact|utilise)"/.exec(brut) || [])[1], ["aucun", "intact", "utilise"], "aucun");
+    // photo noire ou illisible : jamais décrite dans l'annonce, le vendeur est prévenu dans l'app
+    if ((o && o.lisible === false) || /"lisible"\s*:\s*false/.test(brut) || ILLISIBLE.test(leg)) return { legende: "", illisible: true, jauni: "non", code: "aucun" };
     return { legende: legendeSure(sansJauni(leg), v).slice(0, 200), jauni: j, code };
   };
   // Deux requêtes à la fois au plus, et jusqu'à 3 essais par photo (limite de débit, service surchargé, réponse vide) :
@@ -825,12 +840,12 @@ Réponds uniquement par un objet JSON, sans aucun texte avant ni après : ${cart
       const i = suivant++;
       progres({ etape: "photo", photo: i + 1, n: l.length });
       let r = null, err = "";
-      for (let essai = 0; essai < 3 && !(r && r.legende); essai++) {
+      for (let essai = 0; essai < 3 && !(r && (r.legende || r.illisible)); essai++) {
         if (essai) await new Promise((ok) => setTimeout(ok, 1500 * essai * essai));
         try { r = await une(l[i]); if (!r.legende) err = "réponse vide"; } catch (e) { err = e.statut ? "erreur " + e.statut : "délai dépassé"; }
       }
       if (!(r && r.legende)) console.error("IA : légende de la photo", i + 1, "impossible :", err);
-      out[i] = r && r.legende ? { ...r, erreur: "" } : { legende: "", jauni: "non", erreur: err };
+      out[i] = r && (r.legende || r.illisible) ? { ...r, erreur: "" } : { legende: "", jauni: "non", erreur: err };
     }
   };
   await Promise.all([ouvrier(), ouvrier(), carte ? null : (progres({ etape: "jauni", n: l.length }), jauniEnsemble(l, quoi, trace)).then((g) => { jg = g; }, () => {}),
@@ -863,13 +878,13 @@ Réponds uniquement par un objet JSON, sans aucun texte avant ni après : ${cart
     x.legende = x.legende.slice(0, 200);
   }
   const etatMax = vus.reduce((e, d) => pireEtat(e, ETAT_DEFAUT[d.gravite]), "");
-  if (!out.some((x) => x.legende)) throw new IaError("Je n'ai pas pu décrire les photos (" + (out[0].erreur || "erreur") + "), réessaie.");
+  if (!out.some((x) => x.legende)) throw new IaError(out.every((x) => x.illisible) ? "Les photos sont toutes noires ou illisibles : vérifie-les ou remplace-les." : "Je n'ai pas pu décrire les photos (" + (out[0].erreur || "erreur") + "), réessaie.");
   // Code : signalé seulement si une photo le montre ; un code gratté sur une photo l'emporte (déjà utilisé).
   const codes = out.map((x) => x.code || "aucun");
   const code = codes.includes("utilise") ? "utilise" : codes.includes("intact") ? "non_utilise" : "";
   const legs = tranchesOpposees(out.map((x) => x.legende));
   out.forEach((x, k) => { x.legende = legs[k]; });
-  return { legendes: out.map((x) => x.legende), jaunis: out.map((x) => x.jauni), erreurs: out.map((x) => x.erreur), code, defauts: vus, etatMax };
+  return { illisibles: out.map((x, i) => (x.illisible ? i + 1 : 0)).filter(Boolean), legendes: out.map((x) => x.legende), jaunis: out.map((x) => x.jauni), erreurs: out.map((x) => x.erreur), code, defauts: vus, etatMax };
 }
 
 /* ===== Réponse aux acheteurs (extension, messagerie Le Bon Coin ou eBay) =====
@@ -1469,6 +1484,7 @@ Règles :
 - N'affirme rien que la fiche, le vendeur ou les légendes de ses photos ne disent pas, même si c'est une formule habituelle d'annonce : pas d'« étiquette propre et bien lisible » si personne n'a parlé d'étiquette (un accessoire comme l'Expansion Pak, une console ou un disque n'en ont pas forcément), jamais « sans jaunissement » ni « non jauni » (on ne parle du jaunissement que s'il y en a, et jamais pour un plastique noir ou de couleur). Adapte chaque phrase au type d'objet : « Accessoire seul » pour un accessoire, « cartouche » seulement pour une cartouche.
 - Chaque information une seule fois : « d'origine, testé et fonctionnel » n'apparaît qu'une fois dans texteAnnonce, jamais dans deux lignes.
 - Garde telle quelle la ligne « Prix ferme, non négociable. » si elle y est.
+- Garde toujours la mention d'origine que donne le champ origine (« d'origine, testée et fonctionnelle » pour une cartouche d'origine), même quand tu raccourcis le texte.
 - Sur Switch, Switch 2, PS5 et Xbox Series, il n'y a pas de notice papier : n'en parle jamais (ni « sans notice »).
 - ${TESTE_JEU}
 - Garde le nom officiel du jeu avec ses majuscules d'origine (« Definitive Edition », pas « definitive Edition »).
@@ -1483,6 +1499,7 @@ Réponds uniquement par un objet JSON : {"reponse": "…", "changements": {"cham
   const o = await claude([{ type: "text", text: prompt }], { max: 2500, timeout: 60000 });
   if (!o || typeof o.reponse !== "string") throw new IaError("Je n'ai pas compris, reformule ton message.");
   const ch = changementsSurs(o.changements);
+  if (ch.texteAnnonce) ch.texteAnnonce = avecOrigine(ch.texteAnnonce, { ...f, ...ch });
   if (ch.texteAnnonce) {
     // étiquette : gardée seulement si le vendeur (ou la légende d'une de ses photos) en a parlé
     const v = { ...f, ...ch }, ditEtiquette = l.some((m) => m.role === "vendeur" && /[ée]tiquette/i.test(m.texte));
@@ -1633,12 +1650,33 @@ const LIGNE_ORIGINE = /^(?:Jeu|Console|Accessoire|Produit|Cartouche|Disque)\s+d'
 const FRAG_ORIGINE = /d'origine(?:\s*\(pas une copie\))?,\s+(?:testée?s?\s+et\s+fonctionnel(?:le)?s?|non testée?)/i;
 const PRIX_FERME = /^\s*Prix ferme, non n[ée]gociable\.?\s*$/i;
 const cle = (l) => l.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+/* Mention d'origine (« d'origine, testée et fonctionnelle ») : une réécriture ne la perd jamais (Jet Force Gemini
+   l'avait perdue). Ajoutée avant « Remise en main propre » si le texte n'en dit rien. */
+const MENTION_ORIGINE = /d'origine|non test[ée]|modifi[ée]e?\b|reproduction|pour pi[èe]ces|ne fonctionne pas/i;
+export function avecOrigine(t, v = {}) {
+  const s = String(t || ""), cat = v.categorie || "jeux";
+  if (!s.trim() || !["jeux", "consoles", "accessoires"].includes(cat) || v.contenu === "boite_vide") return s;
+  const m = /\n*Photos :\n[\s\S]*$/.exec(s), corps = m ? s.slice(0, m.index) : s, reste = m ? m[0] : "";
+  if (MENTION_ORIGINE.test(corps)) return s;
+  const disque = cat === "jeux" && SUR_DISQUE.test(String(v.plateforme || ""));
+  const nom = cat === "consoles" ? "Console" : cat === "accessoires" ? "Accessoire" : disque ? "Disque" : "Cartouche", f = nom === "Console" || nom === "Cartouche", e = f ? "e" : "";
+  const modif = txt(v.modif, 160).replace(/\.$/, "");
+  const l = { origine: `${nom} d'origine, testé${e} et fonctionnel${f ? "le" : ""}.`, non_teste: `${nom} d'origine, non testé${e}.`,
+    modifie: `${nom} modifié${e}${modif ? " (" + modif + ")" : ""}, testé${e} et fonctionnel${f ? "le" : ""}.`, repro: "Reproduction (copie non officielle), testée et fonctionnelle.",
+    hs: `Ne fonctionne pas, vendu${e} pour pièces.` }[parmi(v.origine, ["origine", "non_teste", "modifie", "repro", "hs"], "origine")];
+  const lignes = corps.replace(/\s+$/, "").split("\n"), i = lignes.findIndex((x) => /^(?:Remise en main propre|Prix ferme)/i.test(x.trim()));
+  if (i >= 0) lignes.splice(i, 0, l); else lignes.push(l);
+  return lignes.join("\n") + reste;
+}
 const ETAT_PHRASE = { neuf: "Neuf.", tres_bon: "Très bon état.", bon: "Bon état.", correct: "État correct.", pieces: "Pour pièces." };
 export function sansPhrasesInventees(t, { sansEtiquette = false, etat = "" } = {}) {
   const s = String(t || "");
   if (!s.trim()) return s;
   const m = /\n*Photos :\n(?:\d+\. [^\n]*(?:\n|$))*\s*$/.exec(s);
-  const corps = m ? s.slice(0, m.index) : s, photos = m ? m[0] : "";
+  const corps = enTranche(m ? s.slice(0, m.index) : s);
+  // bloc « Photos : » : une ligne d'une photo illisible (« Photo entièrement noire ») n'a rien à faire dans l'annonce
+  let photos = m ? m[0].split("\n").filter((x) => !(/^\d+\.\s/.test(x) && ILLISIBLE.test(x))).join("\n") : "";
+  if (photos && !/\n\d+\.\s/.test(photos)) photos = "";
   const ligne = (l) => {
     if (PRIX_FERME.test(l) || !l.trim()) return l;
     const fin = /[.!]\s*$/.test(l) ? "." : "";
