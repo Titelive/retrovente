@@ -23,7 +23,7 @@ extension Color {
     /// Cartes et lignes : blanc franc posé sur la page, violet profond en sombre.
     static let rrCarte = rrDyn(0xFFFFFF, 0x231E3D)
     /// Texte secondaire : prune (contraste ≥ 7:1 sur blanc), lavande en sombre, à la place du gris.
-    static let rrDoux = rrDyn(0x4B4470, 0xC4BEEA)
+    static let rrDoux = rrDyn(0x3F3A5E, 0xC4BEEA)
     /// Icônes : encre, comme le texte. L'orange est réservé à ce qui se clique en premier et à ce qui est choisi.
     static let rrIcone = rrDyn(0x2B2350, 0xE9E4FF)
     /// Creux discret : champ, option choisie, pastille, à la place des pastels.
