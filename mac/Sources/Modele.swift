@@ -369,7 +369,7 @@ func jpegData(_ image: NSImage, max: CGFloat = 2000, poids: Int = 2_000_000) -> 
 /// téléchargé qu'une fois, même si plusieurs cartes le demandent en même temps.
 @MainActor
 final class Images {
-    enum Taille: CGFloat { case mini = 200, carte = 900, grande = 1600, pleine = 0 }
+    enum Taille: CGFloat { case mini = 200, carte = 1040, grande = 1600, pleine = 0 }
     private static let images: NSCache<NSString, NSImage> = { let c = NSCache<NSString, NSImage>(); c.totalCostLimit = 300 << 20; return c }()
     private static let donnees: NSCache<NSURL, NSData> = { let c = NSCache<NSURL, NSData>(); c.totalCostLimit = 150 << 20; return c }()
     private static var enVol: [String: Task<NSImage?, Never>] = [:]

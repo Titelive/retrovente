@@ -368,7 +368,7 @@ struct MessagesFiche: View {
             if let p = m.profil(c) { NoteAcheteur(profil: p, court: true) }
             if c.nonLu && nouveau {
                 Text("Nouveau").font(.caption2.weight(.bold)).foregroundStyle(.white)
-                    .padding(.horizontal, 6).padding(.vertical, 1).background(Capsule().fill(Color.rrAccent))
+                    .padding(.horizontal, 6).padding(.vertical, 1).background(Capsule().fill(Color.rrAccentFond))
             }
             if m.bloques.contains(c.cle) {
                 Label("Bloqué", systemImage: "nosign").font(.caption2.weight(.bold)).foregroundStyle(.red)
@@ -537,7 +537,7 @@ struct MessagesFiche: View {
                     .foregroundStyle(moi ? Color.white : Color.primary)
                     .background {
                         if moi {
-                            RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color.rrAccent)
+                            RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color.rrAccentFond)
                                 .shadow(color: Color.rrOmbre.opacity(0.10), radius: 6, y: 2)
                         } else {
                             RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color.rrCarte)
@@ -595,7 +595,7 @@ struct MessagesFiche: View {
         let choisie = m.brouillon == r.texte
         return Button { withAnimation(.easeOut(duration: 0.15)) { m.brouillon = r.texte } } label: {
             contenu(choisie)
-                .background(RoundedRectangle(cornerRadius: forme, style: .continuous).fill(choisie ? AnyShapeStyle(Color.rrAccent) : AnyShapeStyle(Color.rrCarte)))
+                .background(RoundedRectangle(cornerRadius: forme, style: .continuous).fill(choisie ? AnyShapeStyle(Color.rrAccentFond) : AnyShapeStyle(Color.rrCarte)))
                 .overlay(RoundedRectangle(cornerRadius: forme, style: .continuous).strokeBorder(choisie ? Color.clear : Color.rrTrait))
                 .contentShape(RoundedRectangle(cornerRadius: forme, style: .continuous))
         }.auClavier().buttonStyle(.plain)
@@ -679,7 +679,7 @@ struct MessagesFiche: View {
                     .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(peutEnvoyer ? Color.rrAccent.opacity(0.6) : Color.rrTrait))
                 Button { Task { await m.envoyer() } } label: {
                     ZStack {
-                        Circle().fill(peutEnvoyer ? Color.rrAccent : Color.rrAccent.opacity(0.15)).frame(width: 42, height: 42)
+                        Circle().fill(peutEnvoyer ? Color.rrAccentFond : Color.rrAccent.opacity(0.15)).frame(width: 42, height: 42)
                             .shadow(color: Color.rrOmbre.opacity(0.10), radius: 8, y: 2)
                         if m.envoi { ProgressView().controlSize(.small) }
                         else { Image(systemName: "paperplane.fill").font(.system(size: 16, weight: .bold)).foregroundStyle(peutEnvoyer ? Color.white : Color.rrAccent.opacity(0.6)) }
