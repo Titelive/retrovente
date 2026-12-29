@@ -1010,7 +1010,9 @@ final class Appli: ObservableObject {
     }
 
     /// Cote IA de l'article, gardée dans sa fiche.
-    func estimerCote(_ a: Article) async -> Article? {
+    /// Une cote introuvable s'affiche dans le bandeau du bas, jamais dans une fenêtre à fermer. « discret » : cote refaite
+    /// toute seule (après la rédaction de l'annonce), l'échec ne s'affiche pas ici.
+    func estimerCote(_ a: Article, discret: Bool = false) async -> Article? {
         do {
             var objet: [String: Any] = ["titre": a.titre, "categorie": a.categorie, "plateforme": a.plateforme, "region": a.region, "etat": a.etat, "contenu": a.contenu, "defauts": a.defauts.map(\.brut)]
             // La cote part toujours de la PREMIÈRE photo (la face de l'objet) : l'IA y reconnaît l'édition exacte.
@@ -1021,7 +1023,11 @@ final class Appli: ObservableObject {
             var b = a; b.cote = Cote(c)
             if b.prixDemande == nil, let p = (c["conseille"] as? NSNumber)?.doubleValue { b.prixDemande = p }   // prix vide : le prix conseillé
             return await enregistrer(b)
-        } catch { signaler(error); return nil }
+        } catch {
+            if let r = error as? ErreurRR, r.status == 401 { signaler(error) }
+            else if !discret { message = "⚠️ " + ((error as? ErreurRR)?.message ?? error.localizedDescription) }
+            return nil
+        }
     }
 
     // Compte

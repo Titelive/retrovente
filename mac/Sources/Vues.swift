@@ -629,12 +629,14 @@ struct Fiche: View {
             if article.cote != nil {
                 let suit = article.prixDemande == nil || article.prixDemande == article.cote?.conseille
                 var b = article; if suit { b.prixDemande = nil }
-                if let n = await appli.estimerCote(b), article.id == avant.id {
+                if let n = await appli.estimerCote(b, discret: true), article.id == avant.id {
                     article.cote = n.cote; if suit { article.prixDemande = n.prixDemande }
                     original = n
                     if !d.isEmpty { appli.message = "Défaut vu sur les photos : \(d.map(\.texte).joined(separator: ", ")). État, cote et prix ajustés." }
                     return
                 }
+                // Cote non refaite : l'ancienne reste, et l'annonce réécrite est bien là.
+                if article.id == avant.id { appli.message = "⚠️ Annonce réécrite. La cote n'a pas pu être refaite : l'ancienne est gardée." }
             }
         }
         // Rédaction automatique d'une fiche sans autre modification en cours : enregistrée tout de suite.
@@ -936,7 +938,8 @@ struct Fiche: View {
             Task {
                 let n = await appli.estimerCote(article)
                 if let n { article.cote = n.cote; original?.cote = n.cote }
-                appli.message = n?.cote?.conseille.map { "Cote à jour : \(Libelles.prix($0)) conseillés." }
+                // Échec : estimerCote a déjà écrit la raison dans le bandeau.
+                if let n { appli.message = n.cote?.conseille.map { "Cote à jour : \(Libelles.prix($0)) conseillés." } }
                 enCours = false
             }
         case .prendreCote:
