@@ -123,7 +123,7 @@ final class Clavier {
     func possible(_ c: CommandeClavier) -> Bool {
         guard m.etat == .connecte, m.visionneuse == nil else { return false }
         switch c {
-        case .rubrique, .relireMessages: return true
+        case .rubrique, .relireMessages, .vacances: return true
         case .repondreAlerte, .alertePlusTard: return !m.alertes.isEmpty
         default: break
         }
@@ -191,6 +191,7 @@ final class Clavier {
         guard possible(c) else { return }
         switch c {
         case .rubrique(let r): fenetre.aller(.appli); m.allerA(r); return
+        case .vacances: fenetre.aller(.appli); m.ouvrirVacances(); return
         case .tri(let t): m.tri = t; return
         case .groupe(let g): m.groupe = g; return
         case .affichage(let v): m.affichage = v; return
