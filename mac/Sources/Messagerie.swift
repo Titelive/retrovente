@@ -37,7 +37,7 @@ struct ConversationLbc: Identifiable, Equatable {
     var horsAnnonce: Bool { lignes.prefix(2).joined(separator: " ").range(of: #"p[èe]re no[ëe]l|chatbot|^discussion avec\b"#, options: [.regularExpression, .caseInsensitive]) != nil }
     /// Aperçu d'un message automatique du Bon Coin (suivi de commande, demande d'avis…), jamais écrit par l'acheteur.
     static func autoLbc(_ s: String) -> Bool {
-        s.range(of: #"^(félicitations pour votre (achat|vente)|recommandez-vous ce (vendeur|acheteur)|dites-nous si tout va bien|maintenant que vous avez reçu|votre colis|colis (déposé|livré|en cours)|paiement (reçu|confirmé|sécurisé)|message automatique)"#, options: [.regularExpression, .caseInsensitive]) != nil
+        Appli.estEnvoi(s) || s.range(of: #"^(félicitations pour votre (achat|vente)|recommandez-vous ce (vendeur|acheteur)|dites-nous si tout va bien|maintenant que vous avez reçu|votre colis|colis (déposé|livré|en cours)|paiement (reçu|confirmé|sécurisé)|message automatique)"#, options: [.regularExpression, .caseInsensitive]) != nil
     }
     /// Aperçu de ton propre message dans la liste (« Vous : Super ! Merci ! »).
     static func deMoi(_ s: String) -> Bool { s.range(of: #"^(vous|moi) ?:"#, options: [.regularExpression, .caseInsensitive]) != nil }
@@ -85,6 +85,8 @@ struct FilLbc: Equatable {
         }
         messages = FilLbc.ranger(bruts)
     }
+    /// Messages montrés dans la fiche : la confirmation d'envoi du Bon Coin n'y est pas (l'étape Envoyé le dit déjà).
+    var affiches: [MessageLbc] { messages.filter { !($0.genre == .auto && Appli.estEnvoi($0.texte)) } }
     /// Le dernier message est une carte automatique du Bon Coin qui n'est pas une offre (« Offre reçue » alerte toujours).
     var dernierAutoSansOffre: Bool {
         guard let m = messages.last(where: { $0.genre != .heure }), m.genre == .auto else { return false }
@@ -103,7 +105,7 @@ struct FilLbc: Equatable {
                 if out.last?.genre == .heure { out[out.count - 1].texte = m.texte; continue }
                 m.genre = .heure; out.append(m); continue
             }
-            if m.titreAuto.range(of: MessageLbc.premieresLignesAuto, options: [.regularExpression, .caseInsensitive]) != nil { m.genre = .auto }
+            if m.titreAuto.range(of: MessageLbc.premieresLignesAuto, options: [.regularExpression, .caseInsensitive]) != nil || (m.cote != "moi" && Appli.estEnvoi(m.texte)) { m.genre = .auto }
             out.append(m)
         }
         return out
@@ -422,7 +424,8 @@ final class Messagerie: NSObject, ObservableObject, WKNavigationDelegate {
             let sig = signature(c)
             // Dernier message de plus de deux jours que Le Bon Coin ne marque pas non lu : déjà lu (sur le site, le téléphone…).
             let ancienLu = !c.nonLu && !c.recent
-            if c.cle == ouverte || premier || ancienLu { vus[c.cle] = sig; c.nonLu = false }
+            // Message automatique du Bon Coin (envoi pris en compte, demande d'avis…) : rien à lire ni à répondre, ni alerte ni rond.
+            if c.cle == ouverte || premier || ancienLu || ConversationLbc.autoLbc(c.apercu) { vus[c.cle] = sig; c.nonLu = false }
             else if let v = vus[c.cle] { c.nonLu = c.nonLu || v != sig }
             else { c.nonLu = true }
             let cle = c.cle + "|" + sig
