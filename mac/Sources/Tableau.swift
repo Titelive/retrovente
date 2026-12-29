@@ -494,7 +494,7 @@ private struct Colonne: View {
                 }
             }
             .frame(height: H)
-            Text(lib).font(.system(size: 10, weight: cours ? .bold : .regular)).foregroundStyle(cours ? Color.primary : Color.rrDoux)
+            Text(lib).font(.system(size: 10, weight: cours ? .bold : .regular)).foregroundStyle(cours ? Color.rrTexteFort : Color.rrDoux)
                 .lineLimit(1).minimumScaleFactor(0.7).frame(height: 22)
         }
         .frame(width: largeur)
@@ -528,7 +528,7 @@ private struct Bulle: View {
     }
     private func rang(_ k: String, _ nom: String, _ v: String) -> some View {
         HStack { Text(nom); Spacer(minLength: 12); Text(v).monospacedDigit() }
-            .font(.caption.weight(mesure == k ? .bold : .regular)).foregroundStyle(mesure == k ? Color.rrAccent : Color.primary)
+            .font(.caption.weight(mesure == k ? .bold : .regular)).foregroundStyle(mesure == k ? Color.rrAccent : Color.rrTexteFort)
     }
 }
 

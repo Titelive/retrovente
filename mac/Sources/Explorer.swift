@@ -24,14 +24,14 @@ enum Equilibre {
     static func rangees(_ groupes: [Int], _ colonnes: Int) -> Int { groupes.reduce(0) { $0 + ($1 + colonnes - 1) / max(1, colonnes) } }
     /// Places vides sur les dernières rangées.
     static func vides(_ groupes: [Int], _ colonnes: Int) -> Int { groupes.reduce(0) { $0 + (colonnes - $1 % colonnes) % colonnes } }
-    /// Le nombre de colonnes qui laisse le moins de places vides, sans trop élargir les cartes.
-    static func colonnes(_ n: Int, _ largeur: CGFloat, mini: CGFloat, espace: CGFloat) -> Int {
+    /// Une carte finirait seule sous les autres : cela n'arrive que sur deux colonnes, avec un nombre impair.
+    static func seule(_ groupes: [Int], _ colonnes: Int) -> Bool { colonnes == 2 && groupes.contains { $0 > 2 && $0 % 2 == 1 } }
+    /// Autant de colonnes que la largeur le permet : les rangées sont pleines de toute façon.
+    /// Trois cartes un peu plus étroites (`serre`) plutôt qu'une carte seule en bas.
+    static func colonnes(_ n: Int, _ largeur: CGFloat, mini: CGFloat, serre: CGFloat? = nil, espace: CGFloat) -> Int {
         let m = maximum(largeur, mini: mini, espace: espace)
         guard n > m else { return max(1, n) }
-        return (max(2, m - 2)...max(2, m)).min { a, b in
-            let x = vides([n], a), y = vides([n], b)
-            return x != y ? x < y : a > b
-        } ?? m
+        return seule([n], m) && maximum(largeur, mini: serre ?? mini * 0.85, espace: espace) >= 3 ? 3 : m
     }
     static func largeur(_ total: CGFloat, _ colonnes: Int, espace: CGFloat) -> CGFloat {
         max(1, (total - CGFloat(colonnes - 1) * espace) / CGFloat(max(1, colonnes)))
@@ -79,7 +79,7 @@ struct Presentation: Equatable {
             let forme = abs(Double(photo / l) - 0.85)
             let vides = Double(Equilibre.vides(groupes, c)) / Double(c)
             let perdu = Double(1 - (l * CGFloat(c) + CGFloat(c - 1) * espace) / w)
-            let note = forme + vides * 0.5 + perdu * 1.2
+            let note = forme + vides * 0.5 + perdu * 1.2 + (Equilibre.seule(groupes, c) ? 1 : 0)
             if note < (mieux?.note ?? .infinity) { mieux = (note, Presentation(compacte: false, colonnes: c, largeur: l, photo: photo)) }
         }
         if let m = mieux { return m.p }
@@ -93,7 +93,8 @@ struct Presentation: Equatable {
             let d = Equilibre.maximum(w, mini: 250, espace: espace)
             return Presentation(compacte: true, colonnes: d, largeur: Equilibre.largeur(w, d, espace: espace), photo: 0, dense: true)
         }
-        let c = tient.min { Equilibre.vides(groupes, $0) < Equilibre.vides(groupes, $1) } ?? m
+        var c = tient.max() ?? m
+        if Equilibre.seule(groupes, c), Equilibre.maximum(w, mini: 250, espace: espace) >= 3 { c = 3 }
         return Presentation(compacte: true, colonnes: c, largeur: Equilibre.largeur(w, c, espace: espace), photo: 0)
     }
 }
@@ -117,8 +118,8 @@ struct AccueilExplorer: View {
         let p = Presentation.choisir([n], enTetes: false, w, h, texte: 126)
         if !p.compacte { return (p, n) }
         let m = Equilibre.maximum(w, mini: 292, espace: e), rangees = max(1, Int((h + e) / (Presentation.hauteurCompacte + e)))
-        // Tout ne tient pas : des rangées pleines, le plus de colonnes possible. Sinon, la grille la plus équilibrée.
-        let c = n > rangees * m ? m : Equilibre.colonnes(n, w, mini: 292, espace: e)
+        // Tout ne tient pas : des rangées pleines, le plus de colonnes possible.
+        let c = n > rangees * m ? m : Equilibre.colonnes(n, w, mini: 292, serre: 250, espace: e)
         return (Presentation(compacte: true, colonnes: c, largeur: Equilibre.largeur(w, c, espace: e), photo: 0), min(n, rangees * c))
     }
 
@@ -166,10 +167,13 @@ struct AccueilExplorer: View {
         }
     }
 
+    /// L'accueil qui s'efface est encore dessiné un instant : il ne doit pas remplacer les rangées de la page qui arrive.
+    private func noter(_ groupes: [[Article]], _ colonnes: Int) { if appli.rubrique == "@accueil" { appli.noterRangees(groupes, colonnes) } }
+
     private func enVente(_ l: [Article], _ w: CGFloat, _ h: CGFloat) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             if l.isEmpty {
-                let _ = appli.noterRangees([], 1)
+                let _ = noter([], 1)
                 TitreRayon(titre: "En vente", detail: "")
                 HStack(spacing: 12) {
                     if appli.articles.isEmpty && appli.actualise > 0 { ProgressView().controlSize(.small); Text("Chargement de **tes articles**…") }
@@ -183,7 +187,7 @@ struct AccueilExplorer: View {
             } else {
                 let (p, nombre) = presentation(l.count, w, h)
                 let montres = Array(l.prefix(nombre))
-                let _ = appli.noterRangees([montres], p.colonnes)
+                let _ = noter([montres], p.colonnes)
                 TitreRayon(titre: "En vente", detail: "", lien: nombre < l.count ? "Tout voir (\(l.count))" : nil) { ouvrir("en_vente") }
                 RangeesArticles(appli: appli, articles: montres, curseur: appli.curseur, presentation: p)
             }
@@ -216,14 +220,15 @@ struct RangeesArticles: View {
     let presentation: Presentation
     var body: some View {
         // Un petit groupe à côté de grands (« Retirés » : 1 article) garde des cartes de la même taille que les autres.
-        let maxi = articles.count * 2 <= presentation.colonnes ? presentation.largeur : max(presentation.largeur, Presentation.largeurMax)
+        // Un seul article en tout : sa carte ne s'étire pas sur toute la fenêtre.
+        let maxi = articles.count * 2 <= presentation.colonnes ? presentation.largeur : articles.count == 1 ? Presentation.largeurMax : .infinity
         ForEach(Rangee.decouper(articles, presentation.colonnes)) { r in
             HStack(alignment: .top, spacing: Presentation.espace) {
                 ForEach(r.elements) { a in
                     appli.carte(a, hauteurPhoto: presentation.photo, compacte: presentation.compacte, dense: presentation.dense)
                         .frame(minWidth: 0, maxWidth: maxi)
                 }
-            }.frame(maxWidth: .infinity, alignment: .leading)
+            }.fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 }

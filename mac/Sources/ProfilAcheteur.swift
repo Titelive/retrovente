@@ -89,7 +89,7 @@ struct NoteAcheteur: View {
             HStack(spacing: 3) {
                 if let n = profil.noteTexte {
                     Image(systemName: "star.fill").font(.caption2).foregroundStyle(Color.rrIcone)
-                    Text(n).font(.caption.weight(.bold)).foregroundStyle(Color.primary)
+                    Text(n).font(.caption.weight(.bold)).foregroundStyle(Color.rrTexteFort)
                     if let a = profil.avis { Text(court ? "(\(a))" : "· \(a) avis").font(.caption.weight(.semibold)).foregroundStyle(Color.rrDoux) }
                 } else {
                     Text("Aucun avis").font(.caption.weight(.bold)).foregroundStyle(Color.rrDoux)

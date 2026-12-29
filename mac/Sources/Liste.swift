@@ -80,6 +80,7 @@ extension Appli {
     /// La liste telle qu'elle est à l'écran, rangée par rangée : les flèches du clavier s'y déplacent.
     func noterRangees(_ groupes: [[Article]], _ colonnes: Int) {
         rangees = groupes.flatMap { l in Rangee.decouper(l, colonnes).map { $0.elements.map(\.id) } }
+        self.colonnes = colonnes
     }
     static let groupesStatut = ["en_vente": "En vente", "reserve": "Réservés", "vendu": "Vendus", "envoye": "Envoyés", "recu": "Reçus", "retire": "Retirés"]
     func grouper(_ l: [Article]) -> [GroupeArticles] {
@@ -469,6 +470,7 @@ struct CarteArticle: View {
         Group {
             if dense { corpsDense } else if compacte { corpsCompact } else { VStack(alignment: .leading, spacing: 0) { image; texte } }
         }
+        .frame(maxHeight: hauteurPhoto == nil ? nil : .infinity, alignment: .top)   // toutes les cartes d'une rangée à la même hauteur
         .background(Color.rrCarte)
         .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(curseur ? Color.rrAccent : contour, lineWidth: curseur ? 3 : choisi || survol ? 2 : 1))
