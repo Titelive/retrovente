@@ -384,13 +384,13 @@ struct Grille: View {
                 ForEach(Appli.tris, id: \.0) { Text($0.1).tag($0.0) }
             }.pickerStyle(.inline)
         } label: { Label("Trier", systemImage: "arrow.up.arrow.down") }
-        .menuStyle(.button).boutonVerre().fixedSize().help("Trier les articles (⌥⌘T : tri suivant)")
+        .menuStyle(.button).buttonStyle(BoutonDiscret()).fixedSize().help("Trier les articles (⌥⌘T : tri suivant)")
         Menu {
             Picker("Grouper", selection: $appli.groupe) {
                 ForEach(Appli.groupements, id: \.0) { Text($0.1).tag($0.0) }
             }.pickerStyle(.inline)
         } label: { Label(appli.groupe.isEmpty ? "Grouper" : "Groupés", systemImage: "square.stack.3d.up") }
-        .menuStyle(.button).boutonVerre().fixedSize().help("Grouper les articles par support, catégorie, statut ou rareté")
+        .menuStyle(.button).buttonStyle(BoutonDiscret()).fixedSize().help("Grouper les articles par support, catégorie, statut ou rareté")
         Pastilles($appli.affichage, symboles: [("tuiles", "square.grid.2x2", "En tuiles"), ("liste", "list.bullet", "En liste")])
         #if os(macOS)
         Button { appli.commencerChoix() } label: { Label("Composer un lot", systemImage: "shippingbox") }.boutonVerre().disabled(appli.choix != nil).help("Composer un lot (⌘L)")

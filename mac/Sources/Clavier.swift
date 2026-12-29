@@ -29,6 +29,8 @@ final class Clavier {
     }
     /// Un clic : la souris reprend la main, le contour du clavier s'efface.
     func souris() {
+        // Le bouton entouré garderait le focus (dans une feuille surtout), et Espace appuierait encore dessus.
+        if parTab, let w = NSApp.keyWindow, !(w.firstResponder is NSText) { w.makeFirstResponder(nil) }
         parTab = false
         if m.curseur != nil { m.curseur = nil }
     }

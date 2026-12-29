@@ -120,6 +120,7 @@ extension View {
         #endif
     }
     /// À mettre juste avant le style d'un bouton : Tab s'y arrête (contour visible), Espace ou Entrée appuie dessus.
+    /// Jamais sur un Menu : il y perd son aspect.
     /// macOS 14 et plus ; SwiftUI ne regarde que le réglage « Navigation au clavier » de macOS, pas celui de l'app.
     @ViewBuilder func auClavier() -> some View {
         #if os(macOS)
@@ -166,7 +167,7 @@ private struct StyleAuClavier: PrimitiveButtonStyle {
             Button(configuration)   // dessiné par le style posé juste après
                 .focusable(actif && tab.active)
                 .onKeyPress(keys: [.space, .return], phases: .down) { t in
-                    guard t.modifiers.isEmpty else { return .ignored }
+                    guard tab.active, t.modifiers.isEmpty else { return .ignored }
                     configuration.trigger(); return .handled
                 }
         }
@@ -1391,7 +1392,7 @@ struct Fiche: View {
                     Menu {
                         Button("Retrouver dans Mes annonces") { Task { await oublierLien(); appli.fenetre?.aller(.annonces) } }
                         Button("Oublier le lien") { Task { await oublierLien() } }
-                    } label: { Text("Autres choix") }.menuStyle(.button).boutonVerre().fixedSize()
+                    } label: { Text("Autres choix") }.menuStyle(.button).buttonStyle(BoutonDiscret()).fixedSize()
                     Button { Task { await redeposer() } } label: { Label("Redéposer", systemImage: "paperplane.fill") }
                         .boutonVerre(principal: true).disabled(enCours || article.statut != "en_vente").fixedSize()
                 }
@@ -1417,7 +1418,7 @@ struct Fiche: View {
             Button { Task { await oublierLien() } } label: { Label("Oublier le lien", systemImage: "link.badge.plus") }
             Button(role: .destructive) { retirer = true } label: { Label("Supprimer du Bon Coin…", systemImage: "trash") }
         } label: { Image(systemName: "ellipsis.circle").font(.system(size: 16, weight: .semibold)) }
-        .menuStyle(.button).menuIndicator(.hidden).auClavier().buttonStyle(.borderless).foregroundStyle(Color.rrAccent).fixedSize()
+        .menuStyle(.button).menuIndicator(.hidden).buttonStyle(.borderless).foregroundStyle(Color.rrAccent).fixedSize()
         .help("Voir, mettre à jour ou supprimer l'annonce Le Bon Coin")
     }
 
@@ -1457,7 +1458,7 @@ struct Fiche: View {
             Divider()
             Button { Task { await lier(.ebay, "") } } label: { Label("Oublier le lien", systemImage: "link.badge.plus") }
         } label: { Image(systemName: "ellipsis.circle").font(.system(size: 16, weight: .semibold)) }
-        .menuStyle(.button).menuIndicator(.hidden).auClavier().buttonStyle(.borderless).foregroundStyle(Color.rrAccent).fixedSize()
+        .menuStyle(.button).menuIndicator(.hidden).buttonStyle(.borderless).foregroundStyle(Color.rrAccent).fixedSize()
         .help("Voir l'annonce eBay ou oublier son lien")
     }
     /// Achat immédiat (au prix demandé) ou enchère (prix de départ, durée, achat immédiat facultatif).
