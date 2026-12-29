@@ -674,7 +674,7 @@ struct MessagesFiche: View {
             .padding(.horizontal, 12).padding(.vertical, 8)
             .background(Color.rrCreux, in: Capsule())
             HStack(alignment: .bottom, spacing: 10) {
-                TextEditor(text: $m.brouillon).focused($champ, equals: .message).font(.system(size: 13.5)).frame(minHeight: 44, maxHeight: 130).scrollContentBackground(.hidden)
+                ZoneTexte(texte: $m.brouillon, police: .system(size: 13.5), minimum: 28, plafond: 130).focused($champ, equals: .message)
                     .padding(.horizontal, 10).padding(.vertical, 8)
                     .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color.rrCarte))
                     .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(peutEnvoyer ? Color.rrAccent.opacity(0.6) : Color.rrTrait))

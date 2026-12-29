@@ -70,6 +70,34 @@ struct StyleChamp: TextFieldStyle {
     }
 }
 
+/// Zone de texte à la taille de ce qu'elle contient : elle grandit pendant la saisie, avec une ligne libre d'avance.
+/// Quand la place manque (ou au-delà de `plafond`), c'est le texte qui défile à l'intérieur. À utiliser à la place de TextEditor.
+struct ZoneTexte: View {
+    @Binding var texte: String
+    var police: Font = .body
+    var minimum: CGFloat = 44
+    var plafond: CGFloat? = nil
+    var body: some View {
+        if let p = plafond { zone.frame(maxHeight: p).fixedSize(horizontal: false, vertical: true) } else { zone }
+    }
+    private var zone: some View {
+        // Le même texte, invisible, donne la hauteur ; l'éditeur se pose dessus.
+        Text(verbatim: texte + "\n ").font(police).padding(.horizontal, 5)
+            .frame(maxWidth: .infinity, alignment: .topLeading)
+            .frame(minHeight: minimum, alignment: .top)
+            .hidden().accessibilityHidden(true)
+            .overlay { TextEditor(text: $texte).font(police).scrollContentBackground(.hidden) }
+    }
+}
+extension View {
+    /// Fond et contour des zones de texte, comme les champs d'une ligne.
+    func fondZone(_ actif: Bool) -> some View {
+        padding(.horizontal, 3).padding(.vertical, 6)
+            .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(Color.rrDyn(0xF8F7FD, 0x2B2549)))
+            .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(actif ? Color.rrAccent : Color.rrDyn(0xDDD8EF, 0x4A4378), lineWidth: actif ? 2 : 1))
+    }
+}
+
 /// Champ de prix : la valeur est prise à chaque frappe. Celui du système attendait Entrée ou un clic dans un autre champ,
 /// et « Déposer » partait avec l'ancien prix alors que le nouveau était affiché.
 struct ChampNombre: View {

@@ -172,3 +172,7 @@ test("publier : toujours avec les valeurs affichées dans la fiche, enregistrée
   assert.doesNotMatch(vues, /TextField\([^\n]*value: b/);
   assert.match(champs, /onChange\(of: texte\)[^\n]*valeur = v/);
 });
+
+test("zones de texte : à la taille de leur contenu", () => {
+  for (const f of ["Vues", "MessagesFiche", "Espace", "Liste"]) assert.doesNotMatch(lire(`mac/Sources/${f}.swift`), /TextEditor\(/, `${f} : utiliser ZoneTexte`);
+});

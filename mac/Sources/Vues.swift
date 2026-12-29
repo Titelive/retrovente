@@ -871,6 +871,9 @@ struct Fiche: View {
             Pastilles(Binding(get: { choisi }, set: { onglet = $0 }), l.map { ($0, $0 == .messages && nonLus > 0 ? "Messages (\(nonLus))" : $0.rawValue) })
             if choisi == .messages {
                 MessagesFiche(appli: appli, m: appli.messagerie, article: article, pleineLargeur: true, basse: basse).frame(maxHeight: .infinity, alignment: .top)
+            } else if choisi == .annonce {
+                // Le texte prend sa hauteur, puis défile dans sa zone. Pas de ViewThatFits : il changerait de vue en pleine frappe.
+                blocAnnonce.id(choisi).transition(.opacity)
             } else {
                 ViewThatFits(in: .vertical) {
                     contenu(choisi, largeur, courbe: courbe, basse: basse)
@@ -892,7 +895,7 @@ struct Fiche: View {
             else { VStack(spacing: 12) { blocVente; if courbe { blocEvolution() } } }
         case .evolution: blocEvolution(basse ? 72 : 96)
         case .article: coteACote(deux) { blocArticle } _: { blocNotes }
-        case .annonce: blocAnnonce(etire: true)
+        case .annonce: blocAnnonce
         case .cote: BlocCote(appli: appli, article: $article, original: $original, compact: true)
         case .messages: EmptyView()
         }
@@ -1313,7 +1316,7 @@ struct Fiche: View {
             blocVente
             blocEvolution()
             BlocCote(appli: appli, article: $article, original: $original, compact: true)
-            blocAnnonce(etire: false)
+            blocAnnonce
             blocNotes
         }
         .textFieldStyle(StyleChamp())
@@ -1323,8 +1326,7 @@ struct Fiche: View {
 
     private var blocNotes: some View {
         bloc("Notes", "note.text") {
-            TextEditor(text: $article.notes).focused($champActif, equals: .notes).font(.body).frame(minHeight: 44, idealHeight: 44, maxHeight: 90).scrollContentBackground(.hidden)
-                .padding(6).background(Color.rrCreux, in: RoundedRectangle(cornerRadius: 8))
+            ZoneTexte(texte: $article.notes, plafond: 180).focused($champActif, equals: .notes).fondZone(champActif == .notes)
         }
     }
 
@@ -1608,12 +1610,12 @@ struct Fiche: View {
     }
     #endif
 
-    private func blocAnnonce(etire: Bool) -> some View {
-            carteFiche("Annonce", "text.alignleft", etire: etire, droite: {
+    private var blocAnnonce: some View {
+            carteFiche("Annonce", "text.alignleft", droite: {
                     Button { Task { await rediger(forcer: true) } } label: {
                         Label(article.texteAnnonce.isEmpty ? "Rédiger avec l'IA" : "Réécrire avec l'IA", systemImage: "sparkles")
                     }
-                    .auClavier().buttonStyle(.borderedProminent).pilule().tint(.rrAccent).foregroundStyle(.white)
+                    .boutonVerre(principal: article.texteAnnonce.isEmpty)   // déjà rédigée : l'orange reste à « Enregistrer »
                     .disabled(redaction || article.estLot).help("Titre et texte de l'annonce rédigés par l'IA RetroRevente, qui regarde chaque photo")
             }) {
                 HStack(spacing: 8) {
@@ -1623,10 +1625,8 @@ struct Fiche: View {
                 }
                 champ("Titre de l'annonce") { TextField("Repris du titre si vide", text: $article.titreAnnonce) }
                 champ("Texte de l'annonce") {
-                    TextEditor(text: $article.texteAnnonce).focused($champActif, equals: .annonce).font(.body).frame(minHeight: 110, idealHeight: 110, maxHeight: etire ? .infinity : 220).scrollContentBackground(.hidden)
-                        .padding(6).background(Color.rrCreux, in: RoundedRectangle(cornerRadius: 8))
+                    ZoneTexte(texte: $article.texteAnnonce, minimum: 80).focused($champActif, equals: .annonce).fondZone(champActif == .annonce)
                 }
-                .frame(maxHeight: etire ? .infinity : nil)
             }
     }
     private func bloc<C: View>(_ titre: String, _ symbole: String, etire: Bool = false, @ViewBuilder _ c: () -> C) -> some View {
