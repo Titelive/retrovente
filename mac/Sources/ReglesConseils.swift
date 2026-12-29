@@ -167,12 +167,13 @@ enum ReglesConseils {
     /// (la remise en ligne ne les remet pas à zéro). Rien pendant une discussion, ni trop tôt après un autre prix.
     private static func baisseLente(_ a: FaitsArticle, _ prix: Double, _ enLigne: Bool, _ b: ReglesBaisse) -> RegleConseil? {
         guard enLigne, !a.prixFerme, a.conversationsRecentes == 0, let j = a.jours, j >= b.jours, (a.joursDepuisPrix ?? 99) >= b.jours else { return nil }
-        let p = min(arrondiFin(prix * b.part), (prix - 1).rounded(.down))
-        let plancher = (a.ageCote ?? 0) <= 180 ? (a.conseille ?? 0) * Double(b.plancher) / 100 : 0
-        guard p >= 1, p >= plancher else { return nil }
+        // Le minimum choisi arrête la baisse à son niveau ; déjà dessous, plus rien à conseiller.
+        let plancher = (a.ageCote ?? 0) <= 180 ? ((a.conseille ?? 0) * Double(b.plancher) / 100).rounded(.up) : 0
+        let p = max(min(arrondiFin(prix * b.part), (prix - 1).rounded(.down)), plancher)
+        guard p >= 1, p <= prix - 1 else { return nil }
         let f = a.favoris ?? 0, v = a.vues ?? 0
         let vu = f >= 3 ? ", **\(f) favoris**, mais toujours là" : v >= 60 ? ", **\(v) vues**, mais toujours là" : ", toujours là"
-        let raison = "**En vente depuis \(duree(j))**" + vu + " : une **légère baisse** peut le faire partir."
+        let raison = "**En vente depuis \(duree(j))**" + vu + " : une **\(p >= prix * 0.9 ? "légère baisse" : "baisse")** peut le faire partir."
         return RegleConseil(genre: .baisser, force: 66, titre: "Essaie à \(euros(p))", raison: raison + sousAchat(a, p), prix: p)
     }
 }
