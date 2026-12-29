@@ -91,7 +91,7 @@ extension Appli {
 
     /// Le conseil en haut de la fiche : pas ceux que « Où c'est en vente » propose déjà juste dessous.
     func conseilFiche(_ a: Article) -> Conseil? {
-        if let c = conseilDispo(a), !estEcarte(c) { return c }
+        if let c = conseilDispo(a) ?? conseilColis(a), !estEcarte(c) { return c }
         return conseils(pour: a).first { c in
             if case .regle(let r) = c.action { return ![.deposer, .redeposer, .ebay].contains(r.genre) }
             return true

@@ -613,7 +613,7 @@ final class Appli: ObservableObject {
             if d == "choixdepot" { choixDepot = true }
             if d == "gestion" { selection = "a1"; gestion = GestionAnnonce(id: "a1", titre: articles.first { $0.id == "a1" }?.titre ?? "", action: .modifier, etape: .pret(bouton: "Valider les modifications")) }
             if d == "messages" || d == "alerte" { selection = "a1"; messagerie.demo(); messagerie.rattacher(self) }
-            if ["messagescolis", "messagesdispo", "messagesrefus"].contains(d) { demoRelance(d) }
+            if ["messagescolis", "messagesdispo", "messagesrefus"].contains(d) { demoRelance(d); if ProcessInfo.processInfo.environment["RR_DEMO_PAGE"] != nil { selection = nil } }
             if d == "messageslot" { selection = "l1"; annoncesMortes = [:]; messagerie.demoLot(); messagerie.rattacher(self) }
             if d == "alerte" {
                 alertes = [AlerteMessage(cle: "c2", acheteur: "EM54Retro", annonce: "Super Mario 64", texte: "Voici l'offre de EM54Retro : 38 €", image: "", offre: 38, article: "a1"),
