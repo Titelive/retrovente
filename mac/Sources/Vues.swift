@@ -790,8 +790,9 @@ struct Fiche: View {
         let teinte: Teinte = ["reserve": .jaune, "vendu": .violet, "envoye": .bleu, "recu": .vert, "retire": .rose][article.statut] ?? .vert
         return VStack(spacing: 12) {
             HStack(spacing: 16) {
+                // Une alerte est affichée : Échap la ferme d'abord, puis revient en arrière.
                 Button(action: fermer) { Image(systemName: "chevron.left").font(.system(size: 14, weight: .bold)).frame(width: 16, height: 18) }
-                    .boutonVerre().keyboardShortcut(.cancelAction).help("Retour (Échap)")
+                    .boutonVerre().keyboardShortcut(appli.alertes.isEmpty ? KeyboardShortcut.cancelAction : nil).help("Retour (Échap)")
                 Vignette(article: article).frame(width: 68, height: 68).background(Color.rrCarte)
                     .clipShape(RoundedRectangle(cornerRadius: 17, style: .continuous))
                     .overlay(RoundedRectangle(cornerRadius: 17, style: .continuous).strokeBorder(Color.rrCarte, lineWidth: 3))

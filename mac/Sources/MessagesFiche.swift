@@ -30,6 +30,8 @@ extension Appli {
         guard alertes.contains(where: { $0.cle == cle }) else { return }
         withAnimation(.easeOut(duration: 0.25)) { alertes.removeAll { $0.cle == cle } }
     }
+    /// Croix de la grande alerte (ou Échap) : tout se ferme, les messages restent dans les fiches et dans la cloche.
+    func fermerAlertes() { withAnimation(.easeOut(duration: 0.25)) { alertes.removeAll() } }
     /// Ouvre la fiche de l'article sur la conversation. Conversation rattachée à aucun article : la messagerie Le Bon Coin.
     func ouvrirConversation(_ cle: String?, article: String?) {
         if let c = cle { oublierAlerte(c) }
@@ -89,8 +91,11 @@ private struct CarteAlerte: View {
         HStack(alignment: .center, spacing: CarteAlerte.espace) {
             ZStack {
                 if !sansMouvement {
+                    // L'animation sans fin reste sur l'onde seule : lancée pour toute la carte, elle pourrait gêner son départ.
                     Circle().stroke(Color.white.opacity(0.7), lineWidth: 3).frame(width: 56, height: 56)
                         .scaleEffect(onde ? 1.6 : 1).opacity(onde ? 0 : 1)
+                        .animation(.easeOut(duration: 1.3).repeatForever(autoreverses: false), value: onde)
+                        .allowsHitTesting(false)
                 }
                 Circle().fill(Color.white).frame(width: 56, height: 56).shadow(color: .black.opacity(0.18), radius: 6, y: 3)
                 Image(systemName: alerte.offre == nil ? "bubble.left.and.bubble.right.fill" : "tag.fill")
@@ -119,12 +124,19 @@ private struct CarteAlerte: View {
                 .help("Ouvre la fiche de l'article sur cette conversation (⌥⌘↩)")
                 Button { appli.oublierAlerte(alerte.cle) } label: {
                     Text(autres > 0 ? "Suivante (\(autres))" : "Plus tard").font(.callout.weight(.bold)).foregroundStyle(Color.white).underline()
+                        .padding(.horizontal, 10).padding(.vertical, 5).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain).help(autres > 0 ? "Voir l'alerte suivante" : "Fermer : le message reste dans la fiche et dans la cloche")
             }
             #if os(iOS)
             .fixedSize()   // iPhone : le bouton garde sa largeur, c'est le texte de gauche qui se raccourcit
             #endif
+            Button { appli.fermerAlertes() } label: {
+                Image(systemName: "xmark").font(.system(size: 13, weight: .heavy)).foregroundStyle(Color.white)
+                    .frame(width: 32, height: 32).background(Circle().fill(Color.white.opacity(0.22))).contentShape(Circle())
+            }
+            .buttonStyle(.plain).keyboardShortcut(.cancelAction).accessibilityLabel("Fermer")
+            .help(autres > 0 ? "Fermer toutes les alertes (Échap) : les messages restent dans les fiches" : "Fermer (Échap) : le message reste dans la fiche")
         }
         #if os(iOS)
         .padding(.horizontal, 14).padding(.vertical, 14)
@@ -144,7 +156,7 @@ private struct CarteAlerte: View {
         .shadow(color: Color.rrAccent.opacity(0.5), radius: 24, y: 10)
         .onAppear {
             guard !sansMouvement else { return }
-            withAnimation(.easeOut(duration: 1.3).repeatForever(autoreverses: false)) { onde = true }
+            onde = true
             withAnimation(.easeInOut(duration: 0.12).repeatCount(6, autoreverses: true)) { secousse = true }
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { withAnimation(.easeOut(duration: 0.15)) { secousse = false } }
         }
@@ -354,7 +366,8 @@ struct MessagesFiche: View {
                         titreLigne(c, nouveau: true)
                         titreLigne(c, nouveau: false)
                     }
-                    Text(Messagerie.enGras(c.apercu.isEmpty ? (c.details.last ?? "") : c.apercu, nom: c.acheteur)).font(.callout)
+                    (Appli.estEnvoi(c.apercu) ? Text(Image(systemName: "shippingbox.fill")) + Text(" Colis envoyé")
+                     : Text(Messagerie.enGras(c.apercu.isEmpty ? (c.details.last ?? "") : c.apercu, nom: c.acheteur))).font(.callout)
                         .foregroundStyle(c.nonLu ? Color.primary : Color.rrDoux).lineLimit(1)
                     // Avis sur l'offre : accepter, contre-proposition ou refuser (rien ne part sans ton clic).
                     if let a = avis, a.enAttente {
@@ -390,21 +403,21 @@ struct MessagesFiche: View {
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 6) {
                         if m.filCharge { ProgressView().frame(maxWidth: .infinity).padding() }
-                        ForEach(Array(m.fil.messages.enumerated()), id: \.element.id) { i, msg in
-                            element(msg, precedent: i > 0 ? m.fil.messages[i - 1] : nil).id(msg.id)
+                        ForEach(Array(m.fil.affiches.enumerated()), id: \.element.id) { i, msg in
+                            element(msg, precedent: i > 0 ? m.fil.affiches[i - 1] : nil).id(msg.id)
                                 .transition(sansMouvement ? .opacity : .move(edge: .bottom).combined(with: .opacity))
                         }
                     }
                     .padding(.horizontal, 16).padding(.vertical, 14)
-                    .animation(sansMouvement ? nil : .spring(response: 0.35, dampingFraction: 0.85), value: m.fil.messages.count)
+                    .animation(sansMouvement ? nil : .spring(response: 0.35, dampingFraction: 0.85), value: m.fil.affiches.count)
                 }
                 .modifier(OuvrirEnBas())
                 .frame(minHeight: basse ? 60 : 100, maxHeight: .infinity)
-                .onChange(of: m.fil.messages.count) { _ in if let d = m.fil.messages.last { withAnimation { p.scrollTo(d.id, anchor: .bottom) } } }
+                .onChange(of: m.fil.affiches.count) { _ in if let d = m.fil.affiches.last { withAnimation { p.scrollTo(d.id, anchor: .bottom) } } }
                 .onAppear {
-                    if let d = m.fil.messages.last { p.scrollTo(d.id, anchor: .bottom) }
+                    if let d = m.fil.affiches.last { p.scrollTo(d.id, anchor: .bottom) }
                     // Une fois la hauteur connue (petite fenêtre) : le dernier message reste visible.
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { if let d = m.fil.messages.last { p.scrollTo(d.id, anchor: .bottom) } }
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { if let d = m.fil.affiches.last { p.scrollTo(d.id, anchor: .bottom) } }
                 }
             }
             .background(LinearGradient(colors: [Color.rrAccent.opacity(0.05), .clear], startPoint: .top, endPoint: .bottom))
