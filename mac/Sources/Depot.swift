@@ -122,13 +122,13 @@ struct ChoixDepot: View {
                                 }
                                 .padding(8).contentShape(Rectangle())
                                 .background(Color.rrAccent.opacity(0.07), in: RoundedRectangle(cornerRadius: 12))
-                            }.buttonStyle(.plain)
+                            }.auClavier().buttonStyle(.plain)
                         }
                     }
                 }.frame(maxHeight: 380)
             }
             HStack {
-                Button("Ouvrir le dépôt Le Bon Coin") { appli.choixDepot = false; appli.fenetre?.allerSurLeSite(.deposer) }.buttonStyle(.link)
+                Button("Ouvrir le dépôt Le Bon Coin") { appli.choixDepot = false; appli.fenetre?.allerSurLeSite(.deposer) }.auClavier().buttonStyle(.link)
                     .help("Pour déposer à la main un objet qui n'a pas de fiche")
                 Spacer()
                 Button("Fermer") { appli.choixDepot = false }.keyboardShortcut(.cancelAction).boutonVerre()

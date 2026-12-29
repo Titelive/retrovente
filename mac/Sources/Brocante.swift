@@ -104,7 +104,7 @@ struct Pastilles<Valeur: Hashable>: View {
                     }
                     .contentShape(Capsule())
                 }
-                .buttonStyle(.plain)
+                .auClavier().buttonStyle(.plain)
                 .help(o.aide ?? o.titre ?? "")
                 .accessibilityAddTraits(choisi ? .isSelected : [])
             }
@@ -163,7 +163,7 @@ struct FeuilleConfirmation: View {
                             .foregroundStyle(c.destructif ? Color.white : Color.rrTexteFort)
                             .background(Capsule().fill(c.destructif ? Color.rrDanger : Color.rrTrait.opacity(0.6)))
                             .contentShape(Capsule())
-                    }.buttonStyle(.plain)
+                    }.auClavier().buttonStyle(.plain)
                         // Au clavier : ⌘⌫ confirme une suppression (jamais Entrée, trop facile à presser), Échap annule.
                         .keyboardShortcut(i == 0 ? (c.destructif ? KeyboardShortcut(.delete) : .defaultAction) : nil)
                         .help(i > 0 ? "" : c.destructif ? "Confirmer (⌘⌫)" : "Confirmer (Entrée)")
@@ -173,7 +173,7 @@ struct FeuilleConfirmation: View {
                         .foregroundStyle(Color.rrTexteFort)
                         .background(Capsule().fill(Color.rrCarte)).overlay(Capsule().strokeBorder(Color.rrTrait, lineWidth: 1.5))
                         .contentShape(Capsule())
-                }.buttonStyle(.plain).keyboardShortcut(.cancelAction)
+                }.auClavier().buttonStyle(.plain).keyboardShortcut(.cancelAction)
             }.padding(.top, 4)
         }
         .padding(24).frame(width: 360)
@@ -195,7 +195,7 @@ struct InterrupteurCouleur: ToggleStyle {
                     .frame(width: 40, height: 22)
             }.contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .auClavier().buttonStyle(.plain)
         .accessibilityRepresentation { Toggle(isOn: c.$isOn) { c.label }.toggleStyle(.switch) }
     }
 }

@@ -170,7 +170,10 @@ enum Menus {
                 cmd("Envoyé", .statut("envoye"), "4", [.command, .option]),
                 cmd("Reçu", .statut("recu"), "5", [.command, .option]),
                 cmd("Retiré", .statut("retire"), "6", [.command, .option]),
-            ]), sep(),
+            ]),
+            sous("Catégorie", Libelles.categories.map { cmd($0.1, .categorie($0.0)) }),
+            sous("État", Libelles.etats.map { cmd($0.1, .etat($0.0)) }),
+            sous("Contenu", Libelles.contenus(pour: "").map { cmd($0.1, .contenu($0.0)) }), sep(),
             cmd("Modifier le prix", .ecrire(.prix), "m", [.command, .shift]),
             cmd("Modifier le titre", .ecrire(.titre), "t", [.command, .control]),
             cmd("Modifier l'annonce", .ecrire(.annonce), "a", [.command, .control]),
@@ -189,6 +192,8 @@ enum Menus {
             ]),
             sous("eBay", [
                 cmd("Mettre en vente", .vendreEbay, "e", [.command, .shift]),
+                cmd("Vendre en achat immédiat", .formatEbay("fixe")), cmd("Vendre aux enchères", .formatEbay("enchere")),
+                sous("Durée de l'enchère", [1, 3, 5, 7, 10].map { cmd("\($0) jour\($0 > 1 ? "s" : "")", .dureeEbay($0)) }),
                 cmd("Voir l'annonce", .voirEbay, "e", [.command, .option]),
                 cmd("Relier une annonce déjà en ligne…", .relierEbay, "e", [.command, .control]),
             ]), sep(),
@@ -244,11 +249,7 @@ enum Menus {
     }
 }
 
-/// La touche Tab passe par tous les boutons et menus de l'app (pas seulement les champs), quel que soit le réglage de macOS.
-@objc(ApplicationRetroRevente) final class ApplicationRetroRevente: NSApplication {
-    override var isFullKeyboardAccessEnabled: Bool { true }
-}
-let app = ApplicationRetroRevente.shared
+let app = NSApplication.shared
 let delegue = MainActor.assumeIsolated { Delegue() }
 app.delegate = delegue
 app.setActivationPolicy(.regular)

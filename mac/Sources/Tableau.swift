@@ -191,7 +191,7 @@ private struct Tuiles: View {
                     Text("Voir le calcul").font(.caption.weight(.semibold)).foregroundStyle(Teinte.orange.vif).underline()
                 }
             }
-            .buttonStyle(.plain).help("Le temps que RetroRevente t'a fait gagner, étape par étape")
+            .auClavier().buttonStyle(.plain).help("Le temps que RetroRevente t'a fait gagner, étape par étape")
             .popover(isPresented: $calcul, arrowEdge: .bottom) { CalculTemps(appli: appli) }
             tuile("En vente", "\(enVente)", "tag", .vert) { EmptyView() }
             tuile("Vendus", "\(vendus)", "checkmark.seal", .violet) { EmptyView() }
@@ -244,7 +244,7 @@ struct ChiffresFins: View {
             }
             .padding(.horizontal, 14).frame(maxWidth: .infinity).frame(height: Self.hauteur).fondTeinte(teinte)
             .contentShape(RoundedRectangle(cornerRadius: Carte.arrondi))
-        }.buttonStyle(.plain).help(aide)
+        }.auClavier().buttonStyle(.plain).help(aide)
     }
 }
 #endif
@@ -288,7 +288,7 @@ private struct CalculTemps: View {
             }
             TraitFin()
             HStack {
-                Button("Valeurs d'origine") { m = TempsGagne.defaut; TempsGagne.minutes = m }.buttonStyle(.link)
+                Button("Valeurs d'origine") { m = TempsGagne.defaut; TempsGagne.minutes = m }.auClavier().buttonStyle(.link)
                 Spacer()
                 Text("Total").foregroundStyle(Color.rrDoux)
                 Text(TempsGagne.hm(tot)).font(.title3.weight(.heavy).monospacedDigit()).foregroundStyle(Color.rrAccent)

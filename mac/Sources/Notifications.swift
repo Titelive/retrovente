@@ -57,7 +57,7 @@ struct ListeNotifs: View {
                 Text("Notifications").font(.headline)
                 Spacer()
                 if !appli.notifications.isEmpty {
-                    Button("Tout effacer") { appli.notifications = []; appli.garderNotifs() }.buttonStyle(.link).font(.callout)
+                    Button("Tout effacer") { appli.notifications = []; appli.garderNotifs() }.auClavier().buttonStyle(.link).font(.callout)
                 }
             }.padding(.horizontal, 16).padding(.vertical, 12)
             TraitFin()
@@ -72,7 +72,7 @@ struct ListeNotifs: View {
                 ScrollView {
                     VStack(spacing: 0) {
                         ForEach(appli.notifications) { n in
-                            Button { ouvrir(n) } label: { ligne(n) }.buttonStyle(.plain)
+                            Button { ouvrir(n) } label: { ligne(n) }.auClavier().buttonStyle(.plain)
                             TraitFin().padding(.leading, 52)
                         }
                     }

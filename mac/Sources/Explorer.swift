@@ -196,7 +196,7 @@ struct AccueilExplorer: View {
                     .background(Teinte.violet.pastel.opacity(0.35), in: RoundedRectangle(cornerRadius: Carte.arrondi, style: .continuous))
                     .overlay(RoundedRectangle(cornerRadius: Carte.arrondi, style: .continuous).strokeBorder(Teinte.violet.vif.opacity(0.45), style: StrokeStyle(lineWidth: 1.2, dash: [5, 4])))
                     .contentShape(RoundedRectangle(cornerRadius: Carte.arrondi))
-                }.buttonStyle(.plain)
+                }.auClavier().buttonStyle(.plain)
             }
         }
     }
@@ -213,7 +213,7 @@ struct TitreRayon: View {
             if !detail.isEmpty { Text(detail).font(.callout).foregroundStyle(Color.rrDoux) }
             Spacer(minLength: 8)
             if let l = lien {
-                Button(action: action) { Text(l).font(.callout.weight(.semibold)).foregroundStyle(Color.rrAccent).contentShape(Rectangle()) }.buttonStyle(.plain)
+                Button(action: action) { Text(l).font(.callout.weight(.semibold)).foregroundStyle(Color.rrAccent).contentShape(Rectangle()) }.auClavier().buttonStyle(.plain)
             }
         }.frame(height: 28)
     }
@@ -351,7 +351,7 @@ struct Heros: View {
             HStack(spacing: ecart) {
                 ForEach(l) { d in
                     diapo(d, g.size.height, largeur).frame(width: largeur, height: g.size.height)
-                        .allowsHitTesting(d.id == l[i].id).accessibilityHidden(d.id != l[i].id)
+                        .disabled(d.id != l[i].id).allowsHitTesting(d.id == l[i].id).accessibilityHidden(d.id != l[i].id)
                 }
             }
             .modifier(Defile(glissement: glissement, base: marge - CGFloat(i) * (largeur + ecart), page: i, sansMouvement: sansMouvement))
@@ -422,7 +422,7 @@ struct Heros: View {
             ForEach(Array(d.boutons.enumerated()), id: \.offset) { n, b in
                 Button(action: b.action) {
                     if noms || n == 0 { Label(b.nom, systemImage: b.symbole) } else { Image(systemName: b.symbole).accessibilityLabel(b.nom) }
-                }.buttonStyle(BoutonHeros(plein: n == 0)).help(b.nom)
+                }.auClavier().buttonStyle(BoutonHeros(plein: n == 0)).help(b.nom)
             }
         }
     }
@@ -463,7 +463,7 @@ struct Heros: View {
             ForEach(Array(l.enumerated()), id: \.element.id) { n, d in
                 Button { courante = d.id } label: {
                     Capsule().fill(Color.white.opacity(n == i ? 1 : 0.5)).frame(width: n == i ? 20 : 7, height: 7).padding(.vertical, 5).contentShape(Rectangle())
-                }.buttonStyle(.plain).accessibilityLabel(d.titre)
+                }.auClavier().buttonStyle(.plain).accessibilityLabel(d.titre)
             }
         }
         .animation(.spring(response: 0.3, dampingFraction: 0.85), value: i)
@@ -472,7 +472,7 @@ struct Heros: View {
         Button(action: action) {
             Image(systemName: symbole).font(.system(size: 13, weight: .bold)).foregroundStyle(Color(nsColor: NSColor(hex: 0x1F1235)))
                 .frame(width: Self.tailleFleche, height: Self.tailleFleche).background(Color.white.opacity(0.92), in: Circle()).contentShape(Circle())
-        }.buttonStyle(.plain).help(aide)
+        }.auClavier().buttonStyle(.plain).help(aide)
     }
 }
 

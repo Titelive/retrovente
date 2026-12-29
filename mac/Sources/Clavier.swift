@@ -10,7 +10,10 @@ final class Clavier {
     private var m: Appli { fenetre.modele }
     private var ecoute: Any?
     /// La touche Tab a servi en dernier : Entrée et Espace appuient sur le bouton entouré, pas sur l'article choisi.
-    private var parTab = false
+    private var parTab: Bool {
+        get { NavigationTab.partage.active }
+        set { if NavigationTab.partage.active != newValue { NavigationTab.partage.active = newValue } }
+    }
     /// Chiffres par leur place sur le clavier : sur un clavier français, ils demandent sinon la touche Majuscule.
     private static let chiffres: [UInt16: String] = [18: "1", 19: "2", 20: "3", 21: "4", 23: "5", 22: "6", 26: "7", 28: "8", 25: "9", 29: "0"]
 
@@ -41,9 +44,14 @@ final class Clavier {
             if fenetre.validateMenuItem(i), let a = i.action { NSApp.sendAction(a, to: i.target, from: i) }
             return true
         }
+        // Premier Tab, feuilles comprises : les boutons deviennent atteignables, puis la touche est rejouée.
+        if e.keyCode == 48, mod.subtracting(.shift).isEmpty, !parTab, fenetre.visible == .appli {
+            parTab = true
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { NSApp.postEvent(e, atStart: false) }
+            return true
+        }
         guard e.window === fenetre.fenetre, fenetre.fenetre.attachedSheet == nil, fenetre.visible == .appli,
               m.etat == .connecte, m.visionneuse == nil else { return false }
-        if e.keyCode == 48, mod.subtracting(.shift).isEmpty { parTab = true; return false }
         if fenetre.fenetre.firstResponder is NSText {
             // Échap dans un champ de la fiche : on quitte le champ, un second Échap quitte la fiche.
             guard e.keyCode == 53, mod.isEmpty, m.selection != nil, m.alertes.isEmpty else { return false }
@@ -106,7 +114,7 @@ final class Clavier {
     /// Actions qui n'ont de sens qu'une fiche ouverte (les autres ouvrent d'abord la fiche de l'article choisi).
     private func ficheSeule(_ c: CommandeClavier) -> Bool {
         switch c {
-        case .voisin, .prixFerme, .prendreCote, .retoucher, .original, .pivoter, .photoEnPremier, .deplacerPhoto, .retirerPhoto: return true
+        case .voisin, .categorie, .etat, .contenu, .formatEbay, .dureeEbay, .prixFerme, .prendreCote, .retoucher, .original, .pivoter, .photoEnPremier, .deplacerPhoto, .retirerPhoto: return true
         default: return false
         }
     }
@@ -138,6 +146,8 @@ final class Clavier {
         case .ouvrir: return !fiche
         case .statut(let s): return fiche || s != a.statut
         case .prixFerme: return !a.vendu
+        case .contenu(let x): return !a.sansRarete && Libelles.contenus(pour: a.plateforme).contains { $0.0 == x }
+        case .formatEbay, .dureeEbay: return a.annonceEbay.isEmpty && !a.vendu
         case .prendreCote: return a.cote?.conseille != nil
         case .deposer: return a.statut == "en_vente" && !m.enAttente(a) && (!a.publiee || a.annonceMorte(m))
         case .mettreAJour: return enLigne
@@ -248,7 +258,7 @@ final class Clavier {
         var l: [EtatPanneau.Action] = []
         func ajouter(_ s: NSMenu, _ groupe: String, _ avant: String) {
             for i in s.items where !i.isSeparatorItem {
-                if let ss = i.submenu { if i.action == nil || !avant.isEmpty || ss.items.contains(where: { $0.target is Fenetre }) { ajouter(ss, groupe, i.title + " : ") }; continue }
+                if let ss = i.submenu { if i.action == nil || !avant.isEmpty || ss.items.contains(where: { $0.target is Fenetre }) { ajouter(ss, groupe, avant + i.title + " : ") }; continue }
                 guard let a = i.action, a != #selector(Fenetre.toutesLesActions(_:)) else { continue }
                 let possible: Bool
                 if i.target is Fenetre { possible = fenetre.validateMenuItem(i) }
@@ -387,7 +397,7 @@ struct PanneauActions: View {
             .padding(.horizontal, 10).padding(.vertical, 6)
             .background { if choisie { RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color.rrAccentFond) } }
             .contentShape(Rectangle())
-        }.buttonStyle(.plain).opacity(a.possible ? 1 : 0.5)
+        }.auClavier().buttonStyle(.plain).opacity(a.possible ? 1 : 0.5)
     }
 }
 

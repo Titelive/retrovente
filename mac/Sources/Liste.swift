@@ -823,7 +823,7 @@ struct Sites: View {
                         .padding(.horizontal, 7).padding(.vertical, 4)
                         .background(.white, in: RoundedRectangle(cornerRadius: 6))
                         .overlay(RoundedRectangle(cornerRadius: 6).stroke(Plateforme.lbc.couleur, lineWidth: 1.5))
-                }.buttonStyle(.plain).help("Annonce désactivée sur Le Bon Coin : ouvre la fiche pour la redéposer")
+                }.auClavier().buttonStyle(.plain).help("Annonce désactivée sur Le Bon Coin : ouvre la fiche pour la redéposer")
             } else if !article.annonce.isEmpty {
                 pastille(.lbc) { appli.fenetre?.voirAnnonce(article) }.help("Voir l'annonce sur Le Bon Coin")
             }
@@ -833,7 +833,7 @@ struct Sites: View {
         }
     }
     private func pastille(_ p: Plateforme, _ action: @escaping () -> Void) -> some View {
-        Button(action: action) { PastillePlateforme(p: p, contour: true) }.buttonStyle(.plain)
+        Button(action: action) { PastillePlateforme(p: p, contour: true) }.auClavier().buttonStyle(.plain)
     }
 }
 
@@ -880,7 +880,7 @@ struct BoutonStatut: View {
             .foregroundStyle(c.texte).padding(.horizontal, 9).padding(.vertical, 5)
             .background(c.fond, in: Capsule()).overlay(Capsule().stroke(c.texte.opacity(0.25), lineWidth: 1))
         }
-        .buttonStyle(.plain).help(attente ? "Déposée : Le Bon Coin ne l'a pas encore validée, elle n'est pas encore en ligne"
+        .auClavier().buttonStyle(.plain).help(attente ? "Déposée : Le Bon Coin ne l'a pas encore validée, elle n'est pas encore en ligne"
                        : brouillon ? "Pas encore publié : dépose-le sur Le Bon Coin pour le mettre en vente" : "Changer le statut")
         .popover(isPresented: $ouvert, arrowEdge: .bottom) {
             VStack(alignment: .leading, spacing: 2) {
@@ -898,7 +898,7 @@ struct BoutonStatut: View {
                             Spacer(minLength: 10)
                             if s == article.statut { Image(systemName: "checkmark").font(.callout.weight(.bold)).foregroundStyle(Color.rrAccent) }
                         }.padding(.horizontal, 8).padding(.vertical, 5).contentShape(Rectangle())
-                    }.buttonStyle(.plain)
+                    }.auClavier().buttonStyle(.plain)
                 }
             }.padding(10).frame(width: 330)
         }

@@ -462,6 +462,7 @@ enum CommandeClavier: Equatable {
     case rubrique(String?), tri(String), groupe(String), affichage(String), triSuivant, groupeSuivant, affichageSuivant, composerLot, ideesIA
     // Article ouvert, ou choisi avec les flèches dans la liste
     case ouvrir, statut(String), ecrire(Champ), prixFerme, voisin(Int), onglet(Int), rediger, coter, prendreCote, supprimer
+    case categorie(String), etat(String), contenu(String), formatEbay(String), dureeEbay(Int)
     case deposer, mettreAJour, voirLbc, relierLbc, oublierLbc, retirerLbc, vendreEbay, voirEbay, relierEbay
     // Photos
     case agrandir, photosApp, photosFichier, retoucher, retoucherTout, pivoter, original, exporter, photoEnPremier, deplacerPhoto(Int), retirerPhoto

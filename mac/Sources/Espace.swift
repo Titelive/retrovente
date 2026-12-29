@@ -200,7 +200,7 @@ struct Trophees: View {
             .background(Capsule().fill(choisie ? Teinte.violet.vif : Color.rrCarte))
             .overlay(Capsule().strokeBorder(choisie ? Color.clear : Color.rrTrait, lineWidth: 1))
             .contentShape(Capsule())
-        }.buttonStyle(.plain).accessibilityAddTraits(choisie ? .isSelected : [])
+        }.auClavier().buttonStyle(.plain).accessibilityAddTraits(choisie ? .isSelected : [])
     }
 }
 
@@ -411,7 +411,7 @@ struct BlocCote: View {
                 if !c.resume.isEmpty { Text(c.resume).font(.callout).foregroundStyle(Color.rrDoux).lineLimit(compact ? 3 : nil).help(c.resume) }
                 ForEach(compact ? Array(c.releves.prefix(3)) : c.releves, id: \.self) { r in releve(r) }
                 if compact, c.releves.count > 3 {
-                    Button("Tous les relevés (\(c.releves.count))") { tousReleves = true }.buttonStyle(.link).font(.caption.weight(.semibold))
+                    Button("Tous les relevés (\(c.releves.count))") { tousReleves = true }.auClavier().buttonStyle(.link).font(.caption.weight(.semibold))
                         .popover(isPresented: $tousReleves, arrowEdge: .bottom) {
                             ScrollView { VStack(alignment: .leading, spacing: 6) { ForEach(c.releves, id: \.self) { r in releve(r) } }.padding(16) }
                                 .frame(width: 520).frame(maxHeight: 420)
@@ -439,7 +439,7 @@ struct BlocCote: View {
                 Spacer()
                 Text(Libelles.prix(r.prix)).font(.caption.weight(.semibold).monospacedDigit())
             }
-        }.buttonStyle(.plain)
+        }.auClavier().buttonStyle(.plain)
     }
     private func bouton(_ t: String) -> some View {
         Button {
@@ -498,7 +498,7 @@ struct MonCompte: View {
                                     Avatar(profil: appli.profil, taille: 64)
                                     VStack(alignment: .leading, spacing: 6) {
                                         Button("Changer la photo…") { choisirAvatar() }.boutonVerre()
-                                        if !appli.profil.avatar.isEmpty { Button("Retirer") { Task { _ = await appli.modifierProfil(["avatar": ""]) } }.buttonStyle(.link) }
+                                        if !appli.profil.avatar.isEmpty { Button("Retirer") { Task { _ = await appli.modifierProfil(["avatar": ""]) } }.auClavier().buttonStyle(.link) }
                                     }
                                 }
                                 TextField("Pseudo", text: $pseudo).textFieldStyle(StyleChamp())
@@ -542,7 +542,7 @@ struct MonCompte: View {
                             carte("Adresse e-mail", "envelope") {
                                 if !appli.profil.emailOk {
                                     Text("Adresse **pas encore confirmée**.").font(.callout).foregroundStyle(Color.rrAlerte)
-                                    Button("Renvoyer le lien") { Task { await appli.renvoyerVerification(); info = "Lien de confirmation renvoyé." } }.buttonStyle(.link)
+                                    Button("Renvoyer le lien") { Task { await appli.renvoyerVerification(); info = "Lien de confirmation renvoyé." } }.auClavier().buttonStyle(.link)
                                 }
                                 if !appli.profil.emailEnAttente.isEmpty { Text("**En attente de confirmation** : \(appli.profil.emailEnAttente)").font(.callout).foregroundStyle(Color.rrDoux) }
                                 TextField("Nouvelle adresse", text: $email).textFieldStyle(StyleChamp())
@@ -646,7 +646,7 @@ struct ProfilVendeur: View {
                                     .padding(.horizontal, 12).padding(.vertical, 7)
                                     .foregroundStyle(pris ? Color.white : Color.primary)
                                     .background(Capsule().fill(pris ? Color.rrAccent : Color.rrTrait))
-                            }.buttonStyle(.plain)
+                            }.auClavier().buttonStyle(.plain)
                         }
                     }
                 }

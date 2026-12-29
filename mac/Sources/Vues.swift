@@ -101,8 +101,8 @@ struct TraitFin: View {
 struct BoutonPrincipalMac: ViewModifier {
     @Environment(\.isEnabled) private var actif
     @ViewBuilder func body(content: Content) -> some View {
-        if actif { content.buttonStyle(.glassProminent).buttonBorderShape(.capsule).tint(.rrAccentFond) }
-        else { content.buttonStyle(BoutonDiscret()) }
+        if actif { content.auClavier().buttonStyle(.glassProminent).buttonBorderShape(.capsule).tint(.rrAccentFond) }
+        else { content.auClavier().buttonStyle(BoutonDiscret()) }
     }
 }
 #endif
@@ -119,18 +119,27 @@ extension View {
         self.background(.regularMaterial, in: forme)
         #endif
     }
+    /// À mettre juste avant le style d'un bouton : Tab s'y arrête (contour visible), Espace ou Entrée appuie dessus.
+    /// macOS 14 et plus ; SwiftUI ne regarde que le réglage « Navigation au clavier » de macOS, pas celui de l'app.
+    @ViewBuilder func auClavier() -> some View {
+        #if os(macOS)
+        if #available(macOS 14.0, *) { self.buttonStyle(StyleAuClavier()) } else { self }
+        #else
+        self
+        #endif
+    }
     @ViewBuilder func boutonVerre(principal: Bool = false) -> some View {
         #if os(iOS)
-        if principal { self.buttonStyle(BoutonPrincipalIOS()) } else { self.buttonStyle(BoutonDiscret()) }
+        if principal { self.auClavier().buttonStyle(BoutonPrincipalIOS()) } else { self.auClavier().buttonStyle(BoutonDiscret()) }
         #elseif compiler(>=6.2)
         if #available(macOS 26.0, *) {
             // Boutons ronds uniquement (pilule), comme sur le site.
-            if principal { self.modifier(BoutonPrincipalMac()) } else { self.buttonStyle(BoutonDiscret()) }
+            if principal { self.modifier(BoutonPrincipalMac()) } else { self.auClavier().buttonStyle(BoutonDiscret()) }
         } else {
-            if principal { self.buttonStyle(.borderedProminent).pilule().tint(.rrAccent) } else { self.buttonStyle(BoutonDiscret()) }
+            if principal { self.auClavier().buttonStyle(.borderedProminent).pilule().tint(.rrAccent) } else { self.auClavier().buttonStyle(BoutonDiscret()) }
         }
         #else
-        if principal { self.buttonStyle(.borderedProminent).pilule().tint(.rrAccent) } else { self.buttonStyle(BoutonDiscret()) }
+        if principal { self.auClavier().buttonStyle(.borderedProminent).pilule().tint(.rrAccent) } else { self.auClavier().buttonStyle(BoutonDiscret()) }
         #endif
     }
     /// Forme pilule des boutons du système (macOS 14 et plus ; avant, la forme par défaut).
@@ -138,6 +147,32 @@ extension View {
         if #available(macOS 14.0, *) { self.buttonBorderShape(.capsule) } else { self }
     }
 }
+
+#if os(macOS)
+/// Vrai dès que la touche Tab sert, faux au premier clic : sans Tab, aucun bouton ne garde le contour ni ne prend Espace.
+@MainActor
+final class NavigationTab: ObservableObject {
+    static let partage = NavigationTab()
+    @Published var active = false
+}
+@available(macOS 14.0, *)
+private struct StyleAuClavier: PrimitiveButtonStyle {
+    func makeBody(configuration: Configuration) -> some View { Bouton(configuration: configuration) }
+    private struct Bouton: View {
+        let configuration: PrimitiveButtonStyleConfiguration
+        @ObservedObject private var tab = NavigationTab.partage
+        @Environment(\.isEnabled) private var actif
+        var body: some View {
+            Button(configuration)   // dessiné par le style posé juste après
+                .focusable(actif && tab.active)
+                .onKeyPress(keys: [.space, .return], phases: .down) { t in
+                    guard t.modifiers.isEmpty else { return .ignored }
+                    configuration.trigger(); return .handled
+                }
+        }
+    }
+}
+#endif
 
 #if compiler(>=6.2)
 @available(macOS 26.0, *)
@@ -271,7 +306,7 @@ struct Connexion: View {
                     Button("Mot de passe oublié ?") { Task { do { try await appli.oubli(email: email); message = "Si un compte existe pour cette adresse, un e-mail vient de partir." } catch { message = (error as? ErreurRR)?.message ?? "" } } }
                         .disabled(email.isEmpty)
                     Button("Créer un compte") { appli.ouvrirSurLeWeb("/app/?inscription") }
-                }.buttonStyle(.link).foregroundStyle(.white.opacity(0.75)).font(.callout)
+                }.auClavier().buttonStyle(.link).foregroundStyle(.white.opacity(0.75)).font(.callout)
             }
             #if os(iOS)
             .frame(maxWidth: 340).padding(26)
@@ -434,7 +469,7 @@ struct Accueil: View {
             }
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .auClavier().buttonStyle(.plain)
         .listRowInsets(EdgeInsets(top: 1, leading: 8, bottom: 1, trailing: 8))
     }
 }
@@ -490,7 +525,7 @@ struct CarteCompte: View {
                 }
             }.padding(12).contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .auClavier().buttonStyle(.plain)
         // La carte du membre garde la couleur de son statut (Découverte, Vendeur, Collectionneur, Pass).
         .background(LinearGradient(colors: [statut.opacity(mode == .dark ? 0.30 : 0.55), statut.opacity(mode == .dark ? 0.12 : 0.22)], startPoint: .topLeading, endPoint: .bottomTrailing), in: RoundedRectangle(cornerRadius: 16))
         .background(Color.rrCarte, in: RoundedRectangle(cornerRadius: 16))
@@ -879,6 +914,11 @@ struct Fiche: View {
             onglet = champ == .prix ? .prix : champ == .annonce ? .annonce : .article
             // Le temps que l'onglet s'affiche (petite fenêtre).
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { champActif = champ }
+        case .categorie(let x): onglet = .article; article.categorie = x
+        case .etat(let x): onglet = .article; article.etat = x
+        case .contenu(let x): onglet = .article; article.contenu = x
+        case .formatEbay(let x): onglet = .vendre; article.formatEbay = x
+        case .dureeEbay(let j): onglet = .vendre; article.dureeEbay = j
         case .prixFerme: if !article.vendu { basculerPrixFerme(!article.prixFerme); appli.message = article.prixFerme ? "Prix ferme : enregistre la fiche pour le garder." : "Prix négociable : enregistre la fiche pour le garder." }
         case .voisin(let d):
             guard !aEnregistrer else { appli.message = "Enregistre d'abord cette fiche (⌘↩), elle a été modifiée."; return }
@@ -990,7 +1030,7 @@ struct Fiche: View {
         return Button { allerPhoto(d) } label: {
             Image(systemName: symbole).font(.system(size: 15, weight: .bold)).foregroundStyle(.white)
                 .frame(width: 34, height: 34).background(.black.opacity(0.45), in: Circle()).contentShape(Circle())
-        }.buttonStyle(.plain).opacity(possible ? 1 : 0.3).disabled(!possible).help(aide)
+        }.auClavier().buttonStyle(.plain).opacity(possible ? 1 : 0.3).disabled(!possible).help(aide)
     }
 
     /// Photos de la fiche, qui acceptent les photos glissées depuis Photos, le Finder ou le web.
@@ -1059,13 +1099,13 @@ struct Fiche: View {
                     }
                     if ajoutEnCours > 0 { ProgressView().controlSize(.small).frame(width: 58, height: 58) }
                     Button { photosOuvert = true } label: { Image(systemName: "photo.on.rectangle.angled").font(.title3).frame(width: 58, height: 58) }
-                        .buttonStyle(.plain).foregroundStyle(Teinte.violet.vif).background(Teinte.violet.pastel, in: RoundedRectangle(cornerRadius: 12)).help("Ajouter des photos depuis l'app Photos")
+                        .auClavier().buttonStyle(.plain).foregroundStyle(Teinte.violet.vif).background(Teinte.violet.pastel, in: RoundedRectangle(cornerRadius: 12)).help("Ajouter des photos depuis l'app Photos")
                     #if os(iOS)
                     Button { cameraOuverte = true } label: { Image(systemName: "camera").font(.title3).frame(width: 58, height: 58) }
-                        .buttonStyle(.plain).foregroundStyle(Teinte.violet.vif).background(Teinte.violet.pastel, in: RoundedRectangle(cornerRadius: 12))
+                        .auClavier().buttonStyle(.plain).foregroundStyle(Teinte.violet.vif).background(Teinte.violet.pastel, in: RoundedRectangle(cornerRadius: 12))
                     #else
                     Button { choisirPhoto() } label: { Image(systemName: "folder").font(.title3).frame(width: 58, height: 58) }
-                        .buttonStyle(.plain).foregroundStyle(Teinte.violet.vif).background(Teinte.violet.pastel, in: RoundedRectangle(cornerRadius: 12)).help("Ajouter des photos depuis un dossier")
+                        .auClavier().buttonStyle(.plain).foregroundStyle(Teinte.violet.vif).background(Teinte.violet.pastel, in: RoundedRectangle(cornerRadius: 12)).help("Ajouter des photos depuis un dossier")
                     #endif
                 }.padding(2)
                 // Vignette lâchée à côté des autres (entre deux, au bout de la bande) : l'ordre déjà pris est gardé.
@@ -1104,7 +1144,7 @@ struct Fiche: View {
             Button(role: .destructive) { confirmer = true } label: {
                 Label("Supprimer l'article", systemImage: "trash").font(.system(size: 13, weight: .semibold, design: .rounded))
                     .foregroundStyle(Color.rrDanger).frame(maxWidth: .infinity).padding(.vertical, 6).contentShape(Rectangle())
-            }.buttonStyle(.plain).padding(.top, 4)
+            }.auClavier().buttonStyle(.plain).padding(.top, 4)
         }
     }
 
@@ -1166,7 +1206,7 @@ struct Fiche: View {
             .background(Color.rrCarte, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Color.rrTrait, lineWidth: 1))
             .contentShape(RoundedRectangle(cornerRadius: 14))
-        }.buttonStyle(.plain).disabled(enCours)
+        }.auClavier().buttonStyle(.plain).disabled(enCours)
     }
     /// Après une retouche : la fiche reprend les photos et la date de modification (le lien des photos en dépend).
     private func rafraichirPhotos(garder p: Photo) {
@@ -1377,7 +1417,7 @@ struct Fiche: View {
             Button { Task { await oublierLien() } } label: { Label("Oublier le lien", systemImage: "link.badge.plus") }
             Button(role: .destructive) { retirer = true } label: { Label("Supprimer du Bon Coin…", systemImage: "trash") }
         } label: { Image(systemName: "ellipsis.circle").font(.system(size: 16, weight: .semibold)) }
-        .menuStyle(.button).menuIndicator(.hidden).buttonStyle(.borderless).foregroundStyle(Color.rrAccent).fixedSize()
+        .menuStyle(.button).menuIndicator(.hidden).auClavier().buttonStyle(.borderless).foregroundStyle(Color.rrAccent).fixedSize()
         .help("Voir, mettre à jour ou supprimer l'annonce Le Bon Coin")
     }
 
@@ -1417,7 +1457,7 @@ struct Fiche: View {
             Divider()
             Button { Task { await lier(.ebay, "") } } label: { Label("Oublier le lien", systemImage: "link.badge.plus") }
         } label: { Image(systemName: "ellipsis.circle").font(.system(size: 16, weight: .semibold)) }
-        .menuStyle(.button).menuIndicator(.hidden).buttonStyle(.borderless).foregroundStyle(Color.rrAccent).fixedSize()
+        .menuStyle(.button).menuIndicator(.hidden).auClavier().buttonStyle(.borderless).foregroundStyle(Color.rrAccent).fixedSize()
         .help("Voir l'annonce eBay ou oublier son lien")
     }
     /// Achat immédiat (au prix demandé) ou enchère (prix de départ, durée, achat immédiat facultatif).
@@ -1452,7 +1492,7 @@ struct Fiche: View {
     /// « Déjà en ligne ? » : coller le lien d'une annonce publiée hors de l'app pour la relier à la fiche.
     private func boutonLier(_ p: Plateforme) -> some View {
         Button { lienSaisi = ""; aLier = p } label: { Label("Déjà en ligne ?", systemImage: "link").font(.caption.weight(.semibold)) }
-            .buttonStyle(.borderless).foregroundStyle(p.couleur)
+            .auClavier().buttonStyle(.borderless).foregroundStyle(p.couleur)
             .help("Tu l'as déjà publiée sur \(p.nom) ? Colle son lien pour la relier à la fiche")
             .popover(isPresented: Binding(get: { aLier == p }, set: { if !$0 { aLier = nil } }), arrowEdge: .bottom) {
                 VStack(alignment: .leading, spacing: 10) {
@@ -1514,7 +1554,7 @@ struct Fiche: View {
                     Button { Task { await rediger(forcer: true) } } label: {
                         Label(article.texteAnnonce.isEmpty ? "Rédiger avec l'IA" : "Réécrire avec l'IA", systemImage: "sparkles")
                     }
-                    .buttonStyle(.borderedProminent).pilule().tint(.rrAccent).foregroundStyle(.white)
+                    .auClavier().buttonStyle(.borderedProminent).pilule().tint(.rrAccent).foregroundStyle(.white)
                     .disabled(redaction || article.estLot).help("Titre et texte de l'annonce rédigés par l'IA RetroRevente, qui regarde chaque photo")
             }) {
                 HStack(spacing: 8) {
@@ -1651,7 +1691,7 @@ struct Nouveau: View {
                 }
                 if !message.isEmpty { Text(message).foregroundStyle(Color.rrAccent).multilineTextAlignment(.center) }
                 HStack {
-                    Button("Remplir à la main") { etape = 2 }.buttonStyle(.link).keyboardShortcut("e").help("Sans photo (⌘E)")
+                    Button("Remplir à la main") { etape = 2 }.auClavier().buttonStyle(.link).keyboardShortcut("e").help("Sans photo (⌘E)")
                     Spacer()
                 }
             } else {
@@ -1897,7 +1937,7 @@ struct ParcoursStatut: View {
                 .frame(width: taille, height: taille)
                 Text(Libelles.statut(e)).font((petit ? Font.caption2 : Font.caption).weight(actuel ? .heavy : .semibold)).foregroundStyle(actuel ? Color.primary : Color.rrDoux).fixedSize()
             }.contentShape(Rectangle())
-        }.buttonStyle(.plain).help(Libelles.aideStatut(e))
+        }.auClavier().buttonStyle(.plain).help(Libelles.aideStatut(e))
     }
     private func choisir(_ e: String) { withAnimation { statut = e } }
 }
