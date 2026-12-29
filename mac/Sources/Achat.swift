@@ -186,7 +186,8 @@ struct AchatOuPas: View {
                 if let u = lien { Button("Voir l'annonce") { NSWorkspace.shared.open(u) }.boutonVerre() }
             }
             if let b = b { verdict(b); chiffres(b) } else if articles.contains(where: \.copie) { copie }
-            if articles.count > 1 { liste }
+            // Un gros lot défile dans sa liste : les boutons restent à l'écran, même dans une petite fenêtre.
+            if articles.count > 4 { ScrollView { liste.padding(.trailing, 12) }.frame(height: 132) } else if articles.count > 1 { liste }
             let notes = remarques
             if !notes.isEmpty || !alertes.isEmpty {
                 VStack(alignment: .leading, spacing: 6) {
