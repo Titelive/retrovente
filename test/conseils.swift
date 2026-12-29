@@ -54,6 +54,7 @@ verifier("réglages : délai choisi", avec(ReglesBaisse(jours: 30)) { $0.jours =
 verifier("réglages : délai court entre deux baisses", avec(ReglesBaisse(jours: 4)) { $0.jours = 20; $0.joursDepuisPrix = 4 }.first?.genre == .baisser)
 verifier("réglages : montant choisi", avec(ReglesBaisse(pourcent: 10)) { $0.jours = 20 }.first?.prix == 45)
 verifier("réglages : plancher choisi", !avec(ReglesBaisse(plancher: 85)) { $0.jours = 20 }.contains { $0.prix != nil })
+verifier("réglages : la baisse s'arrête au minimum au lieu de disparaître", { let c = avec(ReglesBaisse(jours: 3, pourcent: 20)) { $0.prix = 45; $0.conseille = 49; $0.jours = 39 }.first; return c?.prix == 37 && c?.raison.contains("légère") == false }())
 verifier("arrondis", [47.4, 63, 214].map(ReglesConseils.arrondi) == [47, 65, 210])
 print(rates == 0 ? "Conseils : tout est bon" : "\(rates) règle(s) à revoir")
 exit(rates == 0 ? 0 : 1)
