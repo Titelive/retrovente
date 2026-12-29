@@ -115,7 +115,7 @@ struct TiteliveSignatureCard: View {
         // la carte garde sa taille, rien ne se tasse ni ne se tronque.
         ZStack(alignment: .trailing) {
             Button { openURL(SignatureLinks.site) } label: { identity }
-                .buttonStyle(.plain)
+                .auClavier().buttonStyle(.plain)
                 .padding(.trailing, showsCoffee ? 36 : 0)
                 .opacity(coffeeOpen ? 0.18 : 1)
                 .help(SignatureText.cardHelp)
@@ -241,7 +241,7 @@ struct SignatureCoffeeButton: View {
             .shadow(color: Self.yellow.opacity(hovering ? 0.55 : 0.35), radius: hovering ? 8 : 4, y: 2)
             .contentShape(Capsule())
         }
-        .buttonStyle(.plain)
+        .auClavier().buttonStyle(.plain)
         .fixedSize()
         .onHover { inside in
             withAnimation(reduceMotion ? .easeOut(duration: 0.12) : .spring(response: 0.38, dampingFraction: 0.72)) {

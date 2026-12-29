@@ -118,7 +118,7 @@ struct CartePartieLot: View {
                     Button { withAnimation(.easeOut(duration: 0.15)) { brouillon = demande.texte } } label: {
                         Label(brouillon == demande.texte ? "Réponse placée" : "Préparer la réponse", systemImage: brouillon == demande.texte ? "checkmark" : "text.bubble.fill")
                     }
-                    .buttonStyle(.borderless).foregroundStyle(Color.rrAccent).font(.callout.weight(.bold)).fixedSize()
+                    .auClavier().buttonStyle(.borderless).foregroundStyle(Color.rrAccent).font(.callout.weight(.bold)).fixedSize()
                     .help("Place cette réponse dans le message (rien ne part sans ton clic sur Envoyer)")
                 }
             }

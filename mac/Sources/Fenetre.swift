@@ -34,6 +34,7 @@ final class Fenetre: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDeleg
     /// Suit l'apparence de la fenêtre pour les capsules de verre de la barre du haut.
     private var apparenceBarre: NSKeyValueObservation?
     private lazy var compte = BulleCompte(fenetre: self)
+    private(set) lazy var clavier = Clavier(fenetre: self)   // raccourcis, flèches, panneau des actions (Clavier.swift)
 
     override init() {
         fenetre = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1280, height: 860),
@@ -65,6 +66,7 @@ final class Fenetre: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDeleg
         // Un clic dans la fenêtre, en dehors de la feuille ouverte (nouvel article, dépôt…), la referme,
         // sauf pendant une publication ou un envoi en cours.
         NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] e in
+            self?.clavier.souris()
             guard let self = self, let w = e.window, let feuille = w.attachedSheet else { return e }
             // Feuille posée sur une feuille (aperçu des photos de l'app Photos au-dessus de « Nouvel article ») : on ferme celle du dessus.
             if let dessus = feuille.attachedSheet { Fenetre.fermer(dessus, sur: feuille); return nil }
@@ -323,20 +325,55 @@ final class Fenetre: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDeleg
     @objc func allerAppli(_ s: Any?) { aller(.appli) }
     @objc func allerDeposer(_ s: Any?) { aller(.deposer) }
     @objc func allerAnnonces(_ s: Any?) { aller(.annonces) }
-    @objc func precedente(_ s: Any?) { if visible == .lbc { lbc.goBack() } }
+    /// ⌘1 : l'accueil ; depuis Le Bon Coin, retour là où tu en étais dans RetroRevente.
+    @objc func allerAccueil(_ s: Any?) { let web = visible == .lbc; aller(.appli); if !web, modele.etat == .connecte { modele.allerA("@accueil") } }
+    @objc func allerMessages(_ s: Any?) { allerSurLeSite(.messages) }
+    @objc func montrerNotifications(_ s: Any?) { montrerFenetre(); cloche.basculer() }
+    /// Depuis une fiche, ⌘[ ramène à la liste.
+    @objc func precedente(_ s: Any?) { if visible == .lbc { lbc.goBack() } else { modele.selection = nil } }
     @objc func suivante(_ s: Any?) { if visible == .lbc { lbc.goForward() } }
     @objc func rechargerPage(_ s: Any?) { if visible == .lbc { lbc.reload() } else { Task { await modele.toutActualiser() } } }
-    @objc func nouvelArticle(_ s: Any?) { aller(.appli); if modele.etat == .connecte { modele.nouveauOuvert = true } }
+    @objc func nouvelArticle(_ s: Any?) { nouveau("") }
+    @objc func nouvelArticleMain(_ s: Any?) { nouveau("main") }
+    @objc func nouveauFilm(_ s: Any?) { nouveau("film") }
+    @objc func nouvellesCartes(_ s: Any?) { aller(.appli); if modele.etat == .connecte { modele.cartesOuvert = true } }
+    private func nouveau(_ mode: String) { aller(.appli); if modele.etat == .connecte { modele.nouveauMode = mode; modele.nouveauOuvert = true } }
+    @objc func commander(_ s: Any?) { if let c = (s as? NSMenuItem)?.representedObject as? CommandeClavier { clavier.executer(c) } }
+    @objc func toutesLesActions(_ s: Any?) { clavier.basculerPanneau() }
     @objc func basculerBarre(_ s: Any?) { aller(.appli); modele.barreCachee.toggle() }
     /// ⌘↩ : enregistre la fiche ouverte, depuis n'importe quel champ (comme le bouton « Enregistrer »).
-    @objc func enregistrerFiche(_ s: Any?) { if ficheAuPremierPlan { modele.enregistrerFiche += 1 } }
+    /// Pendant la composition d'un lot, il le crée.
+    @objc func enregistrerFiche(_ s: Any?) {
+        if ficheAuPremierPlan { modele.enregistrerFiche += 1 }
+        else if lotPret, let ids = modele.choix { Task { await modele.creerLot(ids, theme: modele.choixTheme) } }
+    }
+    private var lotPret: Bool { visible == .appli && fenetre.attachedSheet == nil && (modele.choix?.count ?? 0) >= 2 }
     private var ficheAuPremierPlan: Bool {
         visible == .appli && modele.etat == .connecte && modele.selection != nil
             && fenetre.attachedSheet == nil && fenetre.isKeyWindow
     }
     @objc func validateMenuItem(_ i: NSMenuItem) -> Bool {
-        if i.action == #selector(enregistrerFiche(_:)) { return ficheAuPremierPlan }
-        return true
+        let connecte = modele.etat == .connecte, feuille = fenetre.attachedSheet != nil
+        switch i.action {
+        case #selector(enregistrerFiche(_:)):
+            i.title = modele.choix != nil ? "Créer le lot" : "Enregistrer la fiche"
+            return ficheAuPremierPlan || lotPret
+        case #selector(commander(_:)):
+            guard let c = i.representedObject as? CommandeClavier else { return false }
+            i.state = clavier.coche(c) ? .on : .off
+            return !feuille && clavier.possible(c)
+        case #selector(precedente(_:)):
+            i.title = visible == .lbc ? "Page précédente" : "Retour à la liste"
+            return visible == .lbc ? lbc.canGoBack : modele.selection != nil && !feuille
+        case #selector(suivante(_:)): return visible == .lbc && lbc.canGoForward
+        case #selector(rechargerPage(_:)): i.title = visible == .lbc ? "Recharger la page" : "Tout actualiser"; return visible == .lbc || connecte
+        case #selector(tailleReelle(_:)), #selector(agrandir(_:)), #selector(reduire(_:)): return visible == .lbc
+        case #selector(nouvelArticle(_:)), #selector(nouvelArticleMain(_:)), #selector(nouveauFilm(_:)), #selector(nouvellesCartes(_:)),
+             #selector(allerDeposer(_:)), #selector(chercherArticle(_:)), #selector(afficherCompte(_:)), #selector(allerAccueil(_:)),
+             #selector(allerMessages(_:)), #selector(allerAnnonces(_:)), #selector(toutesLesActions(_:)), #selector(ouvrirRecherche(_:)):
+            return connecte && !feuille
+        default: return true
+        }
     }
     @objc func chercherArticle(_ s: Any?) { aller(.appli); champRecherche?.saisir() }
     @objc func siteWeb(_ s: Any?) { modele.ouvrirSurLeWeb() }
@@ -448,7 +485,7 @@ final class Fenetre: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDeleg
         // « Mes annonces » n'a plus d'onglet : RetroRevente montre déjà les annonces en ligne, leurs vues, favoris et statuts.
         // La page Le Bon Coin reste accessible depuis une fiche (« Retrouver dans Mes annonces ») quand une annonce a disparu.
         // « Déposer » non plus : le dépôt part de l'article (bouton « Déposer sur Le Bon Coin » de la fiche, menu de la liste).
-        // Le choix de l'article reste au menu Aller › Déposer une annonce (⌘2).
+        // Le choix de l'article reste au menu Fichier › Déposer une annonce (⌘D).
         let boutons = Rubrique.allCases.filter { $0 != .annonces && $0 != .deposer && $0 != .messages }.map { r -> Bouton in
             let b = Bouton(symbole: r.symbole, titre: r.titre, aide: r.aide + " (⌘\(r.rawValue + 1))") { [weak self] in self?.aller(r) }
             onglets[r] = b; return b

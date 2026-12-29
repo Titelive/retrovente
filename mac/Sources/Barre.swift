@@ -271,6 +271,16 @@ final class ChampRecherche: NSView, NSTextFieldDelegate {
         if s == #selector(NSResponder.cancelOperation(_:)) {
             champ.stringValue = ""; modele.recherche = ""; window?.makeFirstResponder(nil); return true
         }
+        // ↓ : dans les résultats, avec les flèches ; Entrée : ouvre le premier.
+        let premier = modele.rangees.first?.first
+        if s == #selector(NSResponder.moveDown(_:)), modele.selection == nil, let a = premier {
+            window?.makeFirstResponder(nil); modele.curseur = a; return true
+        }
+        if s == #selector(NSResponder.insertNewline(_:)), !modele.recherche.isEmpty, modele.selection == nil, let a = premier {
+            window?.makeFirstResponder(nil)
+            if modele.choix == nil { modele.selection = a } else { modele.curseur = a }
+            return true
+        }
         return false
     }
 }

@@ -57,7 +57,7 @@ struct ListeNotifs: View {
                 Text("Notifications").font(.headline)
                 Spacer()
                 if !appli.notifications.isEmpty {
-                    Button("Tout effacer") { appli.notifications = []; appli.garderNotifs() }.buttonStyle(.link).font(.callout)
+                    Button("Tout effacer") { appli.notifications = []; appli.garderNotifs() }.auClavier().buttonStyle(.link).font(.callout)
                 }
             }.padding(.horizontal, 16).padding(.vertical, 12)
             TraitFin()
@@ -72,7 +72,7 @@ struct ListeNotifs: View {
                 ScrollView {
                     VStack(spacing: 0) {
                         ForEach(appli.notifications) { n in
-                            Button { ouvrir(n) } label: { ligne(n) }.buttonStyle(.plain)
+                            Button { ouvrir(n) } label: { ligne(n) }.auClavier().buttonStyle(.plain)
                             TraitFin().padding(.leading, 52)
                         }
                     }
@@ -111,14 +111,14 @@ final class Cloche: NSObject {
     init(fenetre: Fenetre) {
         self.fenetre = fenetre
         var ouvrir: (() -> Void)?
-        bouton = Bouton(symbole: "bell", titre: nil, aide: "Notifications") { ouvrir?() }
+        bouton = Bouton(symbole: "bell", titre: nil, aide: "Notifications (⇧⌘I)") { ouvrir?() }
         super.init()
         ouvrir = { [weak self] in self?.basculer() }
         bulle.behavior = .transient; bulle.animates = true
         suivi = fenetre.modele.$notifications.receive(on: RunLoop.main).sink { [weak self] l in
             let n = l.filter { !$0.lue }.count
             self?.bouton.pastille = n
-            self?.bouton.toolTip = n > 0 ? "Notifications (\(n) nouvelle\(n > 1 ? "s" : ""))" : "Notifications"
+            self?.bouton.toolTip = n > 0 ? "Notifications (\(n) nouvelle\(n > 1 ? "s" : ""))" : "Notifications (⇧⌘I)"
         }
     }
     func basculer() {

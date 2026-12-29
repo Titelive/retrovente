@@ -83,6 +83,10 @@ struct FeuilleDepot: View {
 struct ChoixDepot: View {
     @ObservedObject var appli: Appli
     @State private var recherche = ""
+    private func choisir(_ a: Article) {
+        appli.choixDepot = false
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { appli.deposer(a) }
+    }
     var body: some View {
         let l = appli.articles.filter { $0.statut == "en_vente" && $0.annonce.isEmpty && !(appli.lotDe($0)?.vendu ?? false) }
             .filter { recherche.isEmpty || ($0.titre + " " + $0.plateforme).localizedCaseInsensitiveContains(recherche) }
@@ -96,6 +100,7 @@ struct ChoixDepot: View {
             HStack(spacing: 6) {
                 Image(systemName: "magnifyingglass").foregroundStyle(Color.rrDoux)
                 TextField("Chercher un article", text: $recherche).textFieldStyle(.plain)
+                    .onSubmit { if !recherche.isEmpty, let a = l.first { choisir(a) } }   // Entrée : le premier trouvé
             }.padding(.horizontal, 10).padding(.vertical, 7).verre(Capsule())
             if l.isEmpty {
                 Text(recherche.isEmpty ? LocalizedStringKey("Tous tes articles en vente sont **déjà sur Le Bon Coin**.") : "Aucun article ne correspond.")
@@ -104,7 +109,7 @@ struct ChoixDepot: View {
                 ScrollView {
                     LazyVStack(spacing: 6) {
                         ForEach(l) { a in
-                            Button { appli.choixDepot = false; DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { appli.deposer(a) } } label: {
+                            Button { choisir(a) } label: {
                                 HStack(spacing: 12) {
                                     Vignette(article: a, taille: .mini).frame(width: 46, height: 46).clipShape(RoundedRectangle(cornerRadius: 10))
                                     VStack(alignment: .leading, spacing: 2) {
@@ -117,13 +122,13 @@ struct ChoixDepot: View {
                                 }
                                 .padding(8).contentShape(Rectangle())
                                 .background(Color.rrAccent.opacity(0.07), in: RoundedRectangle(cornerRadius: 12))
-                            }.buttonStyle(.plain)
+                            }.auClavier().buttonStyle(.plain)
                         }
                     }
                 }.frame(maxHeight: 380)
             }
             HStack {
-                Button("Ouvrir le dépôt Le Bon Coin") { appli.choixDepot = false; appli.fenetre?.allerSurLeSite(.deposer) }.buttonStyle(.link)
+                Button("Ouvrir le dépôt Le Bon Coin") { appli.choixDepot = false; appli.fenetre?.allerSurLeSite(.deposer) }.auClavier().buttonStyle(.link)
                     .help("Pour déposer à la main un objet qui n'a pas de fiche")
                 Spacer()
                 Button("Fermer") { appli.choixDepot = false }.keyboardShortcut(.cancelAction).boutonVerre()

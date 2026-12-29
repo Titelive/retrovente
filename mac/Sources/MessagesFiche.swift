@@ -120,13 +120,13 @@ private struct CarteAlerte: View {
                         .padding(.horizontal, 18).padding(.vertical, 10)
                         .background(Capsule().fill(Color.white)).shadow(color: .black.opacity(0.15), radius: 4, y: 2)
                 }
-                .buttonStyle(.plain).keyboardShortcut(.return, modifiers: [.command, .option])
+                .auClavier().buttonStyle(.plain).keyboardShortcut(.return, modifiers: [.command, .option])
                 .help("Ouvre la fiche de l'article sur cette conversation (⌥⌘↩)")
                 Button { appli.oublierAlerte(alerte.cle) } label: {
                     Text(autres > 0 ? "Suivante (\(autres))" : "Plus tard").font(.callout.weight(.bold)).foregroundStyle(Color.white).underline()
                         .padding(.horizontal, 10).padding(.vertical, 5).contentShape(Rectangle())
                 }
-                .buttonStyle(.plain).help(autres > 0 ? "Voir l'alerte suivante" : "Fermer : le message reste dans la fiche et dans la cloche")
+                .auClavier().buttonStyle(.plain).help(autres > 0 ? "Voir l'alerte suivante" : "Fermer : le message reste dans la fiche et dans la cloche")
             }
             #if os(iOS)
             .fixedSize()   // iPhone : le bouton garde sa largeur, c'est le texte de gauche qui se raccourcit
@@ -135,7 +135,7 @@ private struct CarteAlerte: View {
                 Image(systemName: "xmark").font(.system(size: 13, weight: .heavy)).foregroundStyle(Color.white)
                     .frame(width: 32, height: 32).background(Circle().fill(Color.white.opacity(0.22))).contentShape(Circle())
             }
-            .buttonStyle(.plain).keyboardShortcut(.cancelAction).accessibilityLabel("Fermer")
+            .auClavier().buttonStyle(.plain).keyboardShortcut(.cancelAction).accessibilityLabel("Fermer")
             .help(autres > 0 ? "Fermer toutes les alertes (Échap) : les messages restent dans les fiches" : "Fermer (Échap) : le message reste dans la fiche")
         }
         #if os(iOS)
@@ -200,6 +200,8 @@ struct MessagesFiche: View {
     @State private var consigne = ""
     @State private var aSupprimer: ConversationLbc? = nil
     @State private var aBloquer: ConversationLbc? = nil
+    @FocusState private var champ: Champ?
+    private enum Champ { case message, consigne }
     @State private var autoFait = false   // la conversation la plus récente s'ouvre seule, une fois par fiche
     @Environment(\.accessibilityReduceMotion) private var sansMouvement
 
@@ -220,6 +222,7 @@ struct MessagesFiche: View {
         .frame(minWidth: pleineLargeur ? 0 : 360, idealWidth: 460, maxWidth: pleineLargeur ? .infinity : 520, alignment: .top)
         #endif
         .onAppear { ouvrirDemandee() }
+        .onReceive(appli.commandesMessages) { executer($0) }
         .onChange(of: appli.conversationAOuvrir) { _ in ouvrirDemandee() }
         .onChange(of: m.rattachees) { _ in ouvrirDemandee() }
         // Fiche fermée : sa conversation aussi (plus de relecture du fil ni de réponses de l'IA en fond).
@@ -249,6 +252,28 @@ struct MessagesFiche: View {
     private func ouvrir(_ c: ConversationLbc) {
         appli.oublierAlerte(c.cle)
         Task { await m.ouvrir(c) }
+    }
+
+    /// Les actions au clavier (menu Messages).
+    private func executer(_ c: CommandeClavier) {
+        if case .conversation(let d) = c {
+            guard !liste.isEmpty else { return }
+            let i = liste.firstIndex { $0.cle == m.ouverte }
+            ouvrir(liste[i.map { ($0 + d + liste.count) % liste.count } ?? 0]); return
+        }
+        guard let o = ouverte else { return }
+        switch c {
+        case .proposition(let n): if m.reponses.indices.contains(n - 1) { m.brouillon = m.reponses[n - 1].texte; champ = .message }
+        case .autresIdees: if !m.iaCharge { Task { await m.proposer() } }
+        case .consigne: champ = .consigne
+        case .ecrireMessage: champ = .message
+        case .envoyer: if peutEnvoyer { Task { await m.envoyer() } }
+        case .fermerConversation: m.fermerConversation()
+        case .masquer: m.masquer(o)
+        case .bloquer: aBloquer = o
+        case .supprimerConversation: aSupprimer = o
+        default: break
+        }
     }
 
     // MARK: En-tête et liste
@@ -383,7 +408,7 @@ struct MessagesFiche: View {
             .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(active ? Color.rrAccent.opacity(0.7) : Color.rrTrait, lineWidth: active ? 1.5 : 1))
             .opacity(m.suppression == c.cle ? 0.4 : 1)
         }
-        .buttonStyle(.plain)
+        .auClavier().buttonStyle(.plain)
         .help(active ? "Replier la conversation" : "Ouvrir la conversation")
         .contextMenu {
             Button("Masquer cette conversation") { m.masquer(c) }
@@ -469,7 +494,7 @@ struct MessagesFiche: View {
             } label: { Image(systemName: "ellipsis.circle").font(.title3) }
             .menuStyle(.borderlessButton).fixedSize()
             Button { m.fermerConversation() } label: { Image(systemName: "xmark.circle.fill").font(.title3).foregroundStyle(Color.rrDoux) }
-                .buttonStyle(.plain).help("Replier la conversation")
+                .auClavier().buttonStyle(.plain).help("Replier la conversation")
         }
         .padding(.horizontal, 14).padding(.vertical, 10)
         .background(Color.rrCarte)
@@ -568,7 +593,7 @@ struct MessagesFiche: View {
                 .background(RoundedRectangle(cornerRadius: forme, style: .continuous).fill(choisie ? AnyShapeStyle(Color.rrAccent) : AnyShapeStyle(Color.rrCarte)))
                 .overlay(RoundedRectangle(cornerRadius: forme, style: .continuous).strokeBorder(choisie ? Color.clear : Color.rrTrait))
                 .contentShape(RoundedRectangle(cornerRadius: forme, style: .continuous))
-        }.buttonStyle(.plain)
+        }.auClavier().buttonStyle(.plain)
     }
 
     /// Mac : une ligne par réponse, toutes visibles sans faire glisser ; un clic la met en entier dans le message.
@@ -629,7 +654,7 @@ struct MessagesFiche: View {
                 if m.iaCharge { ProgressView().controlSize(.small) }
                 Spacer()
                 Button { Task { await m.proposer() } } label: { Label("Autres idées", systemImage: "arrow.triangle.2.circlepath") }
-                    .buttonStyle(.borderless).foregroundStyle(Color.rrAccent).disabled(m.iaCharge)
+                    .auClavier().buttonStyle(.borderless).foregroundStyle(Color.rrAccent).disabled(m.iaCharge)
             }
             if !m.iaErreur.isEmpty { Text(m.iaErreur).font(.callout).foregroundStyle(Color.rrAlerte) }
             else if m.fil.dernierMoi && m.reponses.isEmpty && !m.iaCharge { Text("Tu as **répondu en dernier** : je te proposerai une réponse **dès que l'acheteur écrit**.").font(.callout).foregroundStyle(Color.rrDoux) }
@@ -637,13 +662,13 @@ struct MessagesFiche: View {
             if !m.reponses.isEmpty { propositions }
             HStack(spacing: 8) {
                 Image(systemName: "wand.and.stars").foregroundStyle(Color.rrAccent)
-                TextField("Ta consigne : « propose 40 € »", text: $consigne).textFieldStyle(.plain)
+                TextField("Ta consigne : « propose 40 € »", text: $consigne).textFieldStyle(.plain).focused($champ, equals: .consigne)
                     .onSubmit { let c = consigne; consigne = ""; Task { await m.proposer(c) } }
             }
             .padding(.horizontal, 12).padding(.vertical, 8)
             .background(Color.rrAccent.opacity(0.07), in: Capsule())
             HStack(alignment: .bottom, spacing: 10) {
-                TextEditor(text: $m.brouillon).font(.system(size: 13.5)).frame(minHeight: 44, maxHeight: 130).scrollContentBackground(.hidden)
+                TextEditor(text: $m.brouillon).focused($champ, equals: .message).font(.system(size: 13.5)).frame(minHeight: 44, maxHeight: 130).scrollContentBackground(.hidden)
                     .padding(.horizontal, 10).padding(.vertical, 8)
                     .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color.rrCarte))
                     .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(peutEnvoyer ? Color.rrAccent.opacity(0.6) : Color.rrTrait))
@@ -656,7 +681,7 @@ struct MessagesFiche: View {
                     }
                 }
                 // ⌘↩ enregistre déjà la fiche : l'envoi passe par ⇧⌘↩.
-                .buttonStyle(.plain).keyboardShortcut(.return, modifiers: [.command, .shift])
+                .auClavier().buttonStyle(.plain).keyboardShortcut(.return, modifiers: [.command, .shift])
                 .disabled(!peutEnvoyer)
                 .help("Envoie ce message à l'acheteur sur Le Bon Coin (⇧⌘↩)")
                 .scaleEffect(peutEnvoyer ? 1 : 0.92).animation(.spring(response: 0.3, dampingFraction: 0.6), value: peutEnvoyer)

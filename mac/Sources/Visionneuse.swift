@@ -75,7 +75,7 @@ struct Visionneuse: View {
             Image(systemName: symbole).font(.system(size: 20, weight: .semibold)).foregroundStyle(.white)
                 .frame(width: 48, height: 48).background(.white.opacity(0.14), in: Circle())
                 .contentShape(Circle())
-        }.buttonStyle(.plain).help(aide)
+        }.auClavier().buttonStyle(.plain).help(aide)
     }
     private func aller(_ d: Int) {
         let n = i + d
