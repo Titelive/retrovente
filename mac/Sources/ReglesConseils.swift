@@ -20,13 +20,14 @@ struct FaitsArticle {
     var ageCote: Int? = nil    // en jours
     var vues: Int? = nil, favoris: Int? = nil, vuesSemaine: Int? = nil
     var conversations = 0
+    var conversationsRecentes = 0      // quelqu'un écrit en ce moment
     var jours: Int? = nil              // depuis la mise en vente
     var joursDepuisPrix: Int? = nil    // depuis le dernier changement de prix connu
     var photos = 1
     var texteVide = false
 }
 
-enum GenreConseil: String { case envoyer, redeposer, fixerPrix, coter, deposer, photos, monter, baisser, rediger, ebay, lot }
+enum GenreConseil: String { case envoyer, redeposer, fixerPrix, coter, deposer, photos, monter, baisser, rediger, ebay, lot, relancer }
 
 struct RegleConseil: Equatable {
     let genre: GenreConseil
@@ -38,10 +39,25 @@ struct RegleConseil: Equatable {
     var prix: Double? = nil
 }
 
+/// Les baisses conseillées, réglables dans Mon compte > Vendeur. Au bout de `jours` sans partir, on baisse un peu et on ne
+/// monte plus ; même délai entre deux baisses.
+struct ReglesBaisse: Equatable {
+    var jours = 14, pourcent = 5
+    /// Jamais sous cette part de la cote (en %).
+    var plancher = 75
+    static let bornesJours = 3...90, bornesPourcent = 1...30, bornesPlancher = 30...100
+    var part: Double { 1 - Double(pourcent) / 100 }
+}
+
 enum ReglesConseils {
     /// Un prix qui se dit : à l'euro sous 50 €, puis de 5 en 5, de 10 en 10 au-delà de 200 €.
     static func arrondi(_ x: Double) -> Double {
         let pas: Double = x < 50 ? 1 : x < 200 ? 5 : 10
+        return max(1, (x / pas).rounded() * pas)
+    }
+    /// Pour une légère baisse : à l'euro sous 100 € (50 → 48 et non 45), puis de 5 en 5, de 10 en 10 au-delà de 200 €.
+    static func arrondiFin(_ x: Double) -> Double {
+        let pas: Double = x < 100 ? 1 : x < 200 ? 5 : 10
         return max(1, (x / pas).rounded() * pas)
     }
     static func euros(_ x: Double) -> String {
@@ -51,7 +67,7 @@ enum ReglesConseils {
     private static func duree(_ j: Int) -> String { j >= 60 ? "\(j / 30) mois" : pl(j, "jour") }
 
     /// Les conseils d'un article, le plus utile d'abord.
-    static func pour(_ a: FaitsArticle) -> [RegleConseil] {
+    static func pour(_ a: FaitsArticle, _ b: ReglesBaisse = ReglesBaisse()) -> [RegleConseil] {
         if let j = a.aEnvoyerDepuis {
             guard j <= 10 else { return [] }   // plus vieux : sans doute remis en main propre, on n'insiste pas
             return [RegleConseil(genre: .envoyer, force: 92, titre: "Colis à envoyer",
@@ -71,12 +87,13 @@ enum ReglesConseils {
         if a.texteVide { l.append(RegleConseil(genre: .rediger, force: 77, titre: "Fais écrire l'annonce", raison: "Le texte est **vide** : l'IA le rédige d'après tes **photos**.")) }
         if !enLigne, !a.dansUnLotEnLigne { l.append(RegleConseil(genre: .deposer, force: 76, titre: "Prêt à mettre en ligne", raison: "Il est dans ta liste, mais **pas encore sur Le Bon Coin**.")) }
 
-        if let p = prixConseille(a, prix, enLigne) { l.append(p) }
+        if let p = prixConseille(a, prix, enLigne, b) { l.append(p) }
 
-        if enLigne, let j = a.jours, j >= 14, a.conversations == 0, !l.contains(where: { $0.genre == .baisser }) {
+        if enLigne, let j = a.jours, j >= 14, a.conversations == 0 {
+            // Presque pas vue : le titre compte autant que le prix, les deux conseils restent.
             if let v = a.vues, v < 20 {
                 l.append(RegleConseil(genre: .rediger, force: 52, titre: "Refais le titre et l'annonce", raison: "**\(pl(v, "vue")) en \(duree(j))** : un autre titre aide les acheteurs à la trouver."))
-            } else if let s = a.vuesSemaine, s <= 3, j >= 30 {
+            } else if let s = a.vuesSemaine, s <= 3, j >= 30, !l.contains(where: { $0.genre == .baisser }) {
                 l.append(RegleConseil(genre: .rediger, force: 50, titre: "Relance l'annonce", raison: "Seulement **\(pl(s, "vue")) cette semaine** : un nouveau titre peut la faire repartir."))
             }
         }
@@ -98,15 +115,24 @@ enum ReglesConseils {
         return l.enumerated().sorted { $0.element.force != $1.element.force ? $0.element.force > $1.element.force : $0.offset < $1.offset }.map(\.element)
     }
 
+    /// Prix proposé pour supprimer puis remettre en ligne : la cote si l'article est au-dessus, sinon 10 % de moins.
+    /// Pas sous le prix de vente rapide s'il est plus bas que le prix actuel ; toujours au moins 1 € de moins.
+    static func prixRelance(_ prix: Double, conseille: Double?, rapide: Double?) -> Double? {
+        guard prix >= 2 else { return nil }
+        if let c = conseille.map(arrondi), c >= 1, c <= prix * 0.95, c <= prix - 1 { return c }
+        let p = max(arrondi(prix * 0.9), rapide.map(arrondi) ?? 1)
+        return p <= prix - 1 ? p : (prix - 1).rounded(.down)
+    }
+
     /// Monter ou baisser le prix, jamais les deux. Rien si on discute déjà avec un acheteur, ou si le prix vient de changer.
-    private static func prixConseille(_ a: FaitsArticle, _ prix: Double, _ enLigne: Bool) -> RegleConseil? {
-        let recent = (a.joursDepuisPrix ?? 99) < 7
-        guard a.conversations == 0, !recent else { return nil }
+    private static func prixConseille(_ a: FaitsArticle, _ prix: Double, _ enLigne: Bool, _ b: ReglesBaisse) -> RegleConseil? {
+        guard (a.joursDepuisPrix ?? 99) >= min(7, b.jours) else { return nil }
+        if a.conversations > 0 { return baisseLente(a, prix, enLigne, b) }
         // Une cote de plus de 6 mois ne sert plus à fixer un prix.
         let cote = (a.ageCote ?? 0) <= 180 ? a.conseille : nil
         let vues = a.vues ?? 0, favoris = a.favoris ?? 0, j = a.jours ?? 0
 
-        if let c = cote, prix <= c * 0.85, favoris >= 3 || j < 14 {
+        if let c = cote, prix <= c * 0.85, j < b.jours {
             let p = arrondi(c)
             if p > prix {
                 let interet = favoris >= 3 ? "**\(pl(favoris, "favori"))** et une cote" : "Sa cote est"
@@ -114,8 +140,7 @@ enum ReglesConseils {
             }
         }
         guard !a.prixFerme, enLigne else { return nil }
-        // Sous le prix d'achat, on le dit.
-        func perte(_ p: Double) -> String { a.prixAchat.map { $0 > p ? " Tu passerais sous ton **prix d'achat** (\(euros($0)))." : "" } ?? "" }
+        func perte(_ p: Double) -> String { sousAchat(a, p) }
 
         if let c = cote, prix >= c * 1.1, j >= 10 {
             let p = arrondi(c)
@@ -124,13 +149,31 @@ enum ReglesConseils {
                 return RegleConseil(genre: .baisser, force: 72, titre: "Baisse-le à \(euros(p))", raison: "\(vu), et sa cote est à **\(euros(c))**." + perte(p), prix: p)
             }
         }
-        let hesitants = favoris >= 5 && j >= 7, vuSansSuite = vues >= 60 && j >= 14
-        guard hesitants || vuSansSuite else { return nil }
-        // Petite baisse, jamais sous le prix de vente rapide de la cote.
-        let p = max(arrondi(prix * (hesitants ? 0.95 : 0.92)), cote == nil ? 1 : arrondi(a.rapide ?? 1))
+        guard j < b.jours else { return baisseLente(a, prix, enLigne, b) }
+        // Annonce récente, mais des favoris qui hésitent : petite baisse, jamais sous le prix de vente rapide de la cote.
+        guard favoris >= 5, j >= 7 else { return nil }
+        let p = max(arrondiFin(prix * b.part), cote == nil ? 1 : arrondi(a.rapide ?? 1))
         guard p <= prix - 1 else { return nil }
-        let raison = hesitants ? "**\(favoris) personnes** l'ont en favori, mais **aucune n'a écrit** : un petit geste peut les décider."
-            : "**\(vues) vues** en \(duree(j)), **aucun message** : le prix freine peut-être."
-        return RegleConseil(genre: .baisser, force: hesitants ? 68 : 62, titre: "Essaie à \(euros(p))", raison: raison + perte(p), prix: p)
+        return RegleConseil(genre: .baisser, force: 68, titre: "Essaie à \(euros(p))",
+                            raison: "**\(favoris) personnes** l'ont en favori, mais **aucune n'a écrit** : un petit geste peut les décider." + perte(p), prix: p)
+    }
+
+    /// Sous le prix d'achat, on le dit.
+    private static func sousAchat(_ a: FaitsArticle, _ p: Double) -> String {
+        a.prixAchat.map { $0 > p ? " Tu passerais sous ton **prix d'achat** (\(euros($0)))." : "" } ?? ""
+    }
+
+    /// Ça ne part pas : une légère baisse, même si la cote est au-dessus. Les jours comptent depuis la première mise en vente
+    /// (la remise en ligne ne les remet pas à zéro). Rien pendant une discussion, ni trop tôt après un autre prix.
+    private static func baisseLente(_ a: FaitsArticle, _ prix: Double, _ enLigne: Bool, _ b: ReglesBaisse) -> RegleConseil? {
+        guard enLigne, !a.prixFerme, a.conversationsRecentes == 0, let j = a.jours, j >= b.jours, (a.joursDepuisPrix ?? 99) >= b.jours else { return nil }
+        // Le minimum choisi arrête la baisse à son niveau ; déjà dessous, plus rien à conseiller.
+        let plancher = (a.ageCote ?? 0) <= 180 ? ((a.conseille ?? 0) * Double(b.plancher) / 100).rounded(.up) : 0
+        let p = max(min(arrondiFin(prix * b.part), (prix - 1).rounded(.down)), plancher)
+        guard p >= 1, p <= prix - 1 else { return nil }
+        let f = a.favoris ?? 0, v = a.vues ?? 0
+        let vu = f >= 3 ? ", **\(f) favoris**, mais toujours là" : v >= 60 ? ", **\(v) vues**, mais toujours là" : ", toujours là"
+        let raison = "**En vente depuis \(duree(j))**" + vu + " : une **\(p >= prix * 0.9 ? "légère baisse" : "baisse")** peut le faire partir."
+        return RegleConseil(genre: .baisser, force: 66, titre: "Essaie à \(euros(p))", raison: raison + sousAchat(a, p), prix: p)
     }
 }
