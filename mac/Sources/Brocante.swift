@@ -70,6 +70,31 @@ struct StyleChamp: TextFieldStyle {
     }
 }
 
+/// Champ de prix : la valeur est prise à chaque frappe. Celui du système attendait Entrée ou un clic dans un autre champ,
+/// et « Déposer » partait avec l'ancien prix alors que le nouveau était affiché.
+struct ChampNombre: View {
+    @Binding var valeur: Double?
+    var saisie: (Bool) -> Void = { _ in }
+    @State private var texte = ""
+    @FocusState private var actif: Bool
+    static func ecrire(_ v: Double?) -> String { v.map { $0.formatted(.number.precision(.fractionLength(0...2)).locale(Locale(identifier: "fr_FR"))) } ?? "" }
+    /// nil : ce n'est pas un nombre, on garde la valeur d'avant ; .some(nil) : champ vidé.
+    static func lire(_ t: String) -> Double?? {
+        let s = t.filter { !$0.isWhitespace && $0 != "€" }.replacingOccurrences(of: ",", with: ".")
+        if s.isEmpty { return .some(nil) }
+        guard s.allSatisfy({ ($0.isASCII && $0.isNumber) || $0 == "." }), let v = Double(s) else { return nil }
+        return .some((v * 100).rounded() / 100)
+    }
+    var body: some View {
+        TextField("—", text: $texte).focused($actif)
+            .onAppear { texte = ChampNombre.ecrire(valeur) }
+            .onChange(of: texte) { t in if let v = ChampNombre.lire(t), v != valeur { valeur = v } }
+            .onChange(of: valeur) { v in if let lu = ChampNombre.lire(texte), lu == v { return }; texte = ChampNombre.ecrire(v) }
+            .onChange(of: actif) { a in if !a { texte = ChampNombre.ecrire(valeur) }; saisie(a) }
+            .onDisappear { if actif { saisie(false) } }
+    }
+}
+
 // MARK: Sélecteur en pastilles
 
 /// Sélecteur à la place du contrôle segmenté gris : l'option choisie sur une pastille blanche, en orange,

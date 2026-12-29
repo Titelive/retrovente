@@ -159,3 +159,16 @@ test("article retiré : se republie d'un clic, sans que son ancienne annonce le 
   assert.match(vues, /func mettreStatut[\s\S]{0,200}annonceMorte\(appli\) \{ article\.annonce = "" \}/);
   assert.match(liste, /a\.statut == "retire", a\.annonceMorte\(self\) \{ corps\["annonce"\] = "" \}/);
 });
+
+test("publier : toujours avec les valeurs affichées dans la fiche, enregistrées d'abord", () => {
+  const vues = lire("mac/Sources/Vues.swift"), champs = lire("mac/Sources/Brocante.swift");
+  // Un seul dépôt direct de la fiche, après enregistrement ; l'autre part de l'article renvoyé par le serveur.
+  assert.deepEqual(vues.match(/appli\.deposer\([^)]*\)/g).sort(), ["appli.deposer(article)", "appli.deposer(r)"]);
+  assert.match(vues, /func deposerArticle\(\) async \{ if await preparerPublication\(\) \{ appli\.deposer\(article\)/);
+  assert.match(vues, /func preparerPublication[\s\S]{0,250}await enregistrer\(\)\s+return !aEnregistrer/);
+  assert.match(vues, /func mettreSurEbay[\s\S]{0,300}preparerPublication\(\)/);
+  assert.match(vues, /func enregistrer\(\) async \{\s+accorder\(\)/, "le prix cité dans le texte suit avant l'enregistrement");
+  // Le prix est pris à chaque frappe : le champ du système attendait Entrée.
+  assert.doesNotMatch(vues, /TextField\([^\n]*value: b/);
+  assert.match(champs, /onChange\(of: texte\)[^\n]*valeur = v/);
+});
