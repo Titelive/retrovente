@@ -323,11 +323,14 @@ private struct SourcePhoto: NSViewRepresentable {
         private func ouvrir() {
             window?.makeFirstResponder(self)   // c'est la vue active qui dit à macOS qu'elle accepte une image
             let m = NSMenu()
-            let iphone = NSMenuItem(title: "Prendre avec l'iPhone", action: nil, keyEquivalent: ""); iphone.identifier = NSMenuItem.importFromDeviceIdentifier
             m.addItem(ligne("Choisir dans Photos…", #selector(dansPhotos)))
             m.addItem(ligne("Choisir un fichier…", #selector(unFichier)))
-            m.addItem(.separator()); m.addItem(iphone)
-            m.popUp(positioning: nil, at: NSPoint(x: 0, y: isFlipped ? bounds.maxY + 4 : -4), in: self)
+            // Menu contextuel, et non popUp(positioning:) : c'est le seul où macOS ajoute lui-même « iPhone de … : Prendre une
+            // photo » quand un appareil est à portée (et rien sinon). L'événement est fabriqué : même place au clic, au clavier et avec VoiceOver.
+            let sous = convert(NSPoint(x: 0, y: isFlipped ? bounds.maxY + 4 : -4), to: nil)
+            guard let w = window, let e = NSEvent.mouseEvent(with: .rightMouseDown, location: sous, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                                                             windowNumber: w.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1) else { return }
+            NSMenu.popUpContextMenu(m, with: e, for: self)
         }
         private func ligne(_ t: String, _ a: Selector) -> NSMenuItem { let i = NSMenuItem(title: t, action: a, keyEquivalent: ""); i.target = self; return i }
         @objc private func dansPhotos() { photos() }
