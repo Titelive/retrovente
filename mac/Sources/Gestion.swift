@@ -90,6 +90,7 @@ extension Fenetre {
         g.etape = .fait(g.action == .modifier ? "Ton annonce est à jour sur Le Bon Coin." : "L'annonce est retirée du Bon Coin.")
         modele.gestion = g
         if g.action == .supprimer {
+            modele.oublierDepot(a.id)   // retirée : la remettre en ligne (à un autre prix, par exemple) n'est plus un doublon
             var n = a; n.annonce = ""; if n.statut == "en_vente" { n.statut = "retire" }
             Task { _ = await modele.enregistrer(n) }
         }

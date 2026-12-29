@@ -176,3 +176,18 @@ test("publier : toujours avec les valeurs affichées dans la fiche, enregistrée
 test("zones de texte : à la taille de leur contenu", () => {
   for (const f of ["Vues", "MessagesFiche", "Espace", "Liste"]) assert.doesNotMatch(lire(`mac/Sources/${f}.swift`), /TextEditor\(/, `${f} : utiliser ZoneTexte`);
 });
+
+test("dépôt : jamais un autre article, jamais deux fois sans accord", () => {
+  const s = (f) => lire("mac/Sources/" + f), c = s("Coulisses.swift");
+  // Toute la protection est dans l'unique porte d'entrée du dépôt.
+  const entree = c.slice(c.indexOf("func deposerEnCoulisses"), c.indexOf("private func confirmerDoublon"));
+  assert.match(entree, /depotRecent\(a\)[\s\S]*confirmerDoublon/);
+  assert.match(c, /"strict": true/);
+  // Le dépôt est retenu avant le clic, et la page doit être remplie avec l'article de la feuille.
+  const pub = c.slice(c.indexOf("func publierEnCoulisses"), c.indexOf("func verifierCoulisses"));
+  assert.ok(pub.indexOf("noterDepot") > 0 && pub.indexOf("noterDepot") < pub.indexOf("callAsyncJavaScript"));
+  const js = c.slice(c.indexOf("static let jsPublier"), c.indexOf("static let jsPayant"));
+  assert.ok(js.indexOf('return "autre"') > 0 && js.indexOf('return "autre"') < js.indexOf("b.click()"));
+  // Retirer une annonce permet de la remettre en ligne tout de suite.
+  assert.match(s("Gestion.swift"), /g\.action == \.supprimer \{\s*modele\.oublierDepot/);
+});
