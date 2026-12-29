@@ -502,6 +502,7 @@ final class Appli: ObservableObject {
     @Published var notifications: [NotifRR] = Appli.notifsEnregistrees()   // cloche en haut à droite (Notifications.swift)
     @Published var nouveauOuvert = false
     @Published var nouveauMode = ""        // « film » : photo de jaquette ; « main » : fiche vide
+    @Published var achatOuvert = false     // « Je l'achète ou pas ? » (Achat.swift)
     @Published var cartesOuvert = false    // plusieurs cartes Pokémon sur une photo
     /// Nouveaux messages et nouvelles offres : grandes alertes en haut de l'app, jusqu'à ton clic (MessagesFiche.swift).
     @Published var alertes: [AlerteMessage] = []
@@ -554,7 +555,7 @@ final class Appli: ObservableObject {
 
     func demarrer() async {
         // Captures automatiques (GitHub) : données d'exemple, sans réseau.
-        if let d = ProcessInfo.processInfo.environment["RR_DEMO"], ["articles", "fiche", "fichevente", "ficheebay", "nouveau", "compte", "depot", "gestion", "choixdepot", "fichelot", "adresse", "messages", "messageslot", "alerte"].contains(d) {
+        if let d = ProcessInfo.processInfo.environment["RR_DEMO"], ["articles", "fiche", "fichevente", "ficheebay", "nouveau", "compte", "depot", "gestion", "choixdepot", "fichelot", "adresse", "messages", "messageslot", "alerte", "achat"].contains(d) {
             profil = Profil(["email": "demo@retrorevente.fr", "nom": "Titelive", "pseudo": "Titelive", "cree": "2025-06-01T10:00:00Z",
                              "formule": ["nom": "Collectionneur", "id": "collectionneur", "fiscal": true, "abonnement": "collectionneur", "statut": "active"], "quota": ["max": NSNull(), "utilise": 37]])
             var ex: [[String: Any]] = [
@@ -607,6 +608,7 @@ final class Appli: ObservableObject {
             else if d == "fichelot" { selection = "l1"; annoncesMortes = ["l1": articles.first { $0.id == "l1" }?.annonce ?? ""] }
             else { annoncesMortes = [:] }
             if d == "nouveau" { nouveauOuvert = true }
+            if d == "achat" { achatOuvert = true }
             if d == "choixdepot" { choixDepot = true }
             if d == "gestion" { selection = "a1"; gestion = GestionAnnonce(id: "a1", titre: articles.first { $0.id == "a1" }?.titre ?? "", action: .modifier, etape: .pret(bouton: "Valider les modifications")) }
             if d == "messages" || d == "alerte" { selection = "a1"; messagerie.demo(); messagerie.rattacher(self) }

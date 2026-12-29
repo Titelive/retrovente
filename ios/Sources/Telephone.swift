@@ -71,6 +71,7 @@ struct AccueilTelephone: View {
         }
         .sheet(isPresented: $appli.nouveauOuvert) { Nouveau(appli: appli) }
         .sheet(isPresented: $appli.cartesOuvert) { CartesPhoto(appli: appli) }
+        .sheet(isPresented: $appli.achatOuvert) { AchatOuPas(appli: appli).background(Color.rrFond.ignoresSafeArea()) }
         .sheet(item: $appli.depot) { d in FeuilleDepot(appli: appli, depot: d).presentationDetents([.medium, .large]) }
         .sheet(item: $appli.gestion) { g in FeuilleGestion(appli: appli, gestion: g).presentationDetents([.medium, .large]) }
         .sheet(isPresented: $appli.choixDepot) { ChoixDepot(appli: appli) }

@@ -412,6 +412,7 @@ struct Accueil: View {
         .background(FondPage().ignoresSafeArea())
         .sheet(isPresented: $appli.nouveauOuvert) { Nouveau(appli: appli).fondFeuille() }
         .sheet(isPresented: $appli.cartesOuvert) { CartesPhoto(appli: appli).fondFeuille() }
+        .sheet(isPresented: $appli.achatOuvert) { AchatOuPas(appli: appli).fondFeuille() }
         .sheet(item: $appli.depot) { d in FeuilleDepot(appli: appli, depot: d).fondFeuille() }
         .sheet(item: $appli.gestion) { g in FeuilleGestion(appli: appli, gestion: g).fondFeuille() }
         .sheet(isPresented: $appli.choixDepot) { ChoixDepot(appli: appli).fondFeuille() }
