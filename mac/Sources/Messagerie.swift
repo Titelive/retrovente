@@ -37,7 +37,7 @@ struct ConversationLbc: Identifiable, Equatable {
     var horsAnnonce: Bool { lignes.prefix(2).joined(separator: " ").range(of: #"p[èe]re no[ëe]l|chatbot|^discussion avec\b"#, options: [.regularExpression, .caseInsensitive]) != nil }
     /// Aperçu d'un message automatique du Bon Coin (suivi de commande, demande d'avis…), jamais écrit par l'acheteur.
     static func autoLbc(_ s: String) -> Bool {
-        Appli.estEnvoi(s) || s.range(of: #"^(félicitations pour votre (achat|vente)|recommandez-vous ce (vendeur|acheteur)|dites-nous si tout va bien|maintenant que vous avez reçu|votre colis|colis (déposé|livré|en cours)|paiement (reçu|confirmé|sécurisé)|message automatique)"#, options: [.regularExpression, .caseInsensitive]) != nil
+        Appli.estEnvoi(s) || Appli.estSuivi(s) || s.range(of: #"^(félicitations pour votre (achat|vente)|recommandez-vous ce (vendeur|acheteur)|dites-nous si tout va bien|maintenant que vous avez reçu|votre colis|colis (déposé|livré|en cours)|paiement (reçu|confirmé|sécurisé)|message automatique)"#, options: [.regularExpression, .caseInsensitive]) != nil
     }
     /// Aperçu de ton propre message dans la liste (« Vous : Super ! Merci ! »).
     static func deMoi(_ s: String) -> Bool { s.range(of: #"^(vous|moi) ?:"#, options: [.regularExpression, .caseInsensitive]) != nil }
@@ -85,8 +85,13 @@ struct FilLbc: Equatable {
         }
         messages = FilLbc.ranger(bruts)
     }
-    /// Messages montrés dans la fiche : la confirmation d'envoi du Bon Coin n'y est pas (l'étape Envoyé le dit déjà).
-    var affiches: [MessageLbc] { messages.filter { !($0.genre == .auto && Appli.estEnvoi($0.texte)) } }
+    /// Messages montrés dans la fiche : les rappels et la confirmation d'envoi du Bon Coin n'y sont pas (l'étape de la vente le dit déjà).
+    var affiches: [MessageLbc] { messages.filter { !($0.genre == .auto && Appli.estSuivi($0.texte)) } }
+    /// Le fil lu est bien celui de cette conversation (la page a pu en ouvrir une autre entre-temps).
+    static func memeAcheteur(_ f: FilLbc, _ c: ConversationLbc) -> Bool {
+        // Le prénom d'une signature (« Merci, Paul ») peut passer pour le nom : le pseudo en haut de l'encadré fait foi aussi.
+        c.acheteur.isEmpty || f.acheteur.isEmpty || ([f.acheteur] + f.annonce).contains { $0.compare(c.acheteur, options: [.caseInsensitive, .diacriticInsensitive]) == .orderedSame }
+    }
     /// Le dernier message est une carte automatique du Bon Coin qui n'est pas une offre (« Offre reçue » alerte toujours).
     var dernierAutoSansOffre: Bool {
         guard let m = messages.last(where: { $0.genre != .heure }), m.genre == .auto else { return false }
@@ -105,7 +110,8 @@ struct FilLbc: Equatable {
                 if out.last?.genre == .heure { out[out.count - 1].texte = m.texte; continue }
                 m.genre = .heure; out.append(m); continue
             }
-            if m.titreAuto.range(of: MessageLbc.premieresLignesAuto, options: [.regularExpression, .caseInsensitive]) != nil || (m.cote != "moi" && Appli.estEnvoi(m.texte)) { m.genre = .auto }
+            // Le Bon Coin affiche ces messages à droite, comme les tiens : seul leur texte les trahit.
+            if m.titreAuto.range(of: MessageLbc.premieresLignesAuto, options: [.regularExpression, .caseInsensitive]) != nil || Appli.estSuivi(m.texte) { m.genre = .auto }
             out.append(m)
         }
         return out
@@ -278,7 +284,7 @@ final class Messagerie: NSObject, ObservableObject, WKNavigationDelegate {
         if marquee != conversations { withAnimation(.easeOut(duration: 0.25)) { conversations = marquee } }
         if let a = fenetre?.modele { rattacher(a) }
         // ventes conclues, offres acceptées ou expirées : statuts mis à jour tout seuls (Ventes.swift)
-        if !l.isEmpty { fenetre?.modele.signauxMessagerie(l) }
+        if !l.isEmpty { fenetre?.modele.signauxMessagerie(l); relireVente() }
         if !l.isEmpty {
             if debut != nil { debut = nil; await diagnostiquer("ok") }
             etat = .pret
@@ -296,7 +302,8 @@ final class Messagerie: NSObject, ObservableObject, WKNavigationDelegate {
                     MessageLbc(id: k, cote: m.cote, texte: m.texte, meta: m.meta, genre: m.genre)
                 }
             }
-            fenetre?.modele.signauxFil(n)
+            let lue = conversations.first(where: { $0.cle == ouverte })
+            fenetre?.modele.signauxFil(n, titre: lue.map { FilLbc.memeAcheteur(n, $0) ? $0.nom : "" } ?? "", recent: lue?.recent ?? true)
             if n.cle == fil.cle, let c = conversations.first(where: { $0.cle == ouverte }) { retenirProfil(n, c) }
             if n.cle == fil.cle, n != fil, !(vide(n) && !vide(fil)) {
                 let nouveau = n.messages.count != fil.messages.count
@@ -371,6 +378,35 @@ final class Messagerie: NSObject, ObservableObject, WKNavigationDelegate {
         return f
     }
 
+    // La liste ne montre que le dernier message : si l'acheteur a répondu après « Commande envoyée ! », l'envoi ne s'y voit
+    // plus. Le fil de chaque article pas encore envoyé est donc relu en coulisses, un à la fois, une fois par dernier message.
+    private var relus: [String: String] = UserDefaults.standard.dictionary(forKey: "filsVentesRelus") as? [String: String] ?? [:] {
+        didSet { UserDefaults.standard.set(relus, forKey: "filsVentesRelus") }
+    }
+    private var echecsRelecture: [String: Int] = [:]
+    private var relectureEnCours = false
+    private func relireVente() {
+        guard !relectureEnCours, ouverte == nil, !autoEnCours, let mo = fenetre?.modele, mo.etat == .connecte,
+              // Un message non lu n'est pas ouvert ici : Le Bon Coin le marquerait comme lu.
+              let c = conversations.first(where: { c in
+                  // Encore En vente : la vente a pu passer inaperçue. Seulement un échange récent, car une vieille conversation
+                  // peut parler d'un autre exemplaire, vendu depuis longtemps.
+                  !c.nonLu && relus[c.cle] != signature(c) && echecsRelecture[c.cle, default: 0] < 3
+                      && (["reserve", "vendu"] + (c.recent ? ["en_vente"] : [])).contains(rattachees[c.cle].flatMap { mo.parId($0) }?.statut ?? "")
+              }) else { return }
+        relectureEnCours = true
+        Task {
+            defer { relectureEnCours = false }
+            let f = await lireFilEnFond(c)
+            // Conversation ouverte entre-temps par la personne : la page a pu changer, on recommencera.
+            guard ouverte == nil, !autoEnCours else { return }
+            guard let f = f, !f.messages.isEmpty, FilLbc.memeAcheteur(f, c) else { echecsRelecture[c.cle, default: 0] += 1; return }
+            mo.signauxFil(f, titre: c.nom, recent: c.recent)
+            if relus.count > 300 { let la = Set(conversations.map(\.cle)); relus = relus.filter { la.contains($0.key) } }
+            relus[c.cle] = signature(c)
+        }
+    }
+
     /// Le dernier clic gagne : une conversation se choisit même pendant le chargement d'une autre ou pendant que l'IA réfléchit.
     private var jetonOuverture = 0, jetonIA = 0
     func ouvrir(_ c: ConversationLbc) async {
@@ -429,6 +465,12 @@ final class Messagerie: NSObject, ObservableObject, WKNavigationDelegate {
             else if let v = vus[c.cle] { c.nonLu = c.nonLu || v != sig }
             else { c.nonLu = true }
             let cle = c.cle + "|" + sig
+            // Colis à envoyer : pas d'alerte de message, mais une ligne dans la cloche, une seule fois (le délai compte).
+            if Appli.estRappelEnvoi(c.apercu), c.recent, !amorce, !premier, !notifiees.contains(cle), let mo = fenetre?.modele {
+                notifiees.append(cle)
+                let a = articleDe(c, mo)
+                mo.noter("Colis à envoyer", "\(a?.titre ?? c.nom) : \(c.apercu)", symbole: "shippingbox.fill", cible: .messages, article: a?.id, conversation: c.cle)
+            }
             if amorce { if !notifiees.contains(cle) { notifiees.append(cle) } }
             else if c.nonLu, !premier, !notifiees.contains(cle) {
                 notifiees.append(cle)
@@ -456,7 +498,11 @@ final class Messagerie: NSObject, ObservableObject, WKNavigationDelegate {
             // Message automatique du Bon Coin (« Félicitations pour votre achat ! », « Dites-nous si tout va bien »…) :
             // pas un message de l'acheteur, rien à lui répondre. Une offre reçue, elle, alerte toujours.
             var sansAlerte = ConversationLbc.deMoi(c.apercu) || ConversationLbc.autoLbc(c.apercu)
-            if !sansAlerte, let f = await lireFilEnFond(c) { sansAlerte = f.dernierMoi || f.dernierAutoSansOffre }
+            if !sansAlerte, let f = await lireFilEnFond(c) {
+                // « Top merci ! » écrit après « Commande envoyée ! » : le statut se lit dans le fil, pas dans l'aperçu.
+                if FilLbc.memeAcheteur(f, c) { fenetre?.modele.signauxFil(f, titre: c.nom, recent: c.recent) }
+                sansAlerte = f.dernierMoi || f.dernierAutoSansOffre
+            }
             if sansAlerte {
                 vus[c.cle] = signature(c)
                 if let i = conversations.firstIndex(where: { $0.cle == c.cle }) { conversations[i].nonLu = false }

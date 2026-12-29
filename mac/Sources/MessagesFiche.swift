@@ -392,6 +392,7 @@ struct MessagesFiche: View {
                         titreLigne(c, nouveau: false)
                     }
                     (Appli.estEnvoi(c.apercu) ? Text(Image(systemName: "shippingbox.fill")) + Text(" Colis envoyé")
+                     : Appli.estRappelEnvoi(c.apercu) ? Text(Image(systemName: "shippingbox")) + Text(" Colis à envoyer")
                      : Text(Messagerie.enGras(c.apercu.isEmpty ? (c.details.last ?? "") : c.apercu, nom: c.acheteur))).font(.callout)
                         .foregroundStyle(c.nonLu ? Color.primary : Color.rrDoux).lineLimit(1)
                     // Avis sur l'offre : accepter, contre-proposition ou refuser (rien ne part sans ton clic).

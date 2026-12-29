@@ -19,6 +19,7 @@ extension Appli {
         if t.range(of: #"colis (a ete |est )?livre|a confirme la reception|reception (du colis )?confirmee|commande (a ete )?livree|objet (a ete )?livre"#, options: .regularExpression) != nil { return .livre }
         if t.range(of: #"offre (a ete )?(refusee|expiree|annulee)|transaction annulee|vente (a ete |est )?annulee|achat annule|(l'acheteur|commande) a (ete )?annule"#, options: .regularExpression) != nil { return .annule }
         if estEnvoi(texte) { return .envoye }
+        if estRappelEnvoi(texte) { return .vendu }
         if t.range(of: #"^\s*vendu\b|vous avez vendu|(a ete|est) vendue?\b|article vendu|objet vendu|paiement (a ete )?(effectue|recu|valide|confirme)|vous avez recu (un|le) paiement|achat (a ete )?confirme|transaction (confirmee|terminee)|vente (confirmee|conclue)|porte-monnaie (leboncoin )?a ete credite|votre paiement va bientot arriver"#, options: .regularExpression) != nil { return .vendu }
         if t.range(of: #"offre (a ete )?acceptee|vous avez accepte (l'|son |cette )?offre"#, options: .regularExpression) != nil { return .accepte }
         return nil
@@ -29,6 +30,19 @@ extension Appli {
     nonisolated static func estEnvoi(_ texte: String) -> Bool {
         let t = texte.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: Locale(identifier: "fr_FR")).replacingOccurrences(of: "’", with: "'")
         return t.range(of: #"nous avons bien pris en compte l'envoi|^\s*commande (a ete )?envoyee"#, options: .regularExpression) != nil
+    }
+
+    /// Rappels automatiques d'une vente en cours (« Avez-vous envoyé le colis ? Il vous reste encore 24 heures pour confirmer
+    /// l'envoi… », « Retrouvez aussi votre QR code dans votre boite mail ou votre détail de transaction ») : l'article est
+    /// vendu, le colis reste à envoyer. Seulement les phrases du Bon Coin, jamais ce qu'une personne pourrait écrire.
+    nonisolated static func estRappelEnvoi(_ texte: String) -> Bool {
+        let t = texte.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: Locale(identifier: "fr_FR")).replacingOccurrences(of: "’", with: "'")
+        return t.range(of: #"il vous reste (encore )?\d+ (heures?|jours?) pour confirmer l'envoi|votre qr code dans votre bo[iî]te mail"#, options: .regularExpression) != nil
+    }
+    /// Message de suivi du Bon Coin : utile au statut, jamais montré comme un message. « Commande envoyée » seul ne suffit
+    /// pas ici : tu peux l'avoir écrit toi-même.
+    nonisolated static func estSuivi(_ texte: String) -> Bool {
+        estRappelEnvoi(texte) || texte.replacingOccurrences(of: "’", with: "'").range(of: "nous avons bien pris en compte l'envoi", options: [.caseInsensitive, .diacriticInsensitive]) != nil
     }
 
     /// Mots qui comptent dans un titre (comme le serveur et l'extension).
@@ -62,28 +76,31 @@ extension Appli {
     }
     /// Fil ouvert : le dernier message automatique (« Vendu ! », « Offre acceptée »…) fait foi.
     /// Si l'encadré de l'annonce dit « Article vendu », la vente est conclue, même si le message « Vendu ! » est passé.
-    func signauxFil(_ f: FilLbc) {
+    func signauxFil(_ f: FilLbc, titre: String = "", recent: Bool = true) {
         guard !f.cle.isEmpty else { return }
+        // L'encadré ne nomme pas toujours l'article une fois vendu : le titre de la liste prend alors le relais.
+        let annonce = f.annonce.joined(separator: " ") + " " + titre
         // Le message d'envoi peut porter un titre au-dessus de sa phrase : il se reconnaît sur tout son texte.
-        let signalDe: (MessageLbc) -> SignalVente? = { Appli.signal($0.titreAuto) ?? (Appli.estEnvoi($0.texte) ? .envoye : nil) }
+        let signalDe: (MessageLbc) -> SignalVente? = { Appli.signal($0.titreAuto) ?? (Appli.estSuivi($0.texte) ? (Appli.estRappelEnvoi($0.texte) ? .vendu : .envoye) : nil) }
         let m = f.messages.last(where: { $0.genre == .auto && signalDe($0) != nil })
         let s = m.flatMap(signalDe)
-        if s == .envoye { return traiterSignal(cle: f.cle, texteAnnonce: f.annonce.joined(separator: " "), message: "Commande envoyée") }
+        if s == .envoye { return traiterSignal(cle: f.cle, texteAnnonce: annonce, message: "Commande envoyée", recent: recent) }
         if Appli.venduDansEncadre(f), s != .livre {
             // le montant de la vente : « crédité de 80,00 € », sinon le prix de l'encadré
             let credit = f.messages.last { $0.genre == .auto && Appli.signal($0.texte) == .vendu && $0.texte.contains("€") }
             let prix = f.annonce.first { $0.range(of: #"\d\s?€"#, options: .regularExpression) != nil } ?? ""
-            return traiterSignal(cle: f.cle, texteAnnonce: f.annonce.joined(separator: " "), message: "Vendu ! " + (credit.map { $0.texte.replacingOccurrences(of: "\n", with: " ") } ?? prix))
+            return traiterSignal(cle: f.cle, texteAnnonce: annonce, message: "Vendu ! " + (credit.map { $0.texte.replacingOccurrences(of: "\n", with: " ") } ?? prix))
         }
         guard let m = m else { return }
-        traiterSignal(cle: f.cle, texteAnnonce: f.annonce.joined(separator: " "), message: m.texte)
+        if Appli.estRappelEnvoi(m.texte) { return traiterSignal(cle: f.cle, texteAnnonce: annonce, message: "Vendu !") }
+        traiterSignal(cle: f.cle, texteAnnonce: annonce, message: m.texte)
     }
     static func venduDansEncadre(_ f: FilLbc) -> Bool {
         f.annonce.contains { $0.range(of: #"(^|\s)(article )?vendu\s*!?\s*$"#, options: [.regularExpression, .caseInsensitive]) != nil }
     }
     /// Le fil dit que l'article est vendu (encadré « Article vendu » ou message automatique de vente).
     static func venteDansFil(_ f: FilLbc) -> Bool {
-        venduDansEncadre(f) || f.messages.contains { $0.genre == .auto && (Appli.signal($0.texte) == .vendu || Appli.estEnvoi($0.texte)) }
+        venduDansEncadre(f) || f.messages.contains { $0.genre == .auto && (Appli.signal($0.texte) == .vendu || Appli.estSuivi($0.texte)) }
     }
 
     /// E-mail du Bon Coin ou d'eBay (Mails.swift) : son objet donne le signal, l'objet et le début du message l'article.
