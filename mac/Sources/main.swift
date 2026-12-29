@@ -113,6 +113,7 @@ enum Menus {
             item("Nouvel article à la main", #selector(Fenetre.nouvelArticleMain(_:)), "n", [.command, .shift], f),
             item("Ajouter un film", #selector(Fenetre.nouveauFilm(_:)), "n", [.command, .option], f),
             item("Ajouter des cartes Pokémon", #selector(Fenetre.nouvellesCartes(_:)), "n", [.command, .option, .shift], f), sep(),
+            item("Je l'achète ou pas ?", #selector(Fenetre.nouvelAchat(_:)), "j", .command, f), sep(),
             cmd("Composer un lot", .composerLot, "l"),
             cmd("Chercher des idées de lots avec l'IA", .ideesIA, "l", [.command, .control]),
             item("Déposer une annonce…", #selector(Fenetre.allerDeposer(_:)), "d", .command, f), sep(),
