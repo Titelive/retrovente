@@ -504,7 +504,7 @@ final class Fenetre: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDeleg
         cloche = Cloche(fenetre: self)
         champRecherche = ChampRecherche(modele: modele)
         var recherche: NSView = champRecherche
-        var droite: NSView = pile([cloche.bouton, boutonApparence, precedent, suivant, recharger], espace: 2)
+        var droite: NSView = pile([cloche.bouton, precedent, suivant, recharger, boutonApparence], espace: 2)   // bouton de thème toujours tout en haut à droite (règle du 31/12/2026)
         #if compiler(>=6.2)
         if #available(macOS 26.0, *) {
             rubriques = capsuleDeVerre(rubriques); droite = capsuleDeVerre(droite); recherche = capsuleDeVerre(recherche)
