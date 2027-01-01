@@ -24,11 +24,11 @@ struct GroupeArticles: Identifiable { let nom: String; let articles: [Article]; 
 
 /// « 12 nov. » : date courte d'un jour AAAA-MM-JJ.
 func dateCourte(_ jour: String) -> String {
-    let f = DateFormatter(); f.dateFormat = "yyyy-MM-dd"; f.locale = Locale(identifier: "fr_FR")
-    guard let d = f.date(from: String(jour.prefix(10))) else { return jour }
-    let s = DateFormatter(); s.locale = Locale(identifier: "fr_FR"); s.setLocalizedDateFormatFromTemplate("d MMM")
-    return s.string(from: d)
+    guard let d = lectureJour.date(from: String(jour.prefix(10))) else { return jour }
+    return ecritureJour.string(from: d)
 }
+private let lectureJour: DateFormatter = { let f = DateFormatter(); f.dateFormat = "yyyy-MM-dd"; f.locale = Locale(identifier: "fr_FR"); return f }()
+private let ecritureJour: DateFormatter = { let s = DateFormatter(); s.locale = Locale(identifier: "fr_FR"); s.setLocalizedDateFormatFromTemplate("d MMM"); return s }()
 
 extension Appli {
     func parId(_ id: String) -> Article? {
@@ -46,8 +46,8 @@ extension Appli {
     /// Sous 5 €, un article se vend mieux en lot.
     func petitPrix(_ a: Article) -> Bool { a.coteLot || (a.valeur.map { $0 < 5 } ?? false) }
 
-    /// La liste affichée, comme sur le site : un lot vendu regroupe ses articles dans sa carte.
-    func visibles(_ filtre: String?, _ recherche: String = "") -> [Article] {
+    /// Le calcul de `visibles` (Fluidite.swift), fait seulement quand les articles, le tri ou la recherche changent.
+    func calculerVisibles(_ filtre: String?, _ recherche: String) -> [Article] {
         let l = articles.filter { a in
             let statutOk = filtre == nil || a.statut == filtre || (filtre == "vendu" && a.vendu)
             let place = choix != nil ? !a.estLot : !(lotDe(a)?.vendu ?? false)
@@ -259,11 +259,13 @@ extension Appli {
 extension Appli {
     /// Carte avec ce qu'elle affiche déjà calculé : elle n'observe plus toute l'app, et n'est redessinée que si
     /// son article, son lot ou la composition d'un lot changent (pas à chaque petit changement ailleurs).
-    func carte(_ a: Article, hauteurPhoto: CGFloat? = nil, compacte: Bool = false, dense: Bool = false) -> CarteArticle {
+    func carte(_ a: Article, hauteurPhoto: CGFloat? = nil, compacte: Bool = false, dense: Bool = false, hauteur: CGFloat = 104) -> CarteArticle {
         let m = a.estLot ? membres(a) : []
-        return CarteArticle(appli: self, article: a, choix: choix, curseur: curseur == a.id, lotsActifs: lotsActifs(a).map(\.titre),
-                            nbMembres: m.count, sommeMembres: m.reduce(0) { $0 + ($1.valeur ?? 0) }, hauteurPhoto: hauteurPhoto, compacte: compacte, dense: dense)
+        return CarteArticle(appli: self, d: DonneesCarte(article: a, choix: choix, curseur: curseur == a.id, lotsActifs: lotsActifs(a).map(\.titre),
+                            nbMembres: m.count, sommeMembres: m.reduce(0) { $0 + ($1.valeur ?? 0) }, etat: etatCarte(a), hauteurPhoto: hauteurPhoto, compacte: compacte, dense: dense, hauteur: hauteur))
     }
+    func ligne(_ a: Article) -> LigneArticle { LigneArticle(appli: self, d: DonneesCarte(article: a, choix: choix, curseur: curseur == a.id, etat: etatCarte(a))) }
+    func etatCarte(_ a: Article) -> EtatCarte { EtatCarte(attente: enAttente(a), pause: enPause(a), brouillon: aPublier(a), morte: a.annonceMorte(self)) }
 }
 
 // MARK: Vues
@@ -315,7 +317,7 @@ struct Grille: View {
                         if appli.affichage == "liste" {
                             LazyVStack(alignment: .leading, spacing: 8) {
                                 ForEach(gs) { g in
-                                    Section { ForEach(g.articles) { a in LigneArticle(appli: appli, article: a, choix: appli.choix) } }
+                                    Section { ForEach(g.articles) { a in appli.ligne(a).equatable() } }
                                     header: { enteteGroupe(g) }
                                 }
                             }
@@ -368,12 +370,16 @@ struct Grille: View {
                     ForEach(gs) { g in
                         Section {
                             if appli.affichage == "liste" {
-                                ForEach(g.articles) { a in LigneArticle(appli: appli, article: a, choix: appli.choix, curseur: appli.curseur == a.id) }
+                                ForEach(g.articles) { a in appli.ligne(a).equatable() }
                             } else { RangeesArticles(appli: appli, articles: g.articles, curseur: appli.curseur, presentation: p) }
                         } header: { enteteGroupe(g) }
                     }
-                }.padding(.horizontal, marge).padding(.top, haut).padding(.bottom, bas)
-            }
+                }
+                // Tuiles ou liste : on repart de zéro. Une rangée et une ligne portent le même identifiant (celui du premier
+                // article), et des tuiles restaient au milieu de la liste.
+                .id(appli.affichage)
+                .padding(.horizontal, marge).padding(.top, haut).padding(.bottom, bas)
+            }.fonduHaut()
             // L'article choisi avec les flèches reste à l'écran (une rangée porte l'identifiant de sa première carte).
             .onChange(of: appli.curseur) { c in
                 guard let c, let r = appli.rangees.first(where: { $0.contains(c) })?.first else { return }
@@ -424,7 +430,7 @@ struct Grille: View {
         #endif
     }
 
-    private func carte(_ a: Article) -> some View { appli.carte(a) }
+    private func carte(_ a: Article) -> some View { appli.carte(a).equatable() }
     @ViewBuilder private func enteteGroupe(_ g: GroupeArticles) -> some View {
         if !g.nom.isEmpty {
             let tot = g.articles.reduce(0) { $0 + ($1.prixAffiche ?? 0) }
@@ -446,23 +452,45 @@ struct Grille: View {
     }
 }
 
-/// Carte d'un article ou d'un lot, comme sur le site.
-struct CarteArticle: View {
-    let appli: Appli   // pour les actions seulement : la carte n'observe pas l'app (voir Grille.carte)
+/// Où en est l'annonce d'un article, pour ses pastilles.
+struct EtatCarte: Equatable { var attente = false, pause = false, brouillon = false, morte = false }
+
+/// Tout ce qu'une carte ou une ligne affiche. Identique d'une fois à l'autre : elle n'est pas redessinée.
+struct DonneesCarte: Equatable, @unchecked Sendable {
     let article: Article
     let choix: [String]?
     var curseur = false            // choisie avec les flèches du clavier
-    let lotsActifs: [String]       // titres des lots où l'article est proposé
-    let nbMembres: Int
-    let sommeMembres: Double
+    var lotsActifs: [String] = []  // titres des lots où l'article est proposé
+    var nbMembres = 0
+    var sommeMembres = 0.0
+    var etat = EtatCarte()
     /// Mac : hauteur de la photo calculée pour que tout tienne à l'écran (nil : photo carrée).
     var hauteurPhoto: CGFloat? = nil
     /// Carte compacte : petite photo à gauche, texte à droite (accueil et longues listes du Mac).
     var compacte = false
     /// Carte compacte plus basse, pour les très longues listes : titre, prix et statut.
     var dense = false
-    @State private var survol = false
+    var hauteur: CGFloat = 104     // carte compacte ou basse
+}
 
+/// Carte d'un article ou d'un lot, comme sur le site.
+struct CarteArticle: View, Equatable {
+    let appli: Appli   // pour les actions seulement : la carte n'observe pas l'app (voir Appli.carte)
+    let d: DonneesCarte
+    nonisolated static func == (a: CarteArticle, b: CarteArticle) -> Bool { a.d == b.d }
+    @State private var survol = false
+    @Environment(\.accessibilityReduceMotion) private var sansMouvement
+    private static let forme = RoundedRectangle(cornerRadius: 24, style: .continuous)
+
+    private var article: Article { d.article }
+    private var choix: [String]? { d.choix }
+    private var curseur: Bool { d.curseur }
+    private var lotsActifs: [String] { d.lotsActifs }
+    private var nbMembres: Int { d.nbMembres }
+    private var sommeMembres: Double { d.sommeMembres }
+    private var hauteurPhoto: CGFloat? { d.hauteurPhoto }
+    private var compacte: Bool { d.compacte }
+    private var dense: Bool { d.dense }
     private var choisi: Bool { choix?.contains(article.id) ?? false }
     private var grise: Bool { choix != nil && !appli.libre(article) }
 
@@ -470,20 +498,21 @@ struct CarteArticle: View {
         Group {
             if dense { corpsDense } else if compacte { corpsCompact } else { VStack(alignment: .leading, spacing: 0) { image; texte } }
         }
-        .frame(maxHeight: hauteurPhoto == nil ? nil : .infinity, alignment: .top)   // toutes les cartes d'une rangée à la même hauteur
+        .frame(maxHeight: hauteurPhoto == nil || compacte ? nil : .infinity, alignment: .top)   // toutes les cartes d'une rangée à la même hauteur
         .background(Color.rrCarte)
-        .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(curseur ? Color.rrAccent : contour, lineWidth: curseur ? 3 : choisi || survol ? 2 : 1))
+        .clipShape(Self.forme)
+        // Pas de contour au repos : l'ombre suffit en clair, un fil discret détache la carte en sombre.
+        .overlay(Self.forme.strokeBorder(curseur || choisi ? Color.rrAccent : Color.rrFil, lineWidth: curseur ? 3 : choisi ? 2 : 1))
         .background(pile)
-        // Ombre portée par une simple forme derrière la carte : bien moins coûteuse à dessiner pendant le défilement
-        // qu'une ombre calculée sur tout le contenu (photo, étiquettes, textes). Douce et teintée de bleu nuit.
-        .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(Color.rrCarte)
-            .shadow(color: Color.rrOmbre.opacity(0.07), radius: 8, y: 2))   // ombre fixe : la recalculer au survol saccadait le défilement
-        .offset(y: survol && !grise ? -3 : 0)   // la carte se soulève au survol
+        // Ombres portées par de simples formes derrière la carte : bien moins coûteuses pendant le défilement qu'une ombre
+        // calculée sur la photo et les textes. La seconde n'existe qu'au survol.
+        .background { if survol && !grise { Self.forme.fill(Color.rrCarte).shadow(color: Color.rrOmbre.opacity(0.16), radius: 18, y: 10).transition(.opacity) } }
+        .background(Self.forme.fill(Color.rrCarte).shadow(color: Color.rrOmbre.opacity(0.07), radius: 7, y: 2))
+        .offset(y: survol && !grise && !sansMouvement ? -4 : 0)   // la carte se soulève au survol
         .opacity(grise ? 0.45 : 1)
-        .animation(.spring(response: 0.25, dampingFraction: 0.8), value: survol)
-        .contentShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
-        .onHover { survol = $0 }
+        .animation(.spring(response: 0.3, dampingFraction: 0.75), value: survol)
+        .contentShape(Self.forme)
+        .survolPose($survol)
         .onTapGesture {
             if choix != nil { if !article.estLot { appli.basculerChoix(article) } }
             else { appli.selection = article.id }
@@ -495,30 +524,30 @@ struct CarteArticle: View {
             if article.publiee { Button("Voir l'annonce Le Bon Coin") { appli.fenetre?.voirAnnonce(article) } }
             if let u = URL(string: article.annonceEbay), !article.annonceEbay.isEmpty { Button("Voir l'annonce eBay") { NSWorkspace.shared.open(u) } }
         }
-        .help([article.titre, lotsActifs.isEmpty ? "" : "Aussi dans " + lotsActifs.map { "« \($0) »" }.joined(separator: ", ")].filter { !$0.isEmpty }.joined(separator: "\n"))
+        .help([article.titre, dense ? sousTitre : "", lotsActifs.isEmpty ? "" : "Aussi dans " + lotsActifs.map { "« \($0) »" }.joined(separator: ", ")].filter { !$0.isEmpty }.joined(separator: "\n"))
     }
 
-    private var contour: Color {
-        if choisi { return Color.rrAccent }
-        if survol { return Color.rrPrune.opacity(0.45) }
-        return Color.rrTrait
-    }
     /// Un lot : des cartes empilées derrière.
     @ViewBuilder private var pile: some View {
         if article.estLot {
             ZStack {
-                RoundedRectangle(cornerRadius: 22, style: .continuous).fill(Color.rrCarte).overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(Color.rrTrait)).offset(x: 9, y: 9)
-                RoundedRectangle(cornerRadius: 22, style: .continuous).fill(Color.rrCarte).overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(Color.rrTrait)).offset(x: 4.5, y: 4.5)
+                Self.forme.fill(Color.rrCarte).overlay(Self.forme.strokeBorder(Color.rrTrait)).offset(x: 9, y: 9)
+                Self.forme.fill(Color.rrCarte).overlay(Self.forme.strokeBorder(Color.rrTrait)).offset(x: 4.5, y: 4.5)
             }
         }
     }
 
+    /// La photo des cartes compactes : toute la hauteur de la carte, arrondis concentriques.
+    private var photoGauche: some View {
+        Vignette(article: article, taille: .mini).scaleEffect(survol && !grise && !sansMouvement ? 1.05 : 1)
+            .frame(width: d.hauteur - 12, height: d.hauteur - 12)
+            .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+    }
+
     private var corpsDense: some View {
         HStack(spacing: 11) {
-            Vignette(article: article).frame(width: 52, height: 52)
-                .clipShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 13, style: .continuous).strokeBorder(Color.rrTrait, lineWidth: 1))
-                .overlay(alignment: .topTrailing) { PastilleMessages(m: appli.messagerie, id: article.id).scaleEffect(0.85).offset(x: 9, y: -6) }
+            photoGauche
+                .overlay(alignment: .topTrailing) { PastilleMessages(m: appli.messagerie, id: article.id).scaleEffect(0.85).padding(4) }
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 6) {
                     Text(article.titre).font(.system(size: 13, weight: .bold)).lineLimit(1)
@@ -528,23 +557,20 @@ struct CarteArticle: View {
                     } else if article.estLot { Image(systemName: "shippingbox").font(.system(size: 11, weight: .semibold)).foregroundStyle(Color.rrIcone).accessibilityLabel("Lot de \(nbMembres)") }
                 }
                 HStack(spacing: 6) {
-                    PrixEnPlace(appli: appli, article: article, actif: choix == nil, taille: 15)
+                    PrixEnPlace(appli: appli, article: article, actif: choix == nil, curseur: curseur, taille: 15)
                     Spacer(minLength: 4)
-                    if choix == nil { BoutonStatut(appli: appli, article: article) }
+                    if choix == nil { BoutonStatut(appli: appli, article: article, etat: d.etat) }
                 }
             }
         }
-        .padding(.horizontal, 10).frame(height: 72)
-        .help([article.titre, sousTitre].filter { !$0.isEmpty }.joined(separator: "\n"))
+        .padding(.leading, 6).padding(.trailing, 12).frame(height: d.hauteur)
     }
 
     private var corpsCompact: some View {
         HStack(spacing: 14) {
-            Vignette(article: article).frame(width: 80, height: 80)
-                .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Color.rrTrait, lineWidth: 1))
-                .overlay(alignment: .bottomLeading) { Sites(article: article, appli: appli).scaleEffect(0.82, anchor: .bottomLeading).padding(5) }
-                .overlay(alignment: .topTrailing) { PastilleMessages(m: appli.messagerie, id: article.id).offset(x: 9, y: -7) }
+            photoGauche
+                .overlay(alignment: .bottomLeading) { Sites(article: article, appli: appli, morte: d.etat.morte).scaleEffect(0.82, anchor: .bottomLeading).padding(5) }
+                .overlay(alignment: .topTrailing) { PastilleMessages(m: appli.messagerie, id: article.id).scaleEffect(0.9, anchor: .topTrailing).padding(6) }
             VStack(alignment: .leading, spacing: 4) {
                 HStack(alignment: .top, spacing: 6) {
                     Text(article.titre).font(.system(size: 14, weight: .bold)).lineLimit(1)
@@ -560,13 +586,13 @@ struct CarteArticle: View {
                 }
                 Spacer(minLength: 0)
                 HStack(spacing: 6) {
-                    PrixEnPlace(appli: appli, article: article, actif: choix == nil, taille: 17)
+                    PrixEnPlace(appli: appli, article: article, actif: choix == nil, curseur: curseur, taille: 17)
                     Spacer(minLength: 4)
-                    if choix == nil { BoutonStatut(appli: appli, article: article) }
+                    if choix == nil { BoutonStatut(appli: appli, article: article, etat: d.etat) }
                 }
-            }.padding(.vertical, 1)
+            }.padding(.vertical, 12)
         }
-        .padding(12).frame(height: 104)
+        .padding(.leading, 6).padding(.trailing, 14).frame(height: d.hauteur)
     }
 
     @ViewBuilder private var cadrePhoto: some View {
@@ -574,15 +600,20 @@ struct CarteArticle: View {
         else { Color.clear.aspectRatio(1, contentMode: .fit) }
     }
     private var image: some View {
+        // La photo est posée dans la carte avec un fin liseré, arrondis concentriques ; elle s'approche un peu au survol.
         cadrePhoto
-            .overlay { Vignette(article: article) }
-            .clipped()
-            .overlay(alignment: .topLeading) { etiquetteHaut.padding(10) }
-            .overlay(alignment: .topTrailing) { coinHaut.padding(10) }
-            .overlay(alignment: .bottomLeading) { Sites(article: article, appli: appli).padding(10) }
-            .overlay(alignment: .bottomTrailing) { PastilleMessages(m: appli.messagerie, id: article.id).padding(10) }
-            .overlay(alignment: .bottomTrailing) { BadgeRarete(article: article).padding(10) }
-            .overlay { if choisi { Color.rrAccent.opacity(0.12) } }
+            .overlay {
+                Vignette(article: article, taille: (hauteurPhoto ?? 320) <= 280 ? .vignette : .carte)
+                    .scaleEffect(survol && !grise && !sansMouvement ? 1.04 : 1)
+                    .overlay { if choisi { Color.rrAccent.opacity(0.12) } }
+                    .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                    .padding([.horizontal, .top], 6)
+            }
+            .overlay(alignment: .topLeading) { etiquetteHaut.padding(14) }
+            .overlay(alignment: .topTrailing) { coinHaut.padding(14) }
+            .overlay(alignment: .bottomLeading) { Sites(article: article, appli: appli, morte: d.etat.morte).padding(.horizontal, 14).padding(.vertical, 8) }
+            .overlay(alignment: .bottomTrailing) { PastilleMessages(m: appli.messagerie, id: article.id).padding(.horizontal, 14).padding(.vertical, 8) }
+            .overlay(alignment: .bottomTrailing) { BadgeRarete(article: article).padding(.horizontal, 14).padding(.vertical, 8) }
     }
 
     @ViewBuilder private var etiquetteHaut: some View {
@@ -624,7 +655,7 @@ struct CarteArticle: View {
             }
             HStack(alignment: .center, spacing: 6) {
                 HStack(alignment: .firstTextBaseline, spacing: 5) {
-                    PrixEnPlace(appli: appli, article: article, actif: choix == nil)
+                    PrixEnPlace(appli: appli, article: article, actif: choix == nil, curseur: curseur)
                     if article.estLot, !article.vendu, let px = article.prixAffiche {
                         let som = sommeMembres
                         // Prix barré : seulement s'il tient sans repousser la pastille de statut.
@@ -632,9 +663,9 @@ struct CarteArticle: View {
                     }
                 }
                 Spacer(minLength: 4)
-                if choix == nil { BoutonStatut(appli: appli, article: article) }
+                if choix == nil { BoutonStatut(appli: appli, article: article, etat: d.etat) }
             }
-        }.padding(14)
+        }.padding(.horizontal, 14).padding(.top, 10).padding(.bottom, 14)
     }
 
     private var colis: String? {
@@ -646,12 +677,14 @@ struct CarteArticle: View {
 }
 
 /// Un article en liste : petite photo, titre, support, rareté, vues, prix et statut sur une seule ligne.
-struct LigneArticle: View {
+struct LigneArticle: View, Equatable {
     let appli: Appli   // pour les actions seulement : la ligne n'observe pas l'app
-    let article: Article
-    let choix: [String]?
-    var curseur = false
+    let d: DonneesCarte
+    nonisolated static func == (a: LigneArticle, b: LigneArticle) -> Bool { a.d == b.d }
     @State private var survol = false
+    private var article: Article { d.article }
+    private var choix: [String]? { d.choix }
+    private var curseur: Bool { d.curseur }
     private var choisi: Bool { choix?.contains(article.id) ?? false }
     private var grise: Bool { choix != nil && !appli.libre(article) }
 
@@ -660,7 +693,7 @@ struct LigneArticle: View {
             if choix != nil, !article.estLot {
                 Image(systemName: choisi ? "checkmark.circle.fill" : "circle").font(.system(size: 20, weight: .semibold)).foregroundStyle(choisi ? Color.rrAccent : Color.rrDoux)
             }
-            Color.clear.frame(width: 60, height: 60).overlay { Vignette(article: article) }
+            Color.clear.frame(width: 60, height: 60).overlay { Vignette(article: article, taille: .mini) }
                 .clipShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
                 .overlay(RoundedRectangle(cornerRadius: 13, style: .continuous).strokeBorder(Color.rrTrait, lineWidth: 1))
             VStack(alignment: .leading, spacing: 5) {
@@ -677,20 +710,22 @@ struct LigneArticle: View {
             }
             Spacer(minLength: 8)
             BadgeRarete(article: article)
-            PrixEnPlace(appli: appli, article: article, actif: choix == nil).frame(minWidth: 70, alignment: .trailing)
-            if choix == nil { BoutonStatut(appli: appli, article: article).frame(minWidth: 120, alignment: .trailing) }
+            PrixEnPlace(appli: appli, article: article, actif: choix == nil, curseur: curseur).frame(minWidth: 70, alignment: .trailing)
+            if choix == nil { BoutonStatut(appli: appli, article: article, etat: d.etat).frame(minWidth: 120, alignment: .trailing) }
         }
         .padding(.horizontal, 14).padding(.vertical, 10)
         // Ligne blanche posée sur la page, ombre douce fixe (rien à recalculer pendant le défilement), contour bleu au survol.
         .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color.rrCarte)
             .shadow(color: Color.rrOmbre.opacity(0.07), radius: 8, y: 3))
         .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous)
-            .strokeBorder(choisi || curseur ? Color.rrAccent : survol ? Color.rrPrune.opacity(0.45) : Color.rrTrait.opacity(0.7), lineWidth: curseur ? 3 : choisi || survol ? 2 : 1))
-        .offset(y: survol && !grise ? -1.5 : 0)
+            .strokeBorder(choisi || curseur ? Color.rrAccent : Color.rrFil, lineWidth: curseur ? 3 : choisi ? 2 : 1))
+        .background { if survol && !grise { RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color.rrCarte)
+            .shadow(color: Color.rrOmbre.opacity(0.13), radius: 12, y: 6).transition(.opacity) } }
+        .offset(y: survol && !grise ? -2 : 0)
         .animation(.spring(response: 0.25, dampingFraction: 0.8), value: survol)
         .opacity(grise ? 0.45 : 1)
         .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-        .onHover { survol = $0 }
+        .survolPose($survol)
         .onTapGesture {
             if choix != nil { if !article.estLot { appli.basculerChoix(article) } }
             else { appli.selection = article.id }
@@ -713,6 +748,7 @@ struct PrixEnPlace: View {
     let appli: Appli
     let article: Article
     let actif: Bool
+    var curseur = false   // article choisi avec les flèches : lui seul écoute le clavier
     var taille: CGFloat = 20
     @State private var edition = false
     @State private var texte = ""
@@ -744,7 +780,7 @@ struct PrixEnPlace: View {
             affiche
                 .contentShape(Rectangle())
                 .onTapGesture(count: 2) { commencer() }
-                .onReceive(appli.commandes) { c in if c == .ecrire(.prix), appli.selection == nil, appli.curseur == article.id { commencer() } }
+                .background { if curseur { Color.clear.onReceive(appli.commandes) { c in if c == .ecrire(.prix), appli.selection == nil, appli.curseur == article.id { commencer() } } } }
                 .help("Double-clic pour modifier le prix (au clavier : flèches puis ⇧⌘M)")
         } else {
             affiche
@@ -813,10 +849,10 @@ struct Etiquette: View {
 
 /// Pastilles « LBC » et « eBay » : l'annonce est en ligne sur ces sites (clic : l'annonce).
 struct Sites: View {
-    let article: Article; @ObservedObject var appli: Appli
+    let article: Article; let appli: Appli; let morte: Bool
     var body: some View {
         HStack(spacing: 4) {
-            if article.annonceMorte(appli) {
+            if morte {
                 Button { appli.selection = article.id } label: {
                     HStack(spacing: 3) { Image(systemName: "xmark").font(.system(size: 8, weight: .black)); Text("LBC").strikethrough() }
                         .font(.system(size: 10, weight: .bold)).foregroundStyle(Color.rrDanger)
@@ -858,10 +894,10 @@ struct BadgeRarete: View {
 /// Pastille de statut d'une carte : un clic ouvre le parcours de vente, le choix est enregistré tout de suite.
 /// En vente et tout va bien : un simple point vert, le mot n'est écrit que si quelque chose change.
 struct BoutonStatut: View {
-    @ObservedObject var appli: Appli
-    let article: Article
+    let appli: Appli
+    let article: Article, etat: EtatCarte
     var body: some View {
-        PastilleStatut(statut: article.statut, attente: appli.enAttente(article), pause: appli.enPause(article), brouillon: appli.aPublier(article), titre: article.titre) { s in
+        PastilleStatut(statut: article.statut, attente: etat.attente, pause: etat.pause, brouillon: etat.brouillon, titre: article.titre) { s in
             Task { await appli.changerStatut(article, s) }
         }
     }
@@ -893,7 +929,10 @@ struct PastilleStatut: View {
         }
         .auClavier().buttonStyle(.plain).help(attente ? "Déposée : Le Bon Coin ne l'a pas encore validée, elle n'est pas encore en ligne"
                        : pause ? "En pause sur Le Bon Coin : les acheteurs ne la voient plus" : brouillon ? "Pas encore publié : dépose-le sur Le Bon Coin pour le mettre en vente"  : calme ? "En vente : clique pour changer le statut" : "Changer le statut")
-        .popover(isPresented: $ouvert, arrowEdge: .bottom) {
+        // La bulle n'existe qu'une fois demandée : une par carte, préparée d'avance, pesait sur chaque changement de page.
+        .background { if ouvert { Color.clear.popover(isPresented: $ouvert, arrowEdge: .bottom) { choixStatut } } }
+    }
+    private var choixStatut: some View {
             VStack(alignment: .leading, spacing: 2) {
                 Text("Statut de **\(titre)**").font(.caption).foregroundStyle(Color.rrDoux).lineLimit(1).padding(.horizontal, 10).padding(.bottom, 4)
                 ForEach(Libelles.ordreStatuts, id: \.self) { s in
@@ -912,7 +951,6 @@ struct PastilleStatut: View {
                     }.auClavier().buttonStyle(.plain)
                 }
             }.padding(10).frame(width: 330)
-        }
     }
 }
 
@@ -1039,9 +1077,14 @@ struct BarreLot: View {
 
 /// Petit message de confirmation, en bas de la fenêtre.
 struct Bandeau: View {
-    @ObservedObject var appli: Appli
+    let appli: Appli
+    @ObservedObject var bandeau: TexteBandeau
+    init(appli: Appli) { self.appli = appli; bandeau = appli.bandeau }
     var body: some View {
-        if let m = appli.message {
+        contenu.animation(.spring(response: 0.35, dampingFraction: 0.85), value: bandeau.texte)
+    }
+    @ViewBuilder private var contenu: some View {
+        if let m = bandeau.texte {
             let echec = m.hasPrefix("⚠️"), attente = m.hasSuffix("…")
             HStack(spacing: 8) {
                 if attente { ProgressView().controlSize(.small) }

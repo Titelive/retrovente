@@ -38,7 +38,8 @@ struct Trophees: View {
         .init(nom: "Outils", symbole: "sparkles"), .init(nom: "Temps et fidélité", symbole: "stopwatch"),
     ]
 
-    static func liste(_ appli: Appli) -> [T] {
+    static func liste(_ appli: Appli) -> [T] { appli.tropheesGardes { calculer(appli) } }
+    private static func calculer(_ appli: Appli) -> [T] {
         let o = appli.articles.filter { !$0.estLot }, v = o.filter { $0.vendu }
         let lots = appli.articles.filter { $0.estLot && $0.vendu }.count
         let enc = v.reduce(0) { $0 + ($1.prixVente ?? 0) }
@@ -203,7 +204,8 @@ struct Trophees: View {
     }
 }
 
-/// Carte d'un trophée, animée : apparition en cascade, barre qui se remplit, survol, éclat doré sur les trophées débloqués.
+/// Carte d'un trophée, animée : barre qui se remplit, et au survol un reflet doré sur les trophées débloqués. Rien ne tourne
+/// en continu : des reflets permanents sur toutes les cartes occupaient l'app sans arrêt.
 /// « Réduire les animations » (Réglages Système › Accessibilité) : tout s'affiche directement, sans mouvement.
 struct CarteTrophee: View {
     let t: Trophees.T; let rang: Int
@@ -211,7 +213,7 @@ struct CarteTrophee: View {
     var compacte = false
     @Environment(\.accessibilityReduceMotion) private var sansMouvement
     @State private var visible = false
-    @State private var rempli = 0.0
+    private var fraction: Double { t.max > 0 ? min(1, Double(t.val) / Double(t.max)) : 0 }
     @State private var survol = false
     @State private var eclat: CGFloat = -0.6
     @State private var rebond = false
@@ -237,7 +239,8 @@ struct CarteTrophee: View {
                 ZStack(alignment: .leading) {
                     Capsule().fill(Color.rrTrait)
                     Capsule().fill(t.ok ? teinte.vif : Color.rrPrune)
-                        .frame(width: max(t.val > 0 ? 6 : 0, g.size.width * rempli))
+                        .frame(width: max(t.val > 0 ? 6 : 0, g.size.width * fraction))
+                        .scaleEffect(x: visible ? 1 : 0, y: 1, anchor: .leading)
                 }
             }.frame(height: 6)
                 if compacte { progres }
@@ -246,8 +249,8 @@ struct CarteTrophee: View {
         }
         .padding(compacte ? 11 : 16)
         .overlay {
-            // Éclat : un reflet doré qui traverse la carte de temps en temps.
-            if t.ok && !sansMouvement {
+            // Éclat : un reflet doré qui traverse la carte au survol.
+            if t.ok && survol && !sansMouvement {
                 GeometryReader { g in
                     LinearGradient(colors: [.clear, Color.white.opacity(0.28), .clear], startPoint: .leading, endPoint: .trailing)
                         .frame(width: g.size.width * 0.45).rotationEffect(.degrees(20))
@@ -259,31 +262,17 @@ struct CarteTrophee: View {
         .frame(maxHeight: .infinity, alignment: .top)   // toutes les cartes d'une rangée à la même hauteur
         .modifier(FondTrophee(teinte: t.ok ? teinte : nil))
         .shadow(color: (t.ok ? teinte.vif : Color.rrOmbre).opacity(survol ? 0.35 : 0), radius: survol ? 14 : 0, y: survol ? 6 : 0)
-        .scaleEffect(sansMouvement ? 1 : (visible ? (survol ? 1.03 : 1) : 0.92))
-        .offset(y: sansMouvement || visible ? 0 : 18)
-        .opacity(visible ? 1 : 0)
+        .scaleEffect(survol && !sansMouvement ? 1.03 : 1)
         .onHover { h in
             withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) { survol = h }
             if h, t.ok, !sansMouvement {
+                eclat = -0.6
+                withAnimation(.easeInOut(duration: 0.9)) { eclat = 1.3 }
                 withAnimation(.spring(response: 0.25, dampingFraction: 0.45)) { rebond = true }
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { withAnimation(.spring(response: 0.35, dampingFraction: 0.5)) { rebond = false } }
             }
         }
-        .task {
-            let fraction = t.max > 0 ? min(1, Double(t.val) / Double(t.max)) : 0
-            if sansMouvement { visible = true; rempli = fraction; return }
-            let attente = Double(min(rang, 24)) * 0.04
-            withAnimation(.spring(response: 0.5, dampingFraction: 0.78).delay(attente)) { visible = true }
-            withAnimation(.easeOut(duration: 0.9).delay(attente + 0.25)) { rempli = fraction }
-            guard t.ok else { return }
-            // Premier éclat juste après l'apparition, puis un toutes les quelques secondes, décalé d'une carte à l'autre.
-            try? await Task.sleep(nanoseconds: UInt64((attente + 0.9) * 1_000_000_000))
-            while !Task.isCancelled {
-                eclat = -0.6
-                withAnimation(.easeInOut(duration: 1.1)) { eclat = 1.3 }
-                try? await Task.sleep(nanoseconds: UInt64((5.5 + Double(rang % 5) * 0.7) * 1_000_000_000))
-            }
-        }
+        .onAppear { withAnimation(sansMouvement ? nil : .easeOut(duration: 0.5)) { visible = true } }
     }
 }
 

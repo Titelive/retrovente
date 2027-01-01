@@ -106,8 +106,8 @@ extension Appli {
         }
     }
 
-    /// Tous les conseils du moment, pour l'Accueil : un seul par article, les plus pressés devant.
-    var conseilsDuJour: [Conseil] {
+    /// Le calcul de `conseilsDuJour` (Fluidite.swift). Une nouvelle donnée lue ici s'ajoute à CalculsGardes.CleConseils.
+    func calculerConseilsDuJour() -> [Conseil] {
         var l: [Conseil] = []
         let aEffacer = articles.reduce(0) { $0 + $1.lotsAEffacer.count }
         if aEffacer > 0 {

@@ -30,6 +30,10 @@ extension Color {
     static let rrCreux = rrDyn(0xEFECFA, 0x2E2750)
     /// Traits et contours discrets : pêche en clair, violet en sombre, jamais gris.
     static let rrTrait = rrDyn(0xE5E1F3, 0x353057)
+    /// Bord d'une carte : invisible sur la page claire, un fil violet en sombre où l'ombre ne se voit pas.
+    static let rrFil = rrDyn(0xFFFFFF, 0x352E58)
+    /// Barre d'un mois passé dans un petit graphique.
+    static let rrBarre = rrDyn(0xC9BFEC, 0x6A5FA6)
     /// Ombre douce des cartes, teintée de prune.
     static let rrOmbre = rrDyn(0x4A2080, 0x000000)
     /// Dégradé des boutons et pastilles d'accent (orange vif → orange profond).
@@ -48,20 +52,11 @@ extension Color {
 /// `vif` pour les icônes et les textes (≥ 4,5:1 sur son pastel et sur une carte), `pastel` pour les fonds, `surVif` pour ce qui est posé sur `vif`.
 enum Teinte: CaseIterable {
     case orange, vert, jaune
-    var vif: Color {
-        switch self {
-        case .orange: return .rrDyn(0xB23300, 0xFF9466)
-        case .vert: return .rrDyn(0x1F7318, 0x9BEB7A)
-        case .jaune: return .rrDyn(0x8A5000, 0xFFCF4A)
-        }
-    }
-    var pastel: Color {
-        switch self {
-        case .orange: return .rrDyn(0xEFECFA, 0x2E2750)
-        case .vert: return .rrDyn(0xE6F6D2, 0x24401A)
-        case .jaune: return .rrDyn(0xFFF0B8, 0x4A3806)
-        }
-    }
+    // Gardées (voir Libelles.couleurs) : sinon chaque carte se croit changée.
+    private static let vifs: [Teinte: Color] = [.orange: .rrDyn(0xB23300, 0xFF9466), .vert: .rrDyn(0x1F7318, 0x9BEB7A), .jaune: .rrDyn(0x8A5000, 0xFFCF4A)]
+    private static let pastels: [Teinte: Color] = [.orange: .rrDyn(0xEFECFA, 0x2E2750), .vert: .rrDyn(0xE6F6D2, 0x24401A), .jaune: .rrDyn(0xFFF0B8, 0x4A3806)]
+    var vif: Color { Teinte.vifs[self]! }
+    var pastel: Color { Teinte.pastels[self]! }
     static let surVif = Color.rrDyn(0xFFFFFF, 0x1F1235)
 }
 
@@ -134,7 +129,10 @@ extension View {
 @MainActor
 final class NavigationTab: ObservableObject {
     static let partage = NavigationTab()
-    @Published var active = false
+    @Published var active = false { didSet { if active, !servie { servie = true } } }
+    /// Tab a servi au moins une fois. Avant, chaque bouton reste un simple bouton : bien plus rapide à construire.
+    /// Ne revient jamais à faux : changer de forme au milieu d'un clic le ferait perdre.
+    private(set) var servie = false
 }
 @available(macOS 14.0, *)
 private struct StyleAuClavier: PrimitiveButtonStyle {
@@ -144,7 +142,10 @@ private struct StyleAuClavier: PrimitiveButtonStyle {
         @ObservedObject private var tab = NavigationTab.partage
         @Environment(\.isEnabled) private var actif
         var body: some View {
-            Button(configuration)   // dessiné par le style posé juste après
+            if tab.servie || tab.active { complet } else { Button(configuration) }   // dessiné par le style posé juste après
+        }
+        private var complet: some View {
+            Button(configuration)
                 .focusable(actif && tab.active)
                 .onKeyPress(keys: [.space, .return], phases: .down) { t in
                     guard tab.active, t.modifiers.isEmpty else { return .ignored }
@@ -164,6 +165,19 @@ func verreDe(_ teinte: Color?, _ interactif: Bool) -> Glass {
     return g
 }
 #endif
+
+extension View {
+    /// Ce qui défile s'efface en fondu sous l'en-tête, au lieu d'être coupé net.
+    func fonduHaut() -> some View {
+        overlay(alignment: .top) {
+            LinearGradient(colors: [Color.rrFond, Color.rrFond.opacity(0)], startPoint: .top, endPoint: .bottom).frame(height: 10).allowsHitTesting(false)
+        }
+    }
+    /// Une page qui tient entière ne bouge pas quand on fait défiler.
+    @ViewBuilder func sansRebond() -> some View {
+        if #available(macOS 13.3, iOS 16.4, *) { self.scrollBounceBehavior(.basedOnSize) } else { self }
+    }
+}
 
 /// Action « cacher / montrer la barre latérale », transmise aux en-têtes de la partie détail.
 struct CleBarre: EnvironmentKey { static let defaultValue: (() -> Void)? = nil }
@@ -238,7 +252,6 @@ struct Racine: View {
         .overlay(alignment: .bottom) { Bandeau(appli: appli) }
         // Nouveau message, nouvelle offre : la grande alerte en haut, par-dessus tout, jusqu'à ton clic.
         .overlay(alignment: .top) { if appli.etat == .connecte { AlertesMessages(appli: appli) } }
-        .animation(.spring(response: 0.35, dampingFraction: 0.85), value: appli.message)
         .animation(.spring(response: 0.4, dampingFraction: 0.85), value: appli.etat == .connecte)
         .animation(.easeInOut, value: appli.fete)
         .alert("RetroRevente", isPresented: Binding(get: { appli.erreur != nil }, set: { if !$0 { appli.erreur = nil } })) {
@@ -338,22 +351,24 @@ struct Accueil: View {
     }
 
     @ViewBuilder private var barreLaterale: some View {
-            List {
-                ligne("@accueil", "Accueil", "house", nil)
-                Section {
+            ScrollView(showsIndicators: false) {
+                VStack(alignment: .leading, spacing: 2) {
+                    ligne("@accueil", "Accueil", "house", nil)
+                    rayon("Mes articles")
                     ligne(nil, "Tous", "square.grid.2x2", appli.visibles(nil).count)
                     ForEach(Libelles.statuts, id: \.0) { s in
                         ligne(s.0, s.1, s.2, appli.visibles(s.0).count)
                     }
-                } header: { Text("Mes articles").fontWeight(.bold).foregroundStyle(Color.rrDoux) }
-                Section {
+                    rayon("Mon espace")
                     ligne("@bilan", "Bilan des ventes", "chart.bar", nil)
                     ligne("@trophees", "Trophées", "trophy", nil)
-                } header: { Text("Mon espace").fontWeight(.bold).foregroundStyle(Color.rrDoux) }
+                }
+                // La pastille glisse d'une rubrique à l'autre. Elle est seule à bouger : animer aussi les textes les faisait
+                // redessiner à chaque image, et toute l'app attendait.
+                .background(alignment: .top) { pastilleRubrique }
+                .padding(.horizontal, 10).padding(.top, 6).padding(.bottom, 24)
             }
-            .listStyle(.sidebar)
-            // Fond neutre : la barre latérale de macOS prend sinon la teinte du fond d'écran (beige sur un fond orangé).
-            .scrollContentBackground(.hidden)
+            .sansRebond()
             // En bas : la carte du compte, puis la signature en verre (icône, « par Titelive », café),
             // comme dans toutes les apps de Titelive. La liste s'efface en fondu au-dessus, rien n'est recouvert.
             .titeliveSignature(appName: "RetroRevente", appSite: URL(string: "https://retrorevente.fr")) {
@@ -375,10 +390,8 @@ struct Accueil: View {
         NavigationSplitView(columnVisibility: visibilite) {
             barreLaterale
         } detail: {
-            // Un fondu court d'un écran à l'autre, comme dans les apps du système.
-            ZStack { page.transition(.opacity) }
-                .animation(sansMouvement ? nil : .easeInOut(duration: 0.18), value: appli.selection)
-                .animation(sansMouvement ? nil : .easeInOut(duration: 0.18), value: appli.rubrique)
+            // La nouvelle page remplace l'ancienne tout de suite, puis arrive en fondu (ArriveePage, Fluidite.swift).
+            page.arriveePage(appli.selection ?? "rubrique " + (appli.rubrique ?? ""), avance: appli.selection != nil, active: !sansMouvement)
         }
         .overlay(alignment: .leading) {
             // Barre masquée : la souris sur le bord gauche (ou sur le bouton du haut) l'ouvre, la page se décale.
@@ -431,11 +444,22 @@ struct Accueil: View {
     private func aller(_ id: String?) { appli.allerA(id) }
     private var titre: String { filtre.flatMap { f in Libelles.statuts.first { $0.0 == f }?.1 } ?? "Tous mes articles" }
     /// Une ligne de la barre latérale : un vrai bouton (la sélection de List ne prenait pas « Tous » ni « Mon espace »).
+    private static let hauteurLigne: CGFloat = 32, hauteurRayon: CGFloat = 36
+    /// Les lignes de la barre, de haut en bas (une ligne vide : le titre d'un rayon). Même ordre que dans `barreLaterale`.
+    private static let lignes: [String] = ["@accueil", "", "tous"] + Libelles.statuts.map { $0.0 } + ["", "@bilan", "@trophees"]
+    @ViewBuilder private var pastilleRubrique: some View {
+        let i = Self.lignes.firstIndex(of: filtre ?? "tous")
+        let y = Self.lignes.prefix(i ?? 0).reduce(0) { $0 + ($1.isEmpty ? Self.hauteurRayon : Self.hauteurLigne) + 2 }
+        RoundedRectangle(cornerRadius: 11, style: .continuous).fill(Color.rrAccentFond).frame(height: Self.hauteurLigne)
+            .offset(y: y).opacity(i == nil ? 0 : 1)
+            .animation(sansMouvement ? nil : .spring(response: 0.32, dampingFraction: 0.82), value: y)
+    }
+    /// La rubrique reste marquée quand une fiche est ouverte : « Retour » (ou un clic) y ramène.
     private func ligne(_ id: String?, _ nom: String, _ symbole: String, _ n: Int?) -> some View {
-        let actif = filtre == id && appli.selection == nil
+        let actif = filtre == id
         return Button { aller(id) } label: {
             HStack {
-                Label { Text(nom) } icon: { Image(systemName: symbole).foregroundStyle(actif ? Color.white : Color.rrIcone) }
+                Label { Text(nom) } icon: { Image(systemName: symbole).foregroundStyle(actif ? Color.white : Color.rrIcone).frame(width: 20) }
                 Spacer()
                 // Un compteur seulement quand il y a quelque chose à compter.
                 if let n, n > 0 {
@@ -443,14 +467,34 @@ struct Accueil: View {
                         .foregroundStyle(actif ? Color.white : Color.rrDoux)
                 }
             }
-            .font(.system(size: 13.5, weight: actif ? .semibold : .medium))
+            .font(.system(size: 13.5, weight: .semibold))
             .foregroundStyle(actif ? Color.white : Color.rrTexteFort)
-            .padding(.horizontal, 9).padding(.vertical, 6)
-            .background { if actif { RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color.rrAccentFond) } }
+            .padding(.horizontal, 10).frame(height: Self.hauteurLigne)
             .contentShape(Rectangle())
         }
-        .auClavier().buttonStyle(.plain)
-        .listRowInsets(EdgeInsets(top: 1, leading: 8, bottom: 1, trailing: 8))
+        .auClavier().buttonStyle(StyleRubrique(actif: actif))
+    }
+    private func rayon(_ nom: String) -> some View {
+        Text(nom).font(.system(size: 11.5, weight: .bold)).foregroundStyle(Color.rrDoux).padding(.leading, 10).padding(.bottom, 4)
+            .frame(height: Self.hauteurRayon, alignment: .bottomLeading)
+            .accessibilityAddTraits(.isHeader)
+    }
+}
+
+/// Une rubrique : un voile au survol, un léger enfoncement au clic.
+private struct StyleRubrique: ButtonStyle {
+    let actif: Bool
+    func makeBody(configuration: Configuration) -> some View { Corps(c: configuration, actif: actif) }
+    private struct Corps: View {
+        let c: ButtonStyleConfiguration, actif: Bool
+        @State private var survol = false
+        var body: some View {
+            c.label
+                .background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(Color.rrTrait.opacity(survol && !actif ? 0.7 : 0)))
+                .scaleEffect(c.isPressed ? 0.98 : 1)
+                .animation(.easeOut(duration: 0.12), value: survol).animation(.easeOut(duration: 0.12), value: c.isPressed)
+                .onHover { survol = $0 }
+        }
     }
 }
 
@@ -530,6 +574,11 @@ struct Avatar: View {
         .overlay(Circle().stroke(Color.rrTrait, lineWidth: 1))
     }
     private var image: NSImage? {
+        if let d = Avatar.derniere, d.source == profil.avatar { return d.image }   // décodée une fois, pas à chaque affichage
+        let i = lire(); Avatar.derniere = (profil.avatar, i); return i
+    }
+    @MainActor private static var derniere: (source: String, image: NSImage?)?
+    private func lire() -> NSImage? {
         guard profil.avatar.hasPrefix("data:image"), let v = profil.avatar.split(separator: ",").last, let d = Data(base64Encoded: String(v)) else { return nil }
         return NSImage(data: d)
     }
@@ -548,7 +597,7 @@ struct Vignette: View {
         // La photo remplit le cadre sans jamais en sortir (le cadre fixe la taille, la photo est rognée).
         Rectangle().fill(Color.rrCreux)
         .overlay {
-            if let i = image { Image(nsImage: i).resizable().interpolation(.medium).scaledToFill() }
+            if let i = image { Image(nsImage: i).resizable().interpolation(.medium).scaledToFill().transition(.opacity) }
             else {
                 // L'icône suit la taille de la case : elle ne touche jamais les bords d'une miniature.
                 GeometryReader { g in
@@ -561,8 +610,10 @@ struct Vignette: View {
         .task(id: Vignette.url(article, photo)?.absoluteString ?? "") {
             guard let u = Vignette.url(article, photo) else { image = nil; return }
             if let i = Images.enCache(u, taille) { if image !== i { image = i }; return }
-            let i = await Images.charger(u, taille)
-            if !Task.isCancelled { image = i }
+            let debut = ProcessInfo.processInfo.systemUptime, i = await Images.charger(u, taille)
+            // Une photo qui s'est fait attendre se pose en fondu. Les autres, tout de suite : pendant un défilement, des dizaines
+            // de petits fondus le faisaient saccader.
+            if !Task.isCancelled { withAnimation(ProcessInfo.processInfo.systemUptime - debut > 0.25 ? .easeOut(duration: 0.2) : nil) { image = i } }
         }
     }
 }
@@ -575,6 +626,11 @@ struct Fiche: View {
     let fermer: () -> Void
     @State private var photo: Photo? = nil
     @State private var enCours = false
+    #if os(macOS)
+    @State private var prete = false   // faux le temps de la toute première image
+    #else
+    private let prete = true
+    #endif
     @State private var confirmer = false
     @State private var retirer = false
     @State private var relance: PrixRelance? = nil   // « 🚀 Remettre en ligne moins cher » : le prix proposé (Relance.swift)
@@ -811,6 +867,9 @@ struct Fiche: View {
             if appli.conversationAOuvrir != nil || ProcessInfo.processInfo.environment["RR_DEMO"]?.hasPrefix("messages") == true { onglet = .messages }
             if ProcessInfo.processInfo.environment["RR_DEMO"] == "relance" { DispatchQueue.main.asyncAfter(deadline: .now() + 1) { proposerRelance() } }
             if ProcessInfo.processInfo.environment["RR_DEMO"] == "conseilprix" { DispatchQueue.main.asyncAfter(deadline: .now() + 1) { nouveauPrix = PrixRelance(prix: 43) } }
+            #if os(macOS)
+            DispatchQueue.main.async { DispatchQueue.main.async { prete = true } }
+            #endif
             original = article; prixTexte = article.prixDemande; photo = article.photos.first; appli.verif.appli = appli; appli.verif.verifierMaintenant(article)
             #if os(macOS)
             // Clavier : ← → passent d'une photo à l'autre, sauf pendant la saisie d'un texte ou quand la visionneuse est ouverte (elle gère ses flèches).
@@ -924,10 +983,10 @@ struct Fiche: View {
                 // Le texte prend sa hauteur, puis défile dans sa zone. Pas de ViewThatFits : il changerait de vue en pleine frappe.
                 blocAnnonce.id(choisi).transition(.opacity)
             } else {
-                ViewThatFits(in: .vertical) {
-                    contenu(choisi, largeur, courbe: courbe, basse: basse)
-                    ScrollView(showsIndicators: false) { contenu(choisi, largeur, courbe: courbe, basse: basse) }
-                }
+                // Une seule fois : ViewThatFits construisait et mesurait tout le contenu en double, à chaque lettre tapée.
+                // À l'ouverture, l'en-tête et la photo d'abord ; ces cartes (les plus longues à préparer) juste après.
+                ScrollView(showsIndicators: false) { if prete { contenu(choisi, largeur, courbe: courbe, basse: basse) } }
+                .sansRebond()
                 .id(choisi).transition(.opacity)   // d'un onglet à l'autre : un fondu, rien ne glisse
             }
         }

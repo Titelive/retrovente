@@ -226,7 +226,8 @@ struct MessagesFiche: View {
         .onChange(of: appli.conversationAOuvrir) { _ in ouvrirDemandee() }
         .onChange(of: m.rattachees) { _ in ouvrirDemandee() }
         // Fiche fermée : sa conversation aussi (plus de relecture du fil ni de réponses de l'IA en fond).
-        .onDisappear { if let o = m.ouverte, m.rattachees[o] == article.id { m.fermerConversation() } }
+        // Seulement elle : passer de l'onglet à la colonne ne ferme pas la conversation qui vient de s'ouvrir.
+        .onDisappear { if appli.selection != article.id, let o = m.ouverte, m.rattachees[o] == article.id { m.fermerConversation() } }
         .confirmationBrocante("Supprimer la conversation avec \(aSupprimer.map { $0.acheteur.isEmpty ? $0.nom : $0.acheteur } ?? "") ?",
                               isPresented: Binding(get: { aSupprimer != nil }, set: { if !$0 { aSupprimer = nil } }), symbole: "trash.fill",
                               message: Text("**Supprimée** sur Le Bon Coin, elle **ne pourra pas être récupérée**. **Masquée**, elle reste sur Le Bon Coin et tu peux la faire réapparaître."),
