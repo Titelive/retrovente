@@ -494,7 +494,7 @@ struct CarteArticle: View, Equatable {
         Group {
             if dense { corpsDense } else if compacte { corpsCompact } else { VStack(alignment: .leading, spacing: 0) { image; texte } }
         }
-        .frame(maxHeight: hauteurPhoto == nil ? nil : .infinity, alignment: .top)   // toutes les cartes d'une rangée à la même hauteur
+        .frame(maxHeight: hauteurPhoto == nil || compacte ? nil : .infinity, alignment: .top)   // toutes les cartes d'une rangée à la même hauteur
         .background(Color.rrCarte)
         .clipShape(Self.forme)
         // Pas de contour au repos : l'ombre suffit en clair, un fil discret détache la carte en sombre.
@@ -925,7 +925,10 @@ struct PastilleStatut: View {
         }
         .auClavier().buttonStyle(.plain).help(attente ? "Déposée : Le Bon Coin ne l'a pas encore validée, elle n'est pas encore en ligne"
                        : pause ? "En pause sur Le Bon Coin : les acheteurs ne la voient plus" : brouillon ? "Pas encore publié : dépose-le sur Le Bon Coin pour le mettre en vente"  : calme ? "En vente : clique pour changer le statut" : "Changer le statut")
-        .popover(isPresented: $ouvert, arrowEdge: .bottom) {
+        // La bulle n'existe qu'une fois demandée : une par carte, préparée d'avance, pesait sur chaque changement de page.
+        .background { if ouvert { Color.clear.popover(isPresented: $ouvert, arrowEdge: .bottom) { choixStatut } } }
+    }
+    private var choixStatut: some View {
             VStack(alignment: .leading, spacing: 2) {
                 Text("Statut de **\(titre)**").font(.caption).foregroundStyle(Color.rrDoux).lineLimit(1).padding(.horizontal, 10).padding(.bottom, 4)
                 ForEach(Libelles.ordreStatuts, id: \.self) { s in
@@ -944,7 +947,6 @@ struct PastilleStatut: View {
                     }.auClavier().buttonStyle(.plain)
                 }
             }.padding(10).frame(width: 330)
-        }
     }
 }
 

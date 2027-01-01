@@ -22,11 +22,11 @@ struct EtatVacances: Codable, Equatable {
 enum ReglesVacances {
     enum Etape: Equatable { case attendre, mettreEnPause, absent, reprendre }
 
-    private static func format() -> DateFormatter {
+    private static let format: DateFormatter = {
         let f = DateFormatter(); f.locale = Locale(identifier: "en_US_POSIX"); f.calendar = Calendar(identifier: .gregorian); f.dateFormat = "yyyy-MM-dd"; return f
-    }
-    static func jour(_ d: Date) -> String { format().string(from: d) }
-    static func date(_ s: String) -> Date? { s.count >= 10 ? format().date(from: String(s.prefix(10))) : nil }
+    }()
+    static func jour(_ d: Date) -> String { format.string(from: d) }
+    static func date(_ s: String) -> Date? { s.count >= 10 ? format.date(from: String(s.prefix(10))) : nil }
     static func lisible(_ s: String) -> String {
         guard let d = date(s) else { return s }
         let f = DateFormatter(); f.locale = Locale(identifier: "fr_FR"); f.dateFormat = "EEEE d MMMM"; return f.string(from: d)
@@ -41,7 +41,7 @@ enum ReglesVacances {
 
     /// Jours d'absence entre deux dates : ils ne comptent pas dans l'ancienneté d'une annonce.
     static func joursAbsents(depuis: String, jusqua: String, _ periodes: [PeriodeVacances]) -> Int {
-        guard let a = date(depuis), let b = date(jusqua) else { return 0 }
+        guard !periodes.isEmpty, let a = date(depuis), let b = date(jusqua) else { return 0 }
         let cal = Calendar(identifier: .gregorian)
         var jours = Set<String>()
         for p in periodes {

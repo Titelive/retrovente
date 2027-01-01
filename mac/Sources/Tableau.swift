@@ -226,7 +226,8 @@ struct ChiffresFins: View {
     var body: some View {
         let o = appli.articles.filter { !$0.estLot }, v = o.filter { $0.vendu }
         let enc = v.reduce(0) { $0 + ($1.prixVente ?? 0) }, mois = MoisFin.derniers(v), vente = appli.visibles("en_vente")
-        let total = vente.reduce(0) { $0 + ($1.prixDemande ?? 0) }, ceMois = mois.last?.nb ?? 0
+        // Le même total que le Bilan : sans les lots, leurs articles y sont déjà.
+        let total = o.filter { ["en_vente", "reserve"].contains($0.statut) }.reduce(0) { $0 + ($1.prixDemande ?? 0) }, ceMois = mois.last?.nb ?? 0
         HStack(spacing: Presentation.espace) {
             TuileChiffre(nom: "Encaissé", valeur: Libelles.prix(enc.rounded()), detail: "\(Libelles.prix((mois.last?.enc ?? 0).rounded())) ce mois-ci", taille: 34, mois: mois) { ouvrir("@bilan") }
                 .help("Voir le bilan des ventes")

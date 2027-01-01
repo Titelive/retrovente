@@ -120,7 +120,7 @@ private struct ArriveePage: NSViewRepresentable {
         let avant = v.cle; v.cle = cle
         guard active, let avant, avant != cle, let l = v.page?.layer else { return }
         let t = CAMediaTimingFunction(controlPoints: 0.2, 0.9, 0.3, 1)
-        let fondu = CABasicAnimation(keyPath: "opacity"); fondu.fromValue = 0.0; fondu.toValue = 1.0
+        let fondu = CABasicAnimation(keyPath: "opacity"); fondu.fromValue = 0.25; fondu.toValue = 1.0
         let b = l.bounds, c = CGPoint(x: b.midX - l.anchorPoint.x * b.width, y: b.midY - l.anchorPoint.y * b.height)
         var d = CATransform3DIdentity
         if avance { d = CATransform3DTranslate(d, c.x, c.y, 0); d = CATransform3DScale(d, 0.975, 0.975, 1); d = CATransform3DTranslate(d, -c.x, -c.y, 0) }

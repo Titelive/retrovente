@@ -240,7 +240,10 @@ struct RangeesArticles: View {
                     appli.carte(a, hauteurPhoto: presentation.photo, compacte: presentation.compacte, dense: presentation.dense, hauteur: presentation.hauteur).equatable()
                         .frame(minWidth: 0, maxWidth: maxi)
                 }
-            }.fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
+            }
+            // Cartes compactes : hauteur connue d'avance, rien à mesurer.
+            .frame(height: presentation.compacte ? presentation.hauteur : nil).fixedSize(horizontal: false, vertical: !presentation.compacte)
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 }
