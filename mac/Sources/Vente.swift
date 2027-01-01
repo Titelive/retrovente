@@ -79,7 +79,7 @@ enum Carte {
     /// Marge intérieure de toutes les cartes de la fiche (titres, champs et boutons alignés d'une carte à l'autre).
     static let marge: CGFloat = 16
     /// Arrondi de toutes les cartes.
-    static let arrondi: CGFloat = 20
+    static let arrondi: CGFloat = 22
 }
 
 extension View {
