@@ -610,9 +610,10 @@ struct Vignette: View {
         .task(id: Vignette.url(article, photo)?.absoluteString ?? "") {
             guard let u = Vignette.url(article, photo) else { image = nil; return }
             if let i = Images.enCache(u, taille) { if image !== i { image = i }; return }
-            let i = await Images.charger(u, taille)
-            // Une photo qui arrive se pose en fondu, au lieu de surgir.
-            if !Task.isCancelled { withAnimation(.easeOut(duration: 0.22)) { image = i } }
+            let debut = ProcessInfo.processInfo.systemUptime, i = await Images.charger(u, taille)
+            // Une photo qui s'est fait attendre se pose en fondu. Les autres, tout de suite : pendant un défilement, des dizaines
+            // de petits fondus le faisaient saccader.
+            if !Task.isCancelled { withAnimation(ProcessInfo.processInfo.systemUptime - debut > 0.25 ? .easeOut(duration: 0.2) : nil) { image = i } }
         }
     }
 }

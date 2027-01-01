@@ -508,7 +508,7 @@ struct CarteArticle: View, Equatable {
         .opacity(grise ? 0.45 : 1)
         .animation(.spring(response: 0.3, dampingFraction: 0.75), value: survol)
         .contentShape(Self.forme)
-        .onHover { survol = $0 }
+        .survolPose($survol)
         .onTapGesture {
             if choix != nil { if !article.estLot { appli.basculerChoix(article) } }
             else { appli.selection = article.id }
@@ -520,7 +520,7 @@ struct CarteArticle: View, Equatable {
             if article.publiee { Button("Voir l'annonce Le Bon Coin") { appli.fenetre?.voirAnnonce(article) } }
             if let u = URL(string: article.annonceEbay), !article.annonceEbay.isEmpty { Button("Voir l'annonce eBay") { NSWorkspace.shared.open(u) } }
         }
-        .help([article.titre, lotsActifs.isEmpty ? "" : "Aussi dans " + lotsActifs.map { "« \($0) »" }.joined(separator: ", ")].filter { !$0.isEmpty }.joined(separator: "\n"))
+        .help([article.titre, dense ? sousTitre : "", lotsActifs.isEmpty ? "" : "Aussi dans " + lotsActifs.map { "« \($0) »" }.joined(separator: ", ")].filter { !$0.isEmpty }.joined(separator: "\n"))
     }
 
     /// Un lot : des cartes empilées derrière.
@@ -553,14 +553,13 @@ struct CarteArticle: View, Equatable {
                     } else if article.estLot { Image(systemName: "shippingbox").font(.system(size: 11, weight: .semibold)).foregroundStyle(Color.rrIcone).accessibilityLabel("Lot de \(nbMembres)") }
                 }
                 HStack(spacing: 6) {
-                    PrixEnPlace(appli: appli, article: article, actif: choix == nil, taille: 15)
+                    PrixEnPlace(appli: appli, article: article, actif: choix == nil, curseur: curseur, taille: 15)
                     Spacer(minLength: 4)
                     if choix == nil { BoutonStatut(appli: appli, article: article, etat: d.etat) }
                 }
             }
         }
         .padding(.leading, 6).padding(.trailing, 12).frame(height: d.hauteur)
-        .help([article.titre, sousTitre].filter { !$0.isEmpty }.joined(separator: "\n"))
     }
 
     private var corpsCompact: some View {
@@ -583,7 +582,7 @@ struct CarteArticle: View, Equatable {
                 }
                 Spacer(minLength: 0)
                 HStack(spacing: 6) {
-                    PrixEnPlace(appli: appli, article: article, actif: choix == nil, taille: 17)
+                    PrixEnPlace(appli: appli, article: article, actif: choix == nil, curseur: curseur, taille: 17)
                     Spacer(minLength: 4)
                     if choix == nil { BoutonStatut(appli: appli, article: article, etat: d.etat) }
                 }
@@ -652,7 +651,7 @@ struct CarteArticle: View, Equatable {
             }
             HStack(alignment: .center, spacing: 6) {
                 HStack(alignment: .firstTextBaseline, spacing: 5) {
-                    PrixEnPlace(appli: appli, article: article, actif: choix == nil)
+                    PrixEnPlace(appli: appli, article: article, actif: choix == nil, curseur: curseur)
                     if article.estLot, !article.vendu, let px = article.prixAffiche {
                         let som = sommeMembres
                         // Prix barré : seulement s'il tient sans repousser la pastille de statut.
@@ -707,7 +706,7 @@ struct LigneArticle: View, Equatable {
             }
             Spacer(minLength: 8)
             BadgeRarete(article: article)
-            PrixEnPlace(appli: appli, article: article, actif: choix == nil).frame(minWidth: 70, alignment: .trailing)
+            PrixEnPlace(appli: appli, article: article, actif: choix == nil, curseur: curseur).frame(minWidth: 70, alignment: .trailing)
             if choix == nil { BoutonStatut(appli: appli, article: article, etat: d.etat).frame(minWidth: 120, alignment: .trailing) }
         }
         .padding(.horizontal, 14).padding(.vertical, 10)
@@ -722,7 +721,7 @@ struct LigneArticle: View, Equatable {
         .animation(.spring(response: 0.25, dampingFraction: 0.8), value: survol)
         .opacity(grise ? 0.45 : 1)
         .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-        .onHover { survol = $0 }
+        .survolPose($survol)
         .onTapGesture {
             if choix != nil { if !article.estLot { appli.basculerChoix(article) } }
             else { appli.selection = article.id }
@@ -745,6 +744,7 @@ struct PrixEnPlace: View {
     let appli: Appli
     let article: Article
     let actif: Bool
+    var curseur = false   // article choisi avec les flèches : lui seul écoute le clavier
     var taille: CGFloat = 20
     @State private var edition = false
     @State private var texte = ""
@@ -776,7 +776,7 @@ struct PrixEnPlace: View {
             affiche
                 .contentShape(Rectangle())
                 .onTapGesture(count: 2) { commencer() }
-                .onReceive(appli.commandes) { c in if c == .ecrire(.prix), appli.selection == nil, appli.curseur == article.id { commencer() } }
+                .background { if curseur { Color.clear.onReceive(appli.commandes) { c in if c == .ecrire(.prix), appli.selection == nil, appli.curseur == article.id { commencer() } } } }
                 .help("Double-clic pour modifier le prix (au clavier : flèches puis ⇧⌘M)")
         } else {
             affiche

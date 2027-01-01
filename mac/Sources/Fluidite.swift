@@ -142,3 +142,21 @@ extension View {
         #endif
     }
 }
+
+/// Survol d'une carte : seulement si la souris s'y pose. Pendant un défilement, les cartes qui passent dessous ne s'animent pas.
+private struct SurvolPose: ViewModifier {
+    @Binding var survol: Bool
+    @State private var dedans = Reference()
+    private final class Reference { var tour = 0 }
+    func body(content: Content) -> some View {
+        content.onHover { d in
+            dedans.tour += 1
+            guard d else { if survol { survol = false }; return }
+            let tour = dedans.tour
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.08) { if dedans.tour == tour { survol = true } }
+        }
+    }
+}
+extension View {
+    func survolPose(_ survol: Binding<Bool>) -> some View { modifier(SurvolPose(survol: survol)) }
+}

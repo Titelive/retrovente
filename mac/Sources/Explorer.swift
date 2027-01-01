@@ -61,7 +61,7 @@ struct Presentation: Equatable {
     /// Hauteur d'une carte compacte ou basse : elles grandissent pour occuper la place libre en bas de la fenêtre.
     var hauteur: CGFloat = hauteurCompacte
     /// Un ou deux articles seulement : la carte ne s'étire pas au-delà.
-    static let largeurMax: CGFloat = 720
+    static let largeurMax: CGFloat = 460
     var ecartRangees: CGFloat { dense ? 10 : Self.espace }
     static let espace: CGFloat = 14, hauteurCompacte: CGFloat = 104, hauteurDense: CGFloat = 72, entete: CGFloat = 52
 
