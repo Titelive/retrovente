@@ -374,7 +374,11 @@ struct Grille: View {
                             } else { RangeesArticles(appli: appli, articles: g.articles, curseur: appli.curseur, presentation: p) }
                         } header: { enteteGroupe(g) }
                     }
-                }.padding(.horizontal, marge).padding(.top, haut).padding(.bottom, bas)
+                }
+                // Tuiles ou liste : on repart de zéro. Une rangée et une ligne portent le même identifiant (celui du premier
+                // article), et des tuiles restaient au milieu de la liste.
+                .id(appli.affichage)
+                .padding(.horizontal, marge).padding(.top, haut).padding(.bottom, bas)
             }.fonduHaut()
             // L'article choisi avec les flèches reste à l'écran (une rangée porte l'identifiant de sa première carte).
             .onChange(of: appli.curseur) { c in
