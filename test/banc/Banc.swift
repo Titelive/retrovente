@@ -98,6 +98,24 @@ enum Banc {
         let ids = m.articles.filter { !$0.estLot }.map(\.id)
         func aller(_ id: String?) async { chemin(id); await attendre(1.5) }
 
+        // RR_BANC_IMAGES=dossier : l'app dessine elle-même ses écrans dans des images (sert à contrôler la mise en page,
+        // écran verrouillé compris ; le verre et les ombres n'y sont pas fidèles).
+        if let d = ProcessInfo.processInfo.environment["RR_BANC_IMAGES"] {
+            func image(_ nom: String) {
+                guard let v = f.fenetre.contentView, let r = v.bitmapImageRepForCachingDisplay(in: v.bounds) else { return }
+                v.cacheDisplay(in: v.bounds, to: r)
+                try? r.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: d + "/" + nom + ".png"))
+            }
+            for (mode, ap) in [("clair", NSAppearance.Name.aqua), ("sombre", .darkAqua)] {
+                NSApp.appearance = NSAppearance(named: ap)
+                for (nom, id) in [("accueil", "@accueil"), ("tous", nil), ("en-vente", "en_vente"), ("bilan", "@bilan"), ("trophees", "@trophees")] as [(String, String?)] {
+                    await aller(id); image(nom + "-" + mode)
+                }
+                m.affichage = "liste"; await aller(nil); image("liste-" + mode); m.affichage = "tuiles"
+                m.selection = ids.first; await attendre(1.5); image("fiche-" + mode); m.selection = nil
+            }
+            exit(0)
+        }
         if let p = ProcessInfo.processInfo.environment["RR_BANC_PROFIL"] {
             for i in 0..<66 {
                 if p == "fiches" { m.selection = i % 2 == 0 ? ids[(i / 2) % ids.count] : nil } else { chemin(["en_vente", "@bilan", nil, "@trophees", "vendu", "@accueil"][i % 6]) }
