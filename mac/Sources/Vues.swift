@@ -48,20 +48,11 @@ extension Color {
 /// `vif` pour les icônes et les textes (≥ 4,5:1 sur son pastel et sur une carte), `pastel` pour les fonds, `surVif` pour ce qui est posé sur `vif`.
 enum Teinte: CaseIterable {
     case orange, vert, jaune
-    var vif: Color {
-        switch self {
-        case .orange: return .rrDyn(0xB23300, 0xFF9466)
-        case .vert: return .rrDyn(0x1F7318, 0x9BEB7A)
-        case .jaune: return .rrDyn(0x8A5000, 0xFFCF4A)
-        }
-    }
-    var pastel: Color {
-        switch self {
-        case .orange: return .rrDyn(0xEFECFA, 0x2E2750)
-        case .vert: return .rrDyn(0xE6F6D2, 0x24401A)
-        case .jaune: return .rrDyn(0xFFF0B8, 0x4A3806)
-        }
-    }
+    // Gardées (voir Libelles.couleurs) : sinon chaque carte se croit changée.
+    private static let vifs: [Teinte: Color] = [.orange: .rrDyn(0xB23300, 0xFF9466), .vert: .rrDyn(0x1F7318, 0x9BEB7A), .jaune: .rrDyn(0x8A5000, 0xFFCF4A)]
+    private static let pastels: [Teinte: Color] = [.orange: .rrDyn(0xEFECFA, 0x2E2750), .vert: .rrDyn(0xE6F6D2, 0x24401A), .jaune: .rrDyn(0xFFF0B8, 0x4A3806)]
+    var vif: Color { Teinte.vifs[self]! }
+    var pastel: Color { Teinte.pastels[self]! }
     static let surVif = Color.rrDyn(0xFFFFFF, 0x1F1235)
 }
 
@@ -165,6 +156,13 @@ func verreDe(_ teinte: Color?, _ interactif: Bool) -> Glass {
 }
 #endif
 
+extension View {
+    /// Une page qui tient entière ne bouge pas quand on fait défiler.
+    @ViewBuilder func sansRebond() -> some View {
+        if #available(macOS 13.3, iOS 16.4, *) { self.scrollBounceBehavior(.basedOnSize) } else { self }
+    }
+}
+
 /// Action « cacher / montrer la barre latérale », transmise aux en-têtes de la partie détail.
 struct CleBarre: EnvironmentKey { static let defaultValue: (() -> Void)? = nil }
 extension EnvironmentValues {
@@ -238,7 +236,6 @@ struct Racine: View {
         .overlay(alignment: .bottom) { Bandeau(appli: appli) }
         // Nouveau message, nouvelle offre : la grande alerte en haut, par-dessus tout, jusqu'à ton clic.
         .overlay(alignment: .top) { if appli.etat == .connecte { AlertesMessages(appli: appli) } }
-        .animation(.spring(response: 0.35, dampingFraction: 0.85), value: appli.message)
         .animation(.spring(response: 0.4, dampingFraction: 0.85), value: appli.etat == .connecte)
         .animation(.easeInOut, value: appli.fete)
         .alert("RetroRevente", isPresented: Binding(get: { appli.erreur != nil }, set: { if !$0 { appli.erreur = nil } })) {
@@ -530,6 +527,11 @@ struct Avatar: View {
         .overlay(Circle().stroke(Color.rrTrait, lineWidth: 1))
     }
     private var image: NSImage? {
+        if let d = Avatar.derniere, d.source == profil.avatar { return d.image }   // décodée une fois, pas à chaque affichage
+        let i = lire(); Avatar.derniere = (profil.avatar, i); return i
+    }
+    @MainActor private static var derniere: (source: String, image: NSImage?)?
+    private func lire() -> NSImage? {
         guard profil.avatar.hasPrefix("data:image"), let v = profil.avatar.split(separator: ",").last, let d = Data(base64Encoded: String(v)) else { return nil }
         return NSImage(data: d)
     }
@@ -548,7 +550,7 @@ struct Vignette: View {
         // La photo remplit le cadre sans jamais en sortir (le cadre fixe la taille, la photo est rognée).
         Rectangle().fill(Color.rrCreux)
         .overlay {
-            if let i = image { Image(nsImage: i).resizable().interpolation(.medium).scaledToFill() }
+            if let i = image { Image(nsImage: i).resizable().interpolation(.medium).scaledToFill().transition(.opacity) }
             else {
                 // L'icône suit la taille de la case : elle ne touche jamais les bords d'une miniature.
                 GeometryReader { g in
@@ -562,7 +564,8 @@ struct Vignette: View {
             guard let u = Vignette.url(article, photo) else { image = nil; return }
             if let i = Images.enCache(u, taille) { if image !== i { image = i }; return }
             let i = await Images.charger(u, taille)
-            if !Task.isCancelled { image = i }
+            // Une photo qui arrive se pose en fondu, au lieu de surgir.
+            if !Task.isCancelled { withAnimation(.easeOut(duration: 0.22)) { image = i } }
         }
     }
 }
@@ -924,10 +927,9 @@ struct Fiche: View {
                 // Le texte prend sa hauteur, puis défile dans sa zone. Pas de ViewThatFits : il changerait de vue en pleine frappe.
                 blocAnnonce.id(choisi).transition(.opacity)
             } else {
-                ViewThatFits(in: .vertical) {
-                    contenu(choisi, largeur, courbe: courbe, basse: basse)
-                    ScrollView(showsIndicators: false) { contenu(choisi, largeur, courbe: courbe, basse: basse) }
-                }
+                // Une seule fois : ViewThatFits construisait et mesurait tout le contenu en double, à chaque lettre tapée.
+                ScrollView(showsIndicators: false) { contenu(choisi, largeur, courbe: courbe, basse: basse) }
+                .sansRebond()
                 .id(choisi).transition(.opacity)   // d'un onglet à l'autre : un fondu, rien ne glisse
             }
         }

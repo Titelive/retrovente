@@ -112,7 +112,10 @@ final class ReleveStats: NSObject, ObservableObject, WKNavigationDelegate {
         file.insert("lbc", at: 0); suivant()
     }
 
+    /// Plus rien à lire : la page du Bon Coin s'en va, au lieu de continuer à tourner derrière l'app (publicités, minuteries…).
+    private func liberer() { vue?.navigationDelegate = nil; vue?.stopLoading(); vue?.removeFromSuperview(); vue = nil }
     private func suivant() {
+        if enCours == nil, file.isEmpty { liberer() }
         guard enCours == nil, !file.isEmpty else { return }
         let s = file.removeFirst()
         guard let u = URL(string: ReleveStats.adresses[s] ?? "") else { return suivant() }

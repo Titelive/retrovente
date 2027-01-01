@@ -15,8 +15,11 @@ struct ConversationLbc: Identifiable, Equatable {
     let cle: String; let lignes: [String]; let image: String; var nonLu: Bool
     var id: String { cle }
     var nom: String { lignes.first ?? "Conversation" }
+    /// Acheteur, date et dernier message (ni la signature, ni une date seule), lus une fois à l'arrivée de la conversation :
+    /// ces recherches de texte étaient refaites à chaque affichage de chaque ligne.
+    let acheteur: String, apercu: String, date: String
     /// Ligne « Charlotte G. - il y a 2 min » : l'acheteur et la date.
-    private var signature: (String, String)? {
+    private static func signature(_ lignes: [String]) -> (String, String)? {
         for l in lignes.dropFirst() {
             if let r = l.range(of: " - ", options: .backwards) {
                 let d = String(l[r.upperBound...]).trimmingCharacters(in: .whitespaces)
@@ -25,14 +28,8 @@ struct ConversationLbc: Identifiable, Equatable {
         }
         return nil
     }
-    var acheteur: String { signature?.0 ?? "" }
-    /// Dernier message de la conversation (ni la signature, ni une date seule).
-    var apercu: String {
-        lignes.dropFirst().first { l in !ConversationLbc.estDate(l) && !(signature.map { l.hasSuffix(" - " + $0.1) } ?? false) } ?? ""
-    }
     /// Lignes hors nom et date : titre de l'annonce, puis dernier message.
     var details: [String] { Array(lignes.dropFirst().filter { !ConversationLbc.estDate($0) }.prefix(2)) }
-    var date: String { signature?.1 ?? lignes.dropFirst().first(where: ConversationLbc.estDate) ?? "" }
     /// Conversation sans annonce (chatbot promotionnel « Discussion avec le Père Noël »…) : pas affichée.
     var horsAnnonce: Bool { lignes.prefix(2).joined(separator: " ").range(of: #"p[èe]re no[ëe]l|chatbot|^discussion avec\b"#, options: [.regularExpression, .caseInsensitive]) != nil }
     /// Aperçu d'un message automatique du Bon Coin (suivi de commande, demande d'avis…), jamais écrit par l'acheteur.
@@ -45,7 +42,11 @@ struct ConversationLbc: Identifiable, Equatable {
         s.range(of: #"^(il y a .*|hier.*|aujourd'hui.*|\d{1,2}[:h]\d{2}|\d{1,2}/\d{1,2}(/\d{2,4})?|(lun|mar|mer|jeu|ven|sam|dim)\w*\.?|\d{1,2} \p{L}+\.?( \d{4})?)$"#, options: [.regularExpression, .caseInsensitive]) != nil
     }
     init(_ d: [String: Any]) {
-        cle = d["cle"] as? String ?? UUID().uuidString; lignes = d["lignes"] as? [String] ?? []
+        let l = d["lignes"] as? [String] ?? [], s = ConversationLbc.signature(l)
+        cle = d["cle"] as? String ?? UUID().uuidString; lignes = l
+        acheteur = s?.0 ?? ""
+        date = s?.1 ?? l.dropFirst().first(where: ConversationLbc.estDate) ?? ""
+        apercu = l.dropFirst().first { x in !ConversationLbc.estDate(x) && !(s.map { x.hasSuffix(" - " + $0.1) } ?? false) } ?? ""
         image = d["image"] as? String ?? ""; nonLu = d["nonLu"] as? Bool ?? false
     }
     /// Dernier message d'aujourd'hui ou d'hier (« il y a 5 min », « 14:32 », « hier ») : seul un message récent mérite
@@ -278,7 +279,7 @@ final class Messagerie: NSObject, ObservableObject, WKNavigationDelegate {
         }
         if (r["connexion"] as? Bool) == true {
             if debut != nil { debut = nil; await diagnostiquer("connexion") }
-            etat = .connexion; return
+            if etat != .connexion { etat = .connexion }; return
         }
         // null : la page ne montre que la conversation ouverte, on garde la liste déjà lue.
         let l = (r["conversations"] as? [[String: Any]]).map { $0.map(ConversationLbc.init).filter { !$0.horsAnnonce && !masquees.contains($0.cle) } } ?? conversations
@@ -289,9 +290,9 @@ final class Messagerie: NSObject, ObservableObject, WKNavigationDelegate {
         if !l.isEmpty { fenetre?.modele.signauxMessagerie(l); relireVente() }
         if !l.isEmpty {
             if debut != nil { debut = nil; await diagnostiquer("ok") }
-            etat = .pret
+            if etat != .pret { etat = .pret }   // rien de neuf : rien à redessiner
         } else if (r["vide"] as? Bool) == true {
-            debut = nil; etat = .pret   // la page dit qu'il n'y a aucune conversation
+            debut = nil; if etat != .pret { etat = .pret }   // la page dit qu'il n'y a aucune conversation
         }
         if ouverte != nil, let f = r["fil"] as? [String: Any] {
             var n = purger(FilLbc(f))

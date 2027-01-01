@@ -243,14 +243,15 @@ enum Libelles {
         ["en_vente": "tag", "reserve": "clock", "vendu": "checkmark", "envoye": "shippingbox", "recu": "house", "retire": "archivebox"][s] ?? "tag"
     }
     /// Couleurs des statuts (fond, texte) : vert, jaune ou orange seulement, claires ou sombres selon l'apparence.
+    /// Gardées : une couleur refaite à chaque affichage paraît nouvelle à SwiftUI, qui redessine alors toute la carte.
+    private static let couleurs: [String: (fond: Color, texte: Color)] = [
+        "bien": (.rrDyn(0xE6F6D2, 0x24401A), .rrDyn(0x1F5E12, 0xB5F09A)),      // tout va bien : vert
+        "attend": (.rrDyn(0xFFF0B8, 0x4A3806), .rrDyn(0x6A4400, 0xFFD873)),    // ça attend : jaune
+        "vendu": (.rrDyn(0xEFECFA, 0x2E2750), .rrDyn(0x2B2350, 0xE9E4FF)),     // vendu, à suivre
+        "retire": (.rrDyn(0xEFECFA, 0x2E2750), .rrDyn(0x4B4470, 0xC4BEEA)),    // retiré : prune, jamais de gris
+    ]
     static func couleursStatut(_ s: String) -> (fond: Color, texte: Color) {
-        func c(_ clair: UInt32, _ sombre: UInt32) -> Color { Color(nsColor: NSColor(name: nil) { a in a.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? NSColor(hex: sombre) : NSColor(hex: clair) }) }
-        switch s {
-        case "en_vente", "recu": return (c(0xE6F6D2, 0x24401A), c(0x1F5E12, 0xB5F09A))   // tout va bien : vert
-        case "reserve": return (c(0xFFF0B8, 0x4A3806), c(0x6A4400, 0xFFD873))              // ça attend : jaune
-        case "vendu", "envoye": return (c(0xEFECFA, 0x2E2750), c(0x2B2350, 0xE9E4FF))      // vendu, à suivre : orange
-        default: return (c(0xEFECFA, 0x2E2750), c(0x4B4470, 0xC4BEEA))                     // retiré : crème et prune, jamais de gris
-        }
+        couleurs[["en_vente": "bien", "recu": "bien", "reserve": "attend", "vendu": "vendu", "envoye": "vendu"][s] ?? "retire"]!
     }
     static func couleurStatut(_ s: String) -> Color { couleursStatut(s).fond }
     static let rarete = ["commun": "Commun", "peu_commun": "Peu commun", "rare": "Rare", "tres_rare": "Très rare"]
@@ -275,11 +276,14 @@ enum Libelles {
         guard sansNotice(plateforme) else { return contenus }
         return [("", "Non précisé"), ("seul", "Jeu seul"), ("complet", "Complet en boîte"), ("boite_vide", "Boîte seule")]
     }
+    /// Fabriqués une seule fois : en créer un par prix affiché coûtait plus cher que dessiner la carte.
+    private static let euros: [NumberFormatter] = [0, 2].map { n in
+        let f = NumberFormatter(); f.numberStyle = .currency; f.currencyCode = "EUR"; f.locale = Locale(identifier: "fr_FR")
+        f.maximumFractionDigits = n; return f
+    }
     static func prix(_ x: Double?) -> String {
         guard let x = x else { return "—" }
-        let f = NumberFormatter(); f.numberStyle = .currency; f.currencyCode = "EUR"; f.locale = Locale(identifier: "fr_FR")
-        f.maximumFractionDigits = x.rounded() == x ? 0 : 2
-        return f.string(from: NSNumber(value: x)) ?? "\(x) €"
+        return euros[x.rounded() == x ? 0 : 1].string(from: NSNumber(value: x)) ?? "\(x) €"
     }
 }
 
@@ -372,9 +376,10 @@ func jpegData(_ image: NSImage, max: CGFloat = 2000, poids: Int = 2_000_000) -> 
 /// téléchargé qu'une fois, même si plusieurs cartes le demandent en même temps.
 @MainActor
 final class Images {
-    enum Taille: CGFloat { case mini = 200, carte = 1040, grande = 1600, pleine = 0 }
+    enum Taille: CGFloat { case mini = 240, vignette = 640, carte = 1040, grande = 1600, pleine = 0 }
     private static let images: NSCache<NSString, NSImage> = { let c = NSCache<NSString, NSImage>(); c.totalCostLimit = 300 << 20; return c }()
     private static let donnees: NSCache<NSURL, NSData> = { let c = NSCache<NSURL, NSData>(); c.totalCostLimit = 150 << 20; return c }()
+    private static var menageFait = false
     private static var enVol: [String: Task<NSImage?, Never>] = [:]
     private static var telechargements: [URL: Task<Data?, Never>] = [:]
 
@@ -382,12 +387,17 @@ final class Images {
     /// Déjà prête : la vue l'affiche tout de suite, sans case vide le temps d'une image.
     static func enCache(_ url: URL, _ t: Taille = .carte) -> NSImage? { images.object(forKey: cle(url, t)) }
 
+    /// Petites tailles : la vignette de 640 px préparée par le serveur, bien plus légère que la photo entière.
+    private static func source(_ url: URL, _ t: Taille) -> URL {
+        guard t == .mini || t == .vignette, url.path.hasPrefix("/api/photo/") else { return url }
+        return URL(string: url.absoluteString + (url.query == nil ? "?" : "&") + "t=v") ?? url
+    }
     static func charger(_ url: URL, _ t: Taille = .pleine) async -> NSImage? {
         let k = cle(url, t)
         if let i = images.object(forKey: k) { return i }
         if let e = enVol[k as String] { return await e.value }
         let tache = Task<NSImage?, Never> {
-            guard let d = await telecharger(url) else { return nil }
+            guard let d = await telecharger(source(url, t)) else { return nil }
             let i = await Task.detached(priority: .userInitiated) { Images.decoder(d, t.rawValue) }.value
             if let i = i { images.setObject(i, forKey: k, cost: Int(i.size.width * i.size.height * 4)) }
             return i
@@ -401,9 +411,14 @@ final class Images {
         if let d = donnees.object(forKey: url as NSURL) { return d as Data }
         if let e = telechargements[url] { return await e.value }
         let tache = Task<Data?, Never> {
+            if !menageFait { menageFait = true; Task.detached(priority: .background) { PhotosGardees.menage() } }
+            if let d = await Task.detached(priority: .userInitiated, operation: { PhotosGardees.lire(url) }).value {
+                donnees.setObject(d as NSData, forKey: url as NSURL, cost: d.count); return d
+            }
             var r = URLRequest(url: url); r.setValue(API.appareil, forHTTPHeaderField: "x-rr-app")
             guard let (d, rep) = try? await URLSession.shared.data(for: r), (rep as? HTTPURLResponse)?.statusCode == 200 else { return nil }
             donnees.setObject(d as NSData, forKey: url as NSURL, cost: d.count)
+            Task.detached(priority: .utility) { PhotosGardees.ecrire(d, url) }
             return d
         }
         telechargements[url] = tache
@@ -424,9 +439,10 @@ final class Images {
         return NSImage(cgImage: cg, size: NSSize(width: cg.width, height: cg.height))
     }
     static func oublier(_ url: URL) {
-        donnees.removeObject(forKey: url as NSURL)
-        for t in [Taille.mini, .carte, .grande, .pleine] { images.removeObject(forKey: cle(url, t)) }
+        for u in [url, source(url, .mini)] { donnees.removeObject(forKey: u as NSURL); PhotosGardees.retirer(u) }
+        for t in [Taille.mini, .vignette, .carte, .grande, .pleine] { images.removeObject(forKey: cle(url, t)) }
     }
+    static func toutOublier() { donnees.removeAllObjects(); images.removeAllObjects(); Task.detached { PhotosGardees.vider() } }
 }
 
 // MARK: État de l'appli
@@ -481,11 +497,21 @@ final class Appli: ObservableObject {
     enum Etat { case chargement, deconnecte, connecte }
     @Published var etat: Etat = .chargement { didSet { if etat != oldValue { fenetre?.majActualisation() } } }
     /// Actualisations visibles en cours (bouton ↻, ⌘R, premier chargement) : la barre et les boutons s'animent.
-    @Published var actualise = 0 { didSet { fenetre?.majActualisation() } }
+    var actualise = 0 { willSet { prevenirActualisation() } didSet { fenetre?.majActualisation() } }
     /// Relecture de « Mes annonces » / Seller Hub en cours, en arrière-plan : le bouton ↻ continue de tourner.
-    @Published var releveEnCours = false { didSet { fenetre?.majActualisation() } }
+    var releveEnCours = false { willSet { prevenirActualisation() } didSet { fenetre?.majActualisation() } }
+    /// Sur Mac, seule la barre de titre montre l'actualisation : les écrans ne sont redessinés que s'ils affichent « Chargement… ».
+    private func prevenirActualisation() {
+        #if os(macOS)
+        if articles.isEmpty { objectWillChange.send() }
+        #else
+        objectWillChange.send()
+        #endif
+    }
     @Published var profil = Profil()
-    @Published var articles: [Article] = [] { didSet { index = Dictionary(articles.enumerated().map { ($1.id, $0) }, uniquingKeysWith: { a, _ in a }); messagerie.rattacher(self); suivreVentes() } }
+    @Published var articles: [Article] = [] { didSet { index = Dictionary(articles.enumerated().map { ($1.id, $0) }, uniquingKeysWith: { a, _ in a }); versionArticles += 1; messagerie.rattacher(self); suivreVentes() } }
+    private(set) var versionArticles = 0          // change avec les articles : clé des calculs gardés (Fluidite.swift)
+    let calculs = CalculsGardes()
     private(set) var index: [String: Int] = [:]   // id → position : parId en temps constant (appelé des centaines de fois par rendu)
     @Published var erreur: String? = nil
     @Published var fete: String? = nil        // titre de l'annonce publiée (confettis)
@@ -543,7 +569,9 @@ final class Appli: ObservableObject {
     @Published var choixTheme: IdeeLot? = nil
     @Published var recherche = ""              // Mac : champ de recherche en haut de la fenêtre (⌘K)
     @Published var enregistrerFiche = 0        // ⌘↩ (menu Fichier) : enregistre la fiche ouverte
-    @Published var message: String? = nil      // petit message de confirmation (statut changé, lot créé…)
+    /// Petit message de confirmation (statut changé, lot créé…), dans son propre objet : il passe sans redessiner l'app.
+    var message: String? { get { bandeau.texte } set { if newValue != bandeau.texte { bandeau.texte = newValue } } }
+    let bandeau = TexteBandeau()
     var dernierChargement = Date.distantPast
     /// Annonces Le Bon Coin vues désactivées (article → lien vérifié), gardées d'une ouverture à l'autre.
     @Published var annoncesMortes: [String: String] = UserDefaults.standard.dictionary(forKey: "annoncesMortes") as? [String: String] ?? [:] {
@@ -730,9 +758,16 @@ final class Appli: ObservableObject {
     }
     private func lireArticles() async -> Bool {
         do {
-            let j = try await API.json("GET", "/api/objets")
-            let n = (j["objets"] as? [[String: Any]] ?? []).map(Article.init).sorted { $0.modifie > $1.modifie }
-            if n != articles { articles = n }   // rien de changé : la grille n'est pas redessinée
+            let d = try await API.brut("GET", "/api/objets")
+            // Lecture et comparaison hors du fil principal : la relecture régulière ne saccade plus un défilement en cours.
+            let version = versionArticles, avant = articles
+            let lu = try await Task.detached(priority: .userInitiated) { () throws -> (l: [Article], change: Bool) in
+                let j = try JSONSerialization.jsonObject(with: d) as? [String: Any] ?? [:]
+                let l = (j["objets"] as? [[String: Any]] ?? []).map(Article.init).sorted { $0.modifie > $1.modifie }
+                return (l, l != avant)
+            }.value
+            // Modifiés entre-temps (prix, statut) : comparer à ce qui est là maintenant.
+            if (version == versionArticles ? lu.change : lu.l != articles) { articles = lu.l }   // rien de changé : la grille n'est pas redessinée
             dernierChargement = Date()
             verif.appli = self; verif.planifier(articles)
             releve.appli = self; releve.planifier(articles)
@@ -762,7 +797,7 @@ final class Appli: ObservableObject {
         _ = try? await API.json("POST", "/api/deconnexion")
         Stockage.partage.effacer(["cle", "email"])
         HTTPCookieStorage.shared.cookies(for: URL(string: API.serveur)!)?.forEach(HTTPCookieStorage.shared.deleteCookie)
-        articles = []; profil = Profil(); selection = nil; compteOuvert = false; etat = .deconnecte
+        Images.toutOublier(); articles = []; profil = Profil(); selection = nil; compteOuvert = false; etat = .deconnecte
     }
     /// Le panneau Le Bon Coin (remplissage, réponses IA) utilise une clé rre_ : l'app la crée toute seule.
     func brancherLeBonCoin(force: Bool = false) async {
@@ -1097,7 +1132,7 @@ final class Appli: ObservableObject {
             _ = try await API.json("POST", "/api/compte/supprimer", ["motdepasse": motdepasse])
             Stockage.partage.effacer(["cle", "email"])
             HTTPCookieStorage.shared.cookies(for: URL(string: API.serveur)!)?.forEach(HTTPCookieStorage.shared.deleteCookie)
-            articles = []; profil = Profil(); etat = .deconnecte; return true
+            Images.toutOublier(); articles = []; profil = Profil(); etat = .deconnecte; return true
         } catch { signaler(error); return false }
     }
 

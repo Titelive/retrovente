@@ -56,7 +56,10 @@ final class VerifAnnonces: NSObject, WKNavigationDelegate {
         if enTete { file.insert((a.id, a.annonce), at: 0) } else { file.append((a.id, a.annonce)) }
     }
 
+    /// Plus rien à lire : la page du Bon Coin s'en va, au lieu de continuer à tourner derrière l'app (publicités, minuteries…).
+    private func liberer() { vue?.navigationDelegate = nil; vue?.stopLoading(); vue?.removeFromSuperview(); vue = nil }
     private func suivant() {
+        if actuel == nil, file.isEmpty { liberer() }
         guard actuel == nil, !file.isEmpty, let u = URL(string: file[0].url) else { if actuel == nil && !file.isEmpty { file.removeFirst(); suivant() }; return }
         actuel = file.removeFirst()
         if vue == nil {

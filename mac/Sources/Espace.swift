@@ -38,7 +38,8 @@ struct Trophees: View {
         .init(nom: "Outils", symbole: "sparkles"), .init(nom: "Temps et fidélité", symbole: "stopwatch"),
     ]
 
-    static func liste(_ appli: Appli) -> [T] {
+    static func liste(_ appli: Appli) -> [T] { appli.tropheesGardes { calculer(appli) } }
+    private static func calculer(_ appli: Appli) -> [T] {
         let o = appli.articles.filter { !$0.estLot }, v = o.filter { $0.vendu }
         let lots = appli.articles.filter { $0.estLot && $0.vendu }.count
         let enc = v.reduce(0) { $0 + ($1.prixVente ?? 0) }

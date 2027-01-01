@@ -227,7 +227,7 @@ struct RangeesArticles: View {
         ForEach(Rangee.decouper(articles, presentation.colonnes)) { r in
             HStack(alignment: .top, spacing: Presentation.espace) {
                 ForEach(r.elements) { a in
-                    appli.carte(a, hauteurPhoto: presentation.photo, compacte: presentation.compacte, dense: presentation.dense)
+                    appli.carte(a, hauteurPhoto: presentation.photo, compacte: presentation.compacte, dense: presentation.dense).equatable()
                         .frame(minWidth: 0, maxWidth: maxi)
                 }
             }.fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
