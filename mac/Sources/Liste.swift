@@ -259,10 +259,10 @@ extension Appli {
 extension Appli {
     /// Carte avec ce qu'elle affiche déjà calculé : elle n'observe plus toute l'app, et n'est redessinée que si
     /// son article, son lot ou la composition d'un lot changent (pas à chaque petit changement ailleurs).
-    func carte(_ a: Article, hauteurPhoto: CGFloat? = nil, compacte: Bool = false, dense: Bool = false) -> CarteArticle {
+    func carte(_ a: Article, hauteurPhoto: CGFloat? = nil, compacte: Bool = false, dense: Bool = false, hauteur: CGFloat = 104) -> CarteArticle {
         let m = a.estLot ? membres(a) : []
         return CarteArticle(appli: self, d: DonneesCarte(article: a, choix: choix, curseur: curseur == a.id, lotsActifs: lotsActifs(a).map(\.titre),
-                            nbMembres: m.count, sommeMembres: m.reduce(0) { $0 + ($1.valeur ?? 0) }, etat: etatCarte(a), hauteurPhoto: hauteurPhoto, compacte: compacte, dense: dense))
+                            nbMembres: m.count, sommeMembres: m.reduce(0) { $0 + ($1.valeur ?? 0) }, etat: etatCarte(a), hauteurPhoto: hauteurPhoto, compacte: compacte, dense: dense, hauteur: hauteur))
     }
     func ligne(_ a: Article) -> LigneArticle { LigneArticle(appli: self, d: DonneesCarte(article: a, choix: choix, curseur: curseur == a.id, etat: etatCarte(a))) }
     func etatCarte(_ a: Article) -> EtatCarte { EtatCarte(attente: enAttente(a), pause: enPause(a), brouillon: aPublier(a), morte: a.annonceMorte(self)) }
@@ -466,6 +466,7 @@ struct DonneesCarte: Equatable, @unchecked Sendable {
     var compacte = false
     /// Carte compacte plus basse, pour les très longues listes : titre, prix et statut.
     var dense = false
+    var hauteur: CGFloat = 104     // carte compacte ou basse
 }
 
 /// Carte d'un article ou d'un lot, comme sur le site.
@@ -532,12 +533,17 @@ struct CarteArticle: View, Equatable {
         }
     }
 
+    /// La photo des cartes compactes : toute la hauteur de la carte, arrondis concentriques.
+    private var photoGauche: some View {
+        Vignette(article: article, taille: .mini).scaleEffect(survol && !grise && !sansMouvement ? 1.05 : 1)
+            .frame(width: d.hauteur - 12, height: d.hauteur - 12)
+            .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+    }
+
     private var corpsDense: some View {
         HStack(spacing: 11) {
-            Vignette(article: article, taille: .mini).frame(width: 52, height: 52)
-                .clipShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 13, style: .continuous).strokeBorder(Color.rrTrait, lineWidth: 1))
-                .overlay(alignment: .topTrailing) { PastilleMessages(m: appli.messagerie, id: article.id).scaleEffect(0.85).offset(x: 9, y: -6) }
+            photoGauche
+                .overlay(alignment: .topTrailing) { PastilleMessages(m: appli.messagerie, id: article.id).scaleEffect(0.85).padding(4) }
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 6) {
                     Text(article.titre).font(.system(size: 13, weight: .bold)).lineLimit(1)
@@ -553,17 +559,15 @@ struct CarteArticle: View, Equatable {
                 }
             }
         }
-        .padding(.horizontal, 10).frame(height: 72)
+        .padding(.leading, 6).padding(.trailing, 12).frame(height: d.hauteur)
         .help([article.titre, sousTitre].filter { !$0.isEmpty }.joined(separator: "\n"))
     }
 
     private var corpsCompact: some View {
         HStack(spacing: 14) {
-            Vignette(article: article, taille: .mini).frame(width: 80, height: 80)
-                .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Color.rrTrait, lineWidth: 1))
+            photoGauche
                 .overlay(alignment: .bottomLeading) { Sites(article: article, appli: appli, morte: d.etat.morte).scaleEffect(0.82, anchor: .bottomLeading).padding(5) }
-                .overlay(alignment: .topTrailing) { PastilleMessages(m: appli.messagerie, id: article.id).offset(x: 9, y: -7) }
+                .overlay(alignment: .topTrailing) { PastilleMessages(m: appli.messagerie, id: article.id).scaleEffect(0.9, anchor: .topTrailing).padding(6) }
             VStack(alignment: .leading, spacing: 4) {
                 HStack(alignment: .top, spacing: 6) {
                     Text(article.titre).font(.system(size: 14, weight: .bold)).lineLimit(1)
@@ -583,9 +587,9 @@ struct CarteArticle: View, Equatable {
                     Spacer(minLength: 4)
                     if choix == nil { BoutonStatut(appli: appli, article: article, etat: d.etat) }
                 }
-            }.padding(.vertical, 1)
+            }.padding(.vertical, 12)
         }
-        .padding(12).frame(height: 104)
+        .padding(.leading, 6).padding(.trailing, 14).frame(height: d.hauteur)
     }
 
     @ViewBuilder private var cadrePhoto: some View {

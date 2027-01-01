@@ -98,6 +98,17 @@ enum Banc {
         let ids = m.articles.filter { !$0.estLot }.map(\.id)
         func aller(_ id: String?) async { chemin(id); await attendre(1.5) }
 
+        if let p = ProcessInfo.processInfo.environment["RR_BANC_PROFIL"] {
+            for i in 0..<66 {
+                if p == "fiches" { m.selection = i % 2 == 0 ? ids[(i / 2) % ids.count] : nil } else { chemin(["en_vente", "@bilan", nil, "@trophees", "vendu", "@accueil"][i % 6]) }
+                await attendre(0.3)
+            }
+            exit(0)
+        }
+        // Chaque rubrique à part : c'est là qu'on voit laquelle coûte cher.
+        for (nom, id) in [("Accueil", "@accueil"), ("En vente", "en_vente"), ("Tous", nil), ("Bilan", "@bilan"), ("Trophées", "@trophees")] as [(String, String?)] {
+            await aller("retire"); await scene("Aller à \(nom)", 6, pause: 0.5) { i in chemin(i % 2 == 0 ? id : "retire") }
+        }
         await aller("@accueil")
         await scene("Changer de rubrique", 12, pause: 0.6) { i in chemin(["en_vente", "@bilan", nil, "@trophees", "vendu", "@accueil"][i % 6]) }
         await aller(nil)

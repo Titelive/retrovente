@@ -129,7 +129,10 @@ extension View {
 @MainActor
 final class NavigationTab: ObservableObject {
     static let partage = NavigationTab()
-    @Published var active = false
+    @Published var active = false { didSet { if active, !servie { servie = true } } }
+    /// Tab a servi au moins une fois. Avant, chaque bouton reste un simple bouton : bien plus rapide à construire.
+    /// Ne revient jamais à faux : changer de forme au milieu d'un clic le ferait perdre.
+    private(set) var servie = false
 }
 @available(macOS 14.0, *)
 private struct StyleAuClavier: PrimitiveButtonStyle {
@@ -139,7 +142,10 @@ private struct StyleAuClavier: PrimitiveButtonStyle {
         @ObservedObject private var tab = NavigationTab.partage
         @Environment(\.isEnabled) private var actif
         var body: some View {
-            Button(configuration)   // dessiné par le style posé juste après
+            if tab.servie || tab.active { complet } else { Button(configuration) }   // dessiné par le style posé juste après
+        }
+        private var complet: some View {
+            Button(configuration)
                 .focusable(actif && tab.active)
                 .onKeyPress(keys: [.space, .return], phases: .down) { t in
                     guard tab.active, t.modifiers.isEmpty else { return .ignored }

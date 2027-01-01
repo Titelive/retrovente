@@ -58,6 +58,8 @@ struct Presentation: Equatable {
     var largeur: CGFloat = 300, photo: CGFloat = 160
     /// Très longues listes : cartes compactes plus basses (titre, prix et statut), pour en voir le plus possible.
     var dense = false
+    /// Hauteur d'une carte compacte ou basse : elles grandissent pour occuper la place libre en bas de la fenêtre.
+    var hauteur: CGFloat = hauteurCompacte
     /// Un ou deux articles seulement : la carte ne s'étire pas au-delà.
     static let largeurMax: CGFloat = 720
     var ecartRangees: CGFloat { dense ? 10 : Self.espace }
@@ -91,11 +93,17 @@ struct Presentation: Equatable {
         if tient.isEmpty {
             // Même les cartes compactes débordent : cartes basses, plus de colonnes.
             let d = Equilibre.maximum(w, mini: 250, espace: espace)
-            return Presentation(compacte: true, colonnes: d, largeur: Equilibre.largeur(w, d, espace: espace), photo: 0, dense: true)
+            return Presentation(compacte: true, colonnes: d, largeur: Equilibre.largeur(w, d, espace: espace), photo: 0, dense: true,
+                                hauteur: etirer(h - titres, CGFloat(Equilibre.rangees(groupes, d)), 10, hauteurDense, 92))
         }
         var c = tient.max() ?? m
         if Equilibre.seule(groupes, c), Equilibre.maximum(w, mini: 250, espace: espace) >= 3 { c = 3 }
-        return Presentation(compacte: true, colonnes: c, largeur: Equilibre.largeur(w, c, espace: espace), photo: 0)
+        return Presentation(compacte: true, colonnes: c, largeur: Equilibre.largeur(w, c, espace: espace), photo: 0,
+                            hauteur: etirer(h - titres, CGFloat(Equilibre.rangees(groupes, c)), espace, hauteurCompacte, 132))
+    }
+    /// La hauteur qui remplit `h` avec `rangees` rangées, entre `mini` et `maxi`.
+    static func etirer(_ h: CGFloat, _ rangees: CGFloat, _ ecart: CGFloat, _ mini: CGFloat, _ maxi: CGFloat) -> CGFloat {
+        max(mini, min(maxi, ((h + ecart) / max(1, rangees) - ecart).rounded(.down)))
     }
 }
 
@@ -120,7 +128,9 @@ struct AccueilExplorer: View {
         let m = Equilibre.maximum(w, mini: 292, espace: e), rangees = max(1, Int((h + e) / (Presentation.hauteurCompacte + e)))
         // Tout ne tient pas : des rangées pleines, le plus de colonnes possible.
         let c = n > rangees * m ? m : Equilibre.colonnes(n, w, mini: 292, serre: 250, espace: e)
-        return (Presentation(compacte: true, colonnes: c, largeur: Equilibre.largeur(w, c, espace: e), photo: 0), min(n, rangees * c))
+        let montres = min(n, rangees * c)
+        return (Presentation(compacte: true, colonnes: c, largeur: Equilibre.largeur(w, c, espace: e), photo: 0,
+                             hauteur: Presentation.etirer(h, CGFloat(Equilibre.rangees([montres], c)), e, Presentation.hauteurCompacte, 132)), montres)
     }
 
     var body: some View {
@@ -227,7 +237,7 @@ struct RangeesArticles: View {
         ForEach(Rangee.decouper(articles, presentation.colonnes)) { r in
             HStack(alignment: .top, spacing: Presentation.espace) {
                 ForEach(r.elements) { a in
-                    appli.carte(a, hauteurPhoto: presentation.photo, compacte: presentation.compacte, dense: presentation.dense).equatable()
+                    appli.carte(a, hauteurPhoto: presentation.photo, compacte: presentation.compacte, dense: presentation.dense, hauteur: presentation.hauteur).equatable()
                         .frame(minWidth: 0, maxWidth: maxi)
                 }
             }.fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
