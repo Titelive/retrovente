@@ -229,7 +229,7 @@ struct ChiffresFins: View {
         let total = vente.reduce(0) { $0 + ($1.prixDemande ?? 0) }, ceMois = mois.last?.nb ?? 0
         HStack(spacing: Presentation.espace) {
             TuileChiffre(nom: "Encaissé", valeur: Libelles.prix(enc.rounded()), detail: "\(Libelles.prix((mois.last?.enc ?? 0).rounded())) ce mois-ci", taille: 34, mois: mois) { ouvrir("@bilan") }
-                .help("Voir le bilan des ventes").layoutPriority(1)
+                .help("Voir le bilan des ventes")
             TuileChiffre(nom: "En vente", valeur: "\(vente.count)", detail: total > 0 ? "\(Libelles.prix(total.rounded())) au total" : "Rien pour l'instant") { ouvrir("en_vente") }
                 .help("Voir ce qui est en vente")
             TuileChiffre(nom: "Vendus", valeur: "\(v.count)", detail: ceMois > 0 ? "dont \(ceMois) ce mois-ci" : "Aucun ce mois-ci") { ouvrir("vendu") }
@@ -276,8 +276,8 @@ private struct TuileChiffre: View {
             .padding(.horizontal, 18).padding(.vertical, 14)
             .frame(minWidth: mois.isEmpty ? 0 : 300, maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
             .fondCarte()
-            .background(RoundedRectangle(cornerRadius: Carte.arrondi, style: .continuous).fill(Color.rrCarte)
-                .shadow(color: Color.rrOmbre.opacity(0.14), radius: 14, y: 7).opacity(survol ? 1 : 0))
+            .background { if survol { RoundedRectangle(cornerRadius: Carte.arrondi, style: .continuous).fill(Color.rrCarte)
+                .shadow(color: Color.rrOmbre.opacity(0.14), radius: 14, y: 7).transition(.opacity) } }
             .contentShape(RoundedRectangle(cornerRadius: Carte.arrondi, style: .continuous))
         }
         .auClavier().buttonStyle(.plain)
@@ -297,7 +297,8 @@ private struct BarresMois: View {
             ForEach(Array(mois.enumerated()), id: \.element.id) { i, m in
                 VStack(spacing: 5) {
                     Capsule().fill(i == mois.count - 1 ? Teinte.vert.vif : Color.rrBarre)
-                        .frame(width: 14, height: montees || sansMouvement ? max(6, 54 * m.enc / maxi) : 6)
+                        .frame(width: 14, height: max(6, 54 * CGFloat(m.enc / maxi)))
+                        .scaleEffect(x: 1, y: montees || sansMouvement ? 1 : 0.1, anchor: .bottom)
                         .animation(.spring(response: 0.5, dampingFraction: 0.8).delay(Double(i) * 0.03), value: montees)
                     Text(m.nom.prefix(1)).font(.system(size: 10, weight: .semibold)).foregroundStyle(Color.rrDoux)
                 }
@@ -530,7 +531,7 @@ private struct Colonne: View {
         return AnyShapeStyle(actif ? Color.rrDyn(0xBDB4E0, 0x6A61A0) : Color.rrDyn(0xD8D2EE, 0x4A4378))
     }
     var body: some View {
-        let h = abs(CGFloat(valeur) * echelle) * pousse
+        let h = abs(CGFloat(valeur) * echelle)
         let lib = Colonne.courts[mois.mois] + (mois.mois == 0 && i > 0 ? " " + String(String(mois.annee).suffix(2)) : "")
         VStack(spacing: 0) {
             ZStack(alignment: .top) {
@@ -538,6 +539,8 @@ private struct Colonne: View {
                 if valeur != 0 {
                     RoundedRectangle(cornerRadius: 5, style: .continuous).fill(style)
                         .frame(width: min(34, largeur * 0.62), height: max(h, 2))
+                        // Étirée depuis sa base, et non redessinée à chaque image : l'arrivée sur le Bilan ne saccade plus.
+                        .scaleEffect(x: 1, y: pousse, anchor: valeur >= 0 ? .bottom : .top)
                         .offset(y: valeur >= 0 ? zero - h : zero)
                         .animation(sansMouvement ? nil : .spring(response: 0.55, dampingFraction: 0.78).delay(Double(i) * 0.035), value: pousse)
                 }

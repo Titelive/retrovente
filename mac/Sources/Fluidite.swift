@@ -98,3 +98,47 @@ enum PhotosGardees {
         for x in l { total += x.poids; if total > 300 << 20 { try? FileManager.default.removeItem(at: x.f) } }
     }
 }
+
+#if os(macOS)
+/// L'arrivée d'une page : un fondu, et la page qui s'avance un peu (une fiche) ou monte un peu (une rubrique).
+/// L'animation est confiée à macOS (Core Animation), sur la page déjà dessinée. Avec une transition SwiftUI, l'ancienne et la
+/// nouvelle page étaient toutes deux recalculées à chaque image : c'est ce qui faisait saccader l'ouverture d'une fiche.
+private struct ArriveePage: NSViewRepresentable {
+    let cle: String, avance: Bool, active: Bool
+    final class Repere: NSView {
+        var cle: String?
+        override func hitTest(_ p: NSPoint) -> NSView? { nil }
+        /// La vue qui dessine toute la page (celle de la colonne de droite).
+        var page: NSView? {
+            var v = superview, trouvee: NSView? = nil
+            while let x = v, !(x is NSSplitView) { if String(describing: type(of: x)).contains("HostingView") { trouvee = x }; v = x.superview }
+            return v == nil ? nil : trouvee
+        }
+    }
+    func makeNSView(context: Context) -> Repere { Repere() }
+    func updateNSView(_ v: Repere, context: Context) {
+        let avant = v.cle; v.cle = cle
+        guard active, let avant, avant != cle, let l = v.page?.layer else { return }
+        let t = CAMediaTimingFunction(controlPoints: 0.2, 0.9, 0.3, 1)
+        let fondu = CABasicAnimation(keyPath: "opacity"); fondu.fromValue = 0.0; fondu.toValue = 1.0
+        let b = l.bounds, c = CGPoint(x: b.midX - l.anchorPoint.x * b.width, y: b.midY - l.anchorPoint.y * b.height)
+        var d = CATransform3DIdentity
+        if avance { d = CATransform3DTranslate(d, c.x, c.y, 0); d = CATransform3DScale(d, 0.975, 0.975, 1); d = CATransform3DTranslate(d, -c.x, -c.y, 0) }
+        else { d = CATransform3DMakeTranslation(0, l.isGeometryFlipped || v.page?.isFlipped == true ? 8 : -8, 0) }
+        let place = CABasicAnimation(keyPath: "sublayerTransform"); place.fromValue = NSValue(caTransform3D: d); place.toValue = NSValue(caTransform3D: CATransform3DIdentity)
+        fondu.duration = 0.18; place.duration = 0.28
+        for a in [fondu, place] { a.timingFunction = t }
+        l.add(fondu, forKey: "rr.fondu"); l.add(place, forKey: "rr.place")
+    }
+}
+#endif
+
+extension View {
+    @ViewBuilder func arriveePage(_ cle: String, avance: Bool, active: Bool) -> some View {
+        #if os(macOS)
+        background(ArriveePage(cle: cle, avance: avance, active: active).accessibilityHidden(true))
+        #else
+        self
+        #endif
+    }
+}

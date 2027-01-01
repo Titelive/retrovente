@@ -501,8 +501,8 @@ struct CarteArticle: View, Equatable {
         .overlay(Self.forme.strokeBorder(curseur || choisi ? Color.rrAccent : Color.rrFil, lineWidth: curseur ? 3 : choisi ? 2 : 1))
         .background(pile)
         // Ombres portées par de simples formes derrière la carte : bien moins coûteuses pendant le défilement qu'une ombre
-        // calculée sur la photo et les textes. Au survol, seule l'opacité de la seconde change : rien n'est redessiné.
-        .background(Self.forme.fill(Color.rrCarte).shadow(color: Color.rrOmbre.opacity(0.16), radius: 18, y: 10).opacity(survol && !grise ? 1 : 0))
+        // calculée sur la photo et les textes. La seconde n'existe qu'au survol.
+        .background { if survol && !grise { Self.forme.fill(Color.rrCarte).shadow(color: Color.rrOmbre.opacity(0.16), radius: 18, y: 10).transition(.opacity) } }
         .background(Self.forme.fill(Color.rrCarte).shadow(color: Color.rrOmbre.opacity(0.07), radius: 7, y: 2))
         .offset(y: survol && !grise && !sansMouvement ? -4 : 0)   // la carte se soulève au survol
         .opacity(grise ? 0.45 : 1)
@@ -716,8 +716,8 @@ struct LigneArticle: View, Equatable {
             .shadow(color: Color.rrOmbre.opacity(0.07), radius: 8, y: 3))
         .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous)
             .strokeBorder(choisi || curseur ? Color.rrAccent : Color.rrFil, lineWidth: curseur ? 3 : choisi ? 2 : 1))
-        .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color.rrCarte)
-            .shadow(color: Color.rrOmbre.opacity(0.13), radius: 12, y: 6).opacity(survol && !grise ? 1 : 0))
+        .background { if survol && !grise { RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color.rrCarte)
+            .shadow(color: Color.rrOmbre.opacity(0.13), radius: 12, y: 6).transition(.opacity) } }
         .offset(y: survol && !grise ? -2 : 0)
         .animation(.spring(response: 0.25, dampingFraction: 0.8), value: survol)
         .opacity(grise ? 0.45 : 1)

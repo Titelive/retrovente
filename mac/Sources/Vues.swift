@@ -343,8 +343,6 @@ struct Accueil: View {
         // La fiche d'abord : ouverte depuis l'accueil ou une liste, « Retour » y ramène.
         if let id = appli.selection, let a = appli.articles.first(where: { $0.id == id }) {
             Fiche(appli: appli, article: a, fermer: { appli.selection = nil }).id(id)
-                // La fiche s'avance vers toi à l'ouverture et recule au retour.
-                .transition(sansMouvement ? .opacity : .scale(scale: 0.97).combined(with: .opacity))
         }
         else if filtre == "@accueil" { vitrine }
         else if filtre == "@trophees" { Trophees(appli: appli) }
@@ -392,10 +390,8 @@ struct Accueil: View {
         NavigationSplitView(columnVisibility: visibilite) {
             barreLaterale
         } detail: {
-            // Un fondu court d'un écran à l'autre, comme dans les apps du système.
-            ZStack { page.transition(.opacity) }
-                .animation(sansMouvement ? nil : .spring(response: 0.3, dampingFraction: 0.9), value: appli.selection)
-                .animation(sansMouvement ? nil : .easeInOut(duration: 0.18), value: appli.rubrique)
+            // La nouvelle page remplace l'ancienne tout de suite, puis arrive en fondu (ArriveePage, Fluidite.swift).
+            page.arriveePage(appli.selection ?? "rubrique " + (appli.rubrique ?? ""), avance: appli.selection != nil, active: !sansMouvement)
         }
         .overlay(alignment: .leading) {
             // Barre masquée : la souris sur le bord gauche (ou sur le bouton du haut) l'ouvre, la page se décale.
@@ -453,7 +449,7 @@ struct Accueil: View {
         let actif = filtre == id
         return Button { aller(id) } label: {
             HStack {
-                Label { Text(nom) } icon: { Image(systemName: symbole).foregroundStyle(actif ? Color.white : Color.rrIcone) }
+                Label { Text(nom) } icon: { Image(systemName: symbole).foregroundStyle(actif ? Color.white : Color.rrIcone).frame(width: 20) }
                 Spacer()
                 // Un compteur seulement quand il y a quelque chose à compter.
                 if let n, n > 0 {
