@@ -216,44 +216,96 @@ private struct Tuiles: View {
 }
 
 #if os(macOS)
-/// Les quatre chiffres de l'accueil du Mac, dans une seule bande ; chacun ouvre son écran.
+/// Les chiffres de l'accueil du Mac : l'argent encaissé en grand avec les ventes des derniers mois, puis trois tuiles ;
+/// chacune ouvre son écran.
 struct ChiffresFins: View {
-    static let hauteur: CGFloat = 72
+    static let hauteur: CGFloat = 108
     @ObservedObject var appli: Appli
     let ouvrir: (String?) -> Void
     @State private var calcul = false
     var body: some View {
         let o = appli.articles.filter { !$0.estLot }, v = o.filter { $0.vendu }
-        let enc = v.reduce(0) { $0 + ($1.prixVente ?? 0) }
-        HStack(spacing: 0) {
-            case_("En vente", "\(appli.visibles("en_vente").count)", "Voir ce qui est en vente") { ouvrir("en_vente") }
-            trait
-            case_("Vendus", "\(v.count)", "Voir les articles vendus") { ouvrir("vendu") }
-            trait
-            case_("Encaissé", Libelles.prix(enc.rounded()), "Voir le bilan des ventes") { ouvrir("@bilan") }
-            trait
-            case_("Temps gagné", TempsGagne.hm(TempsGagne.total(appli)), "Voir le calcul, étape par étape") { calcul = true }
+        let enc = v.reduce(0) { $0 + ($1.prixVente ?? 0) }, mois = MoisFin.derniers(v), vente = appli.visibles("en_vente")
+        let total = vente.reduce(0) { $0 + ($1.prixDemande ?? 0) }, ceMois = mois.last?.nb ?? 0
+        HStack(spacing: Presentation.espace) {
+            TuileChiffre(nom: "Encaissé", valeur: Libelles.prix(enc.rounded()), detail: "\(Libelles.prix((mois.last?.enc ?? 0).rounded())) ce mois-ci", taille: 34, mois: mois) { ouvrir("@bilan") }
+                .help("Voir le bilan des ventes").layoutPriority(1)
+            TuileChiffre(nom: "En vente", valeur: "\(vente.count)", detail: total > 0 ? "\(Libelles.prix(total.rounded())) au total" : "Rien pour l'instant") { ouvrir("en_vente") }
+                .help("Voir ce qui est en vente")
+            TuileChiffre(nom: "Vendus", valeur: "\(v.count)", detail: ceMois > 0 ? "dont \(ceMois) ce mois-ci" : "Aucun ce mois-ci") { ouvrir("vendu") }
+                .help("Voir les articles vendus")
+            TuileChiffre(nom: "Temps gagné", valeur: TempsGagne.hm(TempsGagne.total(appli)), detail: "Voir le calcul") { calcul = true }
+                .help("Voir le calcul, étape par étape")
                 .popover(isPresented: $calcul, arrowEdge: .bottom) { CalculTemps(appli: appli) }
         }
-        .frame(height: Self.hauteur).fondCarte()
-    }
-    private var trait: some View { Rectangle().fill(Color.rrTrait).frame(width: 1, height: 36) }
-    private func case_(_ nom: String, _ valeur: String, _ aide: String, _ action: @escaping () -> Void) -> some View {
-        CaseChiffre(nom: nom, valeur: valeur, action: action).help(aide)
+        .frame(height: Self.hauteur)
     }
 }
-private struct CaseChiffre: View {
-    let nom: String, valeur: String
+
+/// Un mois de ventes, pour les petites barres de l'accueil.
+struct MoisFin: Identifiable, Equatable {
+    let id: String, nom: String
+    var enc = 0.0, nb = 0
+    private static let noms = ["Janvier", "Février", "Mars", "Avril", "Mai", "Juin", "Juillet", "Août", "Septembre", "Octobre", "Novembre", "Décembre"]
+    static func derniers(_ vendus: [Article], _ n: Int = 6) -> [MoisFin] {
+        let cal = Calendar(identifier: .gregorian), c = cal.dateComponents([.year, .month], from: Date())
+        let fin = (c.year ?? 2027) * 12 + (c.month ?? 1) - 1
+        var l = (0..<n).map { i -> MoisFin in let m = fin - (n - 1 - i); return MoisFin(id: String(format: "%04d-%02d", m / 12, m % 12 + 1), nom: noms[m % 12]) }
+        for a in vendus { if let i = l.firstIndex(where: { a.dateVente.hasPrefix($0.id) }) { l[i].enc += a.prixVente ?? 0; l[i].nb += 1 } }
+        return l
+    }
+}
+
+private struct TuileChiffre: View {
+    let nom: String, valeur: String, detail: String
+    var taille: CGFloat = 28
+    var mois: [MoisFin] = []
     let action: () -> Void
     @State private var survol = false
     var body: some View {
         Button(action: action) {
-            VStack(spacing: 1) {
-                Chiffre(texte: valeur, taille: 22).foregroundStyle(survol ? Color.rrDoux : Color.rrTexteFort)
-                Text(nom).font(.caption.weight(.semibold)).foregroundStyle(Color.rrDoux).lineLimit(1)
+            HStack(alignment: .bottom, spacing: 16) {
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(nom).font(.system(size: 12.5, weight: .semibold)).foregroundStyle(Color.rrDoux).lineLimit(1)
+                    Spacer(minLength: 2)
+                    Chiffre(texte: valeur, taille: taille).tracking(-0.6).foregroundStyle(Color.rrTexteFort)
+                    Text(detail).font(.system(size: 12, weight: .medium)).foregroundStyle(Color.rrDoux).lineLimit(1).padding(.top, 1)
+                }.layoutPriority(1)
+                if !mois.isEmpty { Spacer(minLength: 0); BarresMois(mois: mois) }
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity).contentShape(Rectangle())
-        }.auClavier().buttonStyle(.plain).onHover { survol = $0 }
+            .padding(.horizontal, 18).padding(.vertical, 14)
+            .frame(minWidth: mois.isEmpty ? 0 : 300, maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+            .fondCarte()
+            .background(RoundedRectangle(cornerRadius: Carte.arrondi, style: .continuous).fill(Color.rrCarte)
+                .shadow(color: Color.rrOmbre.opacity(0.14), radius: 14, y: 7).opacity(survol ? 1 : 0))
+            .contentShape(RoundedRectangle(cornerRadius: Carte.arrondi, style: .continuous))
+        }
+        .auClavier().buttonStyle(.plain)
+        .offset(y: survol ? -2 : 0).animation(.spring(response: 0.3, dampingFraction: 0.75), value: survol).onHover { survol = $0 }
+        .accessibilityElement(children: .ignore).accessibilityLabel("\(nom) : \(valeur), \(detail)").accessibilityAddTraits(.isButton)
+    }
+}
+
+/// Les derniers mois en petites barres : le mois en cours en vert, les autres en lavande. Elles montent à l'ouverture.
+private struct BarresMois: View {
+    let mois: [MoisFin]
+    @State private var montees = false
+    @Environment(\.accessibilityReduceMotion) private var sansMouvement
+    var body: some View {
+        let maxi = max(1, mois.map(\.enc).max() ?? 1)
+        HStack(alignment: .bottom, spacing: 7) {
+            ForEach(Array(mois.enumerated()), id: \.element.id) { i, m in
+                VStack(spacing: 5) {
+                    Capsule().fill(i == mois.count - 1 ? Teinte.vert.vif : Color.rrBarre)
+                        .frame(width: 14, height: montees || sansMouvement ? max(6, 54 * m.enc / maxi) : 6)
+                        .animation(.spring(response: 0.5, dampingFraction: 0.8).delay(Double(i) * 0.03), value: montees)
+                    Text(m.nom.prefix(1)).font(.system(size: 10, weight: .semibold)).foregroundStyle(Color.rrDoux)
+                }
+                .help("\(m.nom) : \(Libelles.prix(m.enc.rounded())), \(m.nb) vente\(m.nb > 1 ? "s" : "")")
+            }
+        }
+        .frame(height: 74, alignment: .bottom).fixedSize()
+        .onAppear { montees = true }
     }
 }
 #endif

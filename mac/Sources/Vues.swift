@@ -30,6 +30,10 @@ extension Color {
     static let rrCreux = rrDyn(0xEFECFA, 0x2E2750)
     /// Traits et contours discrets : pêche en clair, violet en sombre, jamais gris.
     static let rrTrait = rrDyn(0xE5E1F3, 0x353057)
+    /// Bord d'une carte : invisible sur la page claire, un fil violet en sombre où l'ombre ne se voit pas.
+    static let rrFil = rrDyn(0xFFFFFF, 0x352E58)
+    /// Barre d'un mois passé dans un petit graphique.
+    static let rrBarre = rrDyn(0xC9BFEC, 0x6A5FA6)
     /// Ombre douce des cartes, teintée de prune.
     static let rrOmbre = rrDyn(0x4A2080, 0x000000)
     /// Dégradé des boutons et pastilles d'accent (orange vif → orange profond).
@@ -157,6 +161,12 @@ func verreDe(_ teinte: Color?, _ interactif: Bool) -> Glass {
 #endif
 
 extension View {
+    /// Ce qui défile s'efface en fondu sous l'en-tête, au lieu d'être coupé net.
+    func fonduHaut() -> some View {
+        overlay(alignment: .top) {
+            LinearGradient(colors: [Color.rrFond, Color.rrFond.opacity(0)], startPoint: .top, endPoint: .bottom).frame(height: 10).allowsHitTesting(false)
+        }
+    }
     /// Une page qui tient entière ne bouge pas quand on fait défiler.
     @ViewBuilder func sansRebond() -> some View {
         if #available(macOS 13.3, iOS 16.4, *) { self.scrollBounceBehavior(.basedOnSize) } else { self }
@@ -320,12 +330,15 @@ struct Accueil: View {
     /// Barre latérale masquée : elle glisse par-dessus la page quand la souris touche le bord gauche, et se recache quand elle s'en va.
     @State private var recacher: DispatchWorkItem?
     @State private var dansPanneau = false
+    @Namespace private var espaceBarre
 
     @Environment(\.accessibilityReduceMotion) private var sansMouvement
     @ViewBuilder private var page: some View {
         // La fiche d'abord : ouverte depuis l'accueil ou une liste, « Retour » y ramène.
         if let id = appli.selection, let a = appli.articles.first(where: { $0.id == id }) {
             Fiche(appli: appli, article: a, fermer: { appli.selection = nil }).id(id)
+                // La fiche s'avance vers toi à l'ouverture et recule au retour.
+                .transition(sansMouvement ? .opacity : .scale(scale: 0.97).combined(with: .opacity))
         }
         else if filtre == "@accueil" { vitrine }
         else if filtre == "@trophees" { Trophees(appli: appli) }
@@ -335,22 +348,23 @@ struct Accueil: View {
     }
 
     @ViewBuilder private var barreLaterale: some View {
-            List {
-                ligne("@accueil", "Accueil", "house", nil)
-                Section {
+            ScrollView(showsIndicators: false) {
+                VStack(alignment: .leading, spacing: 2) {
+                    ligne("@accueil", "Accueil", "house", nil)
+                    rayon("Mes articles")
                     ligne(nil, "Tous", "square.grid.2x2", appli.visibles(nil).count)
                     ForEach(Libelles.statuts, id: \.0) { s in
                         ligne(s.0, s.1, s.2, appli.visibles(s.0).count)
                     }
-                } header: { Text("Mes articles").fontWeight(.bold).foregroundStyle(Color.rrDoux) }
-                Section {
+                    rayon("Mon espace")
                     ligne("@bilan", "Bilan des ventes", "chart.bar", nil)
                     ligne("@trophees", "Trophées", "trophy", nil)
-                } header: { Text("Mon espace").fontWeight(.bold).foregroundStyle(Color.rrDoux) }
+                }
+                .padding(.horizontal, 10).padding(.top, 6).padding(.bottom, 24)
+                // La pastille glisse d'une rubrique à l'autre.
+                .animation(sansMouvement ? nil : .spring(response: 0.32, dampingFraction: 0.82), value: filtre)
             }
-            .listStyle(.sidebar)
-            // Fond neutre : la barre latérale de macOS prend sinon la teinte du fond d'écran (beige sur un fond orangé).
-            .scrollContentBackground(.hidden)
+            .sansRebond()
             // En bas : la carte du compte, puis la signature en verre (icône, « par Titelive », café),
             // comme dans toutes les apps de Titelive. La liste s'efface en fondu au-dessus, rien n'est recouvert.
             .titeliveSignature(appName: "RetroRevente", appSite: URL(string: "https://retrorevente.fr")) {
@@ -374,7 +388,7 @@ struct Accueil: View {
         } detail: {
             // Un fondu court d'un écran à l'autre, comme dans les apps du système.
             ZStack { page.transition(.opacity) }
-                .animation(sansMouvement ? nil : .easeInOut(duration: 0.18), value: appli.selection)
+                .animation(sansMouvement ? nil : .spring(response: 0.3, dampingFraction: 0.9), value: appli.selection)
                 .animation(sansMouvement ? nil : .easeInOut(duration: 0.18), value: appli.rubrique)
         }
         .overlay(alignment: .leading) {
@@ -428,8 +442,9 @@ struct Accueil: View {
     private func aller(_ id: String?) { appli.allerA(id) }
     private var titre: String { filtre.flatMap { f in Libelles.statuts.first { $0.0 == f }?.1 } ?? "Tous mes articles" }
     /// Une ligne de la barre latérale : un vrai bouton (la sélection de List ne prenait pas « Tous » ni « Mon espace »).
+    /// La rubrique reste marquée quand une fiche est ouverte : « Retour » (ou un clic) y ramène.
     private func ligne(_ id: String?, _ nom: String, _ symbole: String, _ n: Int?) -> some View {
-        let actif = filtre == id && appli.selection == nil
+        let actif = filtre == id
         return Button { aller(id) } label: {
             HStack {
                 Label { Text(nom) } icon: { Image(systemName: symbole).foregroundStyle(actif ? Color.white : Color.rrIcone) }
@@ -442,12 +457,32 @@ struct Accueil: View {
             }
             .font(.system(size: 13.5, weight: actif ? .semibold : .medium))
             .foregroundStyle(actif ? Color.white : Color.rrTexteFort)
-            .padding(.horizontal, 9).padding(.vertical, 6)
-            .background { if actif { RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color.rrAccentFond) } }
+            .padding(.horizontal, 10).frame(height: 32)
+            .background { if actif { RoundedRectangle(cornerRadius: 11, style: .continuous).fill(Color.rrAccentFond).matchedGeometryEffect(id: "rubrique", in: espaceBarre) } }
             .contentShape(Rectangle())
         }
-        .auClavier().buttonStyle(.plain)
-        .listRowInsets(EdgeInsets(top: 1, leading: 8, bottom: 1, trailing: 8))
+        .auClavier().buttonStyle(StyleRubrique(actif: actif))
+    }
+    private func rayon(_ nom: String) -> some View {
+        Text(nom).font(.system(size: 11.5, weight: .bold)).foregroundStyle(Color.rrDoux).padding(.leading, 10).padding(.top, 16).padding(.bottom, 4)
+            .accessibilityAddTraits(.isHeader)
+    }
+}
+
+/// Une rubrique : un voile au survol, un léger enfoncement au clic.
+private struct StyleRubrique: ButtonStyle {
+    let actif: Bool
+    func makeBody(configuration: Configuration) -> some View { Corps(c: configuration, actif: actif) }
+    private struct Corps: View {
+        let c: ButtonStyleConfiguration, actif: Bool
+        @State private var survol = false
+        var body: some View {
+            c.label
+                .background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(Color.rrTrait.opacity(survol && !actif ? 0.7 : 0)))
+                .scaleEffect(c.isPressed ? 0.98 : 1)
+                .animation(.easeOut(duration: 0.12), value: survol).animation(.easeOut(duration: 0.12), value: c.isPressed)
+                .onHover { survol = $0 }
+        }
     }
 }
 

@@ -152,7 +152,7 @@ struct AccueilExplorer: View {
                     }
                     .padding(.horizontal, Self.marge).padding(.top, 6).padding(.bottom, 20)
                     .frame(width: g.size.width, alignment: .leading)
-                }
+                }.sansRebond().fonduHaut()
             }
         }
         .onAppear { appli.majIdees() }

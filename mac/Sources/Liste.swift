@@ -376,7 +376,7 @@ struct Grille: View {
                         } header: { enteteGroupe(g) }
                     }
                 }.padding(.horizontal, marge).padding(.top, haut).padding(.bottom, bas)
-            }
+            }.fonduHaut()
             // L'article choisi avec les flèches reste à l'écran (une rangée porte l'identifiant de sa première carte).
             .onChange(of: appli.curseur) { c in
                 guard let c, let r = appli.rangees.first(where: { $0.contains(c) })?.first else { return }
@@ -475,6 +475,8 @@ struct CarteArticle: View, Equatable {
     let d: DonneesCarte
     nonisolated static func == (a: CarteArticle, b: CarteArticle) -> Bool { a.d == b.d }
     @State private var survol = false
+    @Environment(\.accessibilityReduceMotion) private var sansMouvement
+    private static let forme = RoundedRectangle(cornerRadius: 24, style: .continuous)
 
     private var article: Article { d.article }
     private var choix: [String]? { d.choix }
@@ -494,17 +496,18 @@ struct CarteArticle: View, Equatable {
         }
         .frame(maxHeight: hauteurPhoto == nil ? nil : .infinity, alignment: .top)   // toutes les cartes d'une rangée à la même hauteur
         .background(Color.rrCarte)
-        .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(curseur ? Color.rrAccent : contour, lineWidth: curseur ? 3 : choisi || survol ? 2 : 1))
+        .clipShape(Self.forme)
+        // Pas de contour au repos : l'ombre suffit en clair, un fil discret détache la carte en sombre.
+        .overlay(Self.forme.strokeBorder(curseur || choisi ? Color.rrAccent : Color.rrFil, lineWidth: curseur ? 3 : choisi ? 2 : 1))
         .background(pile)
-        // Ombre portée par une simple forme derrière la carte : bien moins coûteuse à dessiner pendant le défilement
-        // qu'une ombre calculée sur tout le contenu (photo, étiquettes, textes). Douce et teintée de bleu nuit.
-        .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(Color.rrCarte)
-            .shadow(color: Color.rrOmbre.opacity(0.07), radius: 8, y: 2))   // ombre fixe : la recalculer au survol saccadait le défilement
-        .offset(y: survol && !grise ? -3 : 0)   // la carte se soulève au survol
+        // Ombres portées par de simples formes derrière la carte : bien moins coûteuses pendant le défilement qu'une ombre
+        // calculée sur la photo et les textes. Au survol, seule l'opacité de la seconde change : rien n'est redessiné.
+        .background(Self.forme.fill(Color.rrCarte).shadow(color: Color.rrOmbre.opacity(0.16), radius: 18, y: 10).opacity(survol && !grise ? 1 : 0))
+        .background(Self.forme.fill(Color.rrCarte).shadow(color: Color.rrOmbre.opacity(0.07), radius: 7, y: 2))
+        .offset(y: survol && !grise && !sansMouvement ? -4 : 0)   // la carte se soulève au survol
         .opacity(grise ? 0.45 : 1)
-        .animation(.spring(response: 0.25, dampingFraction: 0.8), value: survol)
-        .contentShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .animation(.spring(response: 0.3, dampingFraction: 0.75), value: survol)
+        .contentShape(Self.forme)
         .onHover { survol = $0 }
         .onTapGesture {
             if choix != nil { if !article.estLot { appli.basculerChoix(article) } }
@@ -520,17 +523,12 @@ struct CarteArticle: View, Equatable {
         .help([article.titre, lotsActifs.isEmpty ? "" : "Aussi dans " + lotsActifs.map { "« \($0) »" }.joined(separator: ", ")].filter { !$0.isEmpty }.joined(separator: "\n"))
     }
 
-    private var contour: Color {
-        if choisi { return Color.rrAccent }
-        if survol { return Color.rrPrune.opacity(0.45) }
-        return Color.rrTrait
-    }
     /// Un lot : des cartes empilées derrière.
     @ViewBuilder private var pile: some View {
         if article.estLot {
             ZStack {
-                RoundedRectangle(cornerRadius: 22, style: .continuous).fill(Color.rrCarte).overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(Color.rrTrait)).offset(x: 9, y: 9)
-                RoundedRectangle(cornerRadius: 22, style: .continuous).fill(Color.rrCarte).overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(Color.rrTrait)).offset(x: 4.5, y: 4.5)
+                Self.forme.fill(Color.rrCarte).overlay(Self.forme.strokeBorder(Color.rrTrait)).offset(x: 9, y: 9)
+                Self.forme.fill(Color.rrCarte).overlay(Self.forme.strokeBorder(Color.rrTrait)).offset(x: 4.5, y: 4.5)
             }
         }
     }
@@ -596,15 +594,20 @@ struct CarteArticle: View, Equatable {
         else { Color.clear.aspectRatio(1, contentMode: .fit) }
     }
     private var image: some View {
+        // La photo est posée dans la carte avec un fin liseré, arrondis concentriques ; elle s'approche un peu au survol.
         cadrePhoto
-            .overlay { Vignette(article: article, taille: (hauteurPhoto ?? 320) <= 280 ? .vignette : .carte) }
-            .clipped()
-            .overlay(alignment: .topLeading) { etiquetteHaut.padding(10) }
-            .overlay(alignment: .topTrailing) { coinHaut.padding(10) }
-            .overlay(alignment: .bottomLeading) { Sites(article: article, appli: appli, morte: d.etat.morte).padding(10) }
-            .overlay(alignment: .bottomTrailing) { PastilleMessages(m: appli.messagerie, id: article.id).padding(10) }
-            .overlay(alignment: .bottomTrailing) { BadgeRarete(article: article).padding(10) }
-            .overlay { if choisi { Color.rrAccent.opacity(0.12) } }
+            .overlay {
+                Vignette(article: article, taille: (hauteurPhoto ?? 320) <= 280 ? .vignette : .carte)
+                    .scaleEffect(survol && !grise && !sansMouvement ? 1.04 : 1)
+                    .overlay { if choisi { Color.rrAccent.opacity(0.12) } }
+                    .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                    .padding([.horizontal, .top], 6)
+            }
+            .overlay(alignment: .topLeading) { etiquetteHaut.padding(14) }
+            .overlay(alignment: .topTrailing) { coinHaut.padding(14) }
+            .overlay(alignment: .bottomLeading) { Sites(article: article, appli: appli, morte: d.etat.morte).padding(.horizontal, 14).padding(.vertical, 8) }
+            .overlay(alignment: .bottomTrailing) { PastilleMessages(m: appli.messagerie, id: article.id).padding(.horizontal, 14).padding(.vertical, 8) }
+            .overlay(alignment: .bottomTrailing) { BadgeRarete(article: article).padding(.horizontal, 14).padding(.vertical, 8) }
     }
 
     @ViewBuilder private var etiquetteHaut: some View {
@@ -656,7 +659,7 @@ struct CarteArticle: View, Equatable {
                 Spacer(minLength: 4)
                 if choix == nil { BoutonStatut(appli: appli, article: article, etat: d.etat) }
             }
-        }.padding(14)
+        }.padding(.horizontal, 14).padding(.top, 10).padding(.bottom, 14)
     }
 
     private var colis: String? {
@@ -709,8 +712,10 @@ struct LigneArticle: View, Equatable {
         .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color.rrCarte)
             .shadow(color: Color.rrOmbre.opacity(0.07), radius: 8, y: 3))
         .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous)
-            .strokeBorder(choisi || curseur ? Color.rrAccent : survol ? Color.rrPrune.opacity(0.45) : Color.rrTrait.opacity(0.7), lineWidth: curseur ? 3 : choisi || survol ? 2 : 1))
-        .offset(y: survol && !grise ? -1.5 : 0)
+            .strokeBorder(choisi || curseur ? Color.rrAccent : Color.rrFil, lineWidth: curseur ? 3 : choisi ? 2 : 1))
+        .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color.rrCarte)
+            .shadow(color: Color.rrOmbre.opacity(0.13), radius: 12, y: 6).opacity(survol && !grise ? 1 : 0))
+        .offset(y: survol && !grise ? -2 : 0)
         .animation(.spring(response: 0.25, dampingFraction: 0.8), value: survol)
         .opacity(grise ? 0.45 : 1)
         .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
