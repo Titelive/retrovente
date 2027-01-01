@@ -266,7 +266,6 @@ extension Appli {
     }
     func ligne(_ a: Article) -> LigneArticle { LigneArticle(appli: self, d: DonneesCarte(article: a, choix: choix, curseur: curseur == a.id, etat: etatCarte(a))) }
     func etatCarte(_ a: Article) -> EtatCarte { EtatCarte(attente: enAttente(a), pause: enPause(a), brouillon: aPublier(a), morte: a.annonceMorte(self)) }
-    }
 }
 
 // MARK: Vues
